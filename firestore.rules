@@ -1,0 +1,557 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          request.auth.token.email_verified == true &&
+          (
+            request.auth.token.email == 'zerotukka@gmail.com' ||
+            request.auth.token.email == '2026uue0350@iitjammu.ac.in'
+          )
+        )
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string &&
+        dateKey.size() == 10 &&
+        dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function parentUserExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function isPaidPlanTier(tier) {
+      return tier in [
+        'starter_149',
+        'core_249',
+        'full_499',
+        'plan_1m_34',
+        'plan_3m_59',
+        'plan_6m_89',
+        'plan_1y_129',
+        'plan_dropper_149',
+        'plan_2y_199'
+      ];
+    }
+
+    function isValidPlanTier(tier) {
+      return tier == 'free_trial' || isPaidPlanTier(tier);
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'name',
+          'email',
+          'authProvider',
+          'targetExam',
+          'planTier',
+          'trialStartedAt',
+          'createdAt',
+          'lastLoginAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'authProvider',
+          'targetExam',
+          'planTier',
+          'planExpiry',
+          'trialStartedAt',
+          'razorpayOrderId',
+          'razorpayPaymentId',
+          'createdAt',
+          'lastLoginAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.authProvider in ['google', 'email'] &&
+        data.targetExam in ['JEE Main', 'JEE Advanced', 'Both'] &&
+        isValidPlanTier(data.planTier) &&
+        (!('planExpiry' in data) || data.planExpiry == null || (data.planExpiry is number && data.planExpiry > 0)) &&
+        (!('razorpayOrderId' in data) || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 100)) &&
+        (!('razorpayPaymentId' in data) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 100)) &&
+        data.trialStartedAt is number && data.trialStartedAt > 0 &&
+        data.createdAt is timestamp &&
+        data.lastLoginAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMockAttempt(data, uid, paperId) {
+      return data.keys().hasAll([
+          'uid',
+          'paperId',
+          'exam',
+          'year',
+          'shift',
+          'subject',
+          'timed',
+          'durationMinutes',
+          'timeTakenSec',
+          'totalQuestions',
+          'correctCount',
+          'incorrectCount',
+          'unattemptedCount',
+          'score',
+          'bestScore',
+          'maxScore',
+          'accuracy',
+          'questionSummary',
+          'attemptedAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'paperId',
+          'exam',
+          'year',
+          'shift',
+          'subject',
+          'timed',
+          'durationMinutes',
+          'timeTakenSec',
+          'totalQuestions',
+          'correctCount',
+          'incorrectCount',
+          'unattemptedCount',
+          'score',
+          'bestScore',
+          'maxScore',
+          'accuracy',
+          'questionSummary',
+          'attemptedAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && data.uid == request.auth.uid &&
+        data.paperId is string && data.paperId == paperId && isValidId(data.paperId) &&
+        data.exam in ['JEE Main', 'JEE Advanced'] &&
+        data.year is int && data.year >= 2010 && data.year <= 2026 &&
+        data.shift is string && data.shift.size() >= 1 && data.shift.size() <= 80 &&
+        data.subject in ['All', 'Physics', 'Chemistry', 'Mathematics'] &&
+        data.timed is bool &&
+        data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 360 &&
+        data.timeTakenSec is number && data.timeTakenSec >= 0 && data.timeTakenSec <= 86400 &&
+        data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 200 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.incorrectCount is int && data.incorrectCount >= 0 && data.incorrectCount <= 200 &&
+        data.unattemptedCount is int && data.unattemptedCount >= 0 && data.unattemptedCount <= 200 &&
+        data.score is number && data.score >= -400 && data.score <= 800 &&
+        data.bestScore is number && data.bestScore >= data.score && data.bestScore <= 800 &&
+        data.maxScore is number && data.maxScore >= 0 && data.maxScore <= 800 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.questionSummary is map && data.questionSummary.keys().size() <= 6 &&
+        data.attemptedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyActivity(data, uid, dateKey) {
+      return data.keys().hasAll([
+          'uid',
+          'date',
+          'questionsSolved',
+          'minutesStudied',
+          'testsCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'date',
+          'questionsSolved',
+          'minutesStudied',
+          'testsCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && data.uid == request.auth.uid &&
+        data.date is string && data.date == dateKey && isValidDateKey(data.date) &&
+        data.questionsSolved is int && data.questionsSolved >= 0 && data.questionsSolved <= 5000 &&
+        data.minutesStudied is int && data.minutesStudied >= 0 && data.minutesStudied <= 1440 &&
+        data.testsCompleted is int && data.testsCompleted >= 0 && data.testsCompleted <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMistakeNote(data, uid, questionId) {
+      return data.keys().hasAll([
+          'uid',
+          'questionId',
+          'subject',
+          'chapter',
+          'paperId',
+          'questionText',
+          'userAnswer',
+          'correctAnswer',
+          'mistakeType',
+          'notes',
+          'timesWrong',
+          'resolved',
+          'lastWrongAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'questionId',
+          'subject',
+          'chapter',
+          'paperId',
+          'questionText',
+          'userAnswer',
+          'correctAnswer',
+          'mistakeType',
+          'notes',
+          'timesWrong',
+          'resolved',
+          'lastWrongAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && data.uid == request.auth.uid &&
+        data.questionId is string && data.questionId == questionId && isValidId(data.questionId) &&
+        data.subject in ['Physics', 'Chemistry', 'Mathematics'] &&
+        data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120 &&
+        data.paperId is string && data.paperId.size() >= 1 && data.paperId.size() <= 128 &&
+        data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 2000 &&
+        data.userAnswer is string && data.userAnswer.size() <= 200 &&
+        data.correctAnswer is string && data.correctAnswer.size() <= 200 &&
+        data.mistakeType in ['silly_mistake', 'concept_gap', 'time_trap'] &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.timesWrong is int && data.timesWrong >= 1 && data.timesWrong <= 1000 &&
+        data.resolved is bool &&
+        data.lastWrongAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudySession(data, uid, sessionId) {
+      return data.keys().hasAll(['uid', 'id', 'minutes', 'label', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'id', 'minutes', 'label', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == uid && data.uid == request.auth.uid &&
+        data.id is string && data.id == sessionId && isValidId(data.id) &&
+        data.minutes is int && data.minutes >= 1 && data.minutes <= 720 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRecord(data, uid, orderId) {
+      return data.keys().hasAll([
+          'uid',
+          'orderId',
+          'paymentId',
+          'planTier',
+          'planExpiry',
+          'amountINR',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'orderId',
+          'paymentId',
+          'planTier',
+          'planExpiry',
+          'amountINR',
+          'createdAt'
+        ]) &&
+        data.uid is string && data.uid == uid && data.uid == request.auth.uid &&
+        data.orderId is string && data.orderId == orderId && isValidId(data.orderId) &&
+        data.paymentId is string && data.paymentId.size() >= 4 && data.paymentId.size() <= 100 &&
+        isPaidPlanTier(data.planTier) &&
+        data.planExpiry is number && data.planExpiry > 0 &&
+        data.amountINR is number && data.amountINR > 0 && data.amountINR <= 50000 &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Admins collection (read-only lookup)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. User Profiles (PII Strictly Owner-Isolated)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().lastLoginAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().planTier == 'free_trial' && (!('planExpiry' in incoming()) || incoming().planExpiry == null))
+        );
+
+      allow update: if isValidId(uid) &&
+        isValidUserProfile(incoming(), uid) && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().uid == existing().uid &&
+            incoming().email == existing().email &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().trialStartedAt == existing().trialStartedAt &&
+            incoming().updatedAt == request.time &&
+            (
+              // Action 1: Profile preference or login touch
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'name',
+                  'targetExam',
+                  'authProvider',
+                  'lastLoginAt',
+                  'updatedAt'
+                ]) &&
+                incoming().lastLoginAt == request.time
+              ) ||
+              // Action 2: Server-verified Razorpay subscription activation
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'planTier',
+                  'planExpiry',
+                  'razorpayOrderId',
+                  'razorpayPaymentId',
+                  'updatedAt'
+                ]) &&
+                isPaidPlanTier(incoming().planTier) &&
+                incoming().planExpiry is number &&
+                incoming().planExpiry > 0 &&
+                incoming().planExpiry <= (request.time.toMillis() + 64000000000) &&
+                incoming().razorpayOrderId is string && incoming().razorpayOrderId.size() >= 4 &&
+                incoming().razorpayPaymentId is string && incoming().razorpayPaymentId.size() >= 4
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin();
+
+      // 5a. Mock Attempts — Overwrite / Keep Latest Per PaperId
+      match /mockAttempts/{paperId} {
+        allow get: if isValidId(uid) && isValidId(paperId) && (isOwner(uid) || isAdmin());
+        allow list: if (isOwner(uid) && existing().uid == request.auth.uid) || isAdmin();
+
+        allow create: if isOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(paperId) &&
+          isValidMockAttempt(incoming(), uid, paperId) &&
+          incoming().attemptedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(uid);
+
+        allow update: if isValidId(uid) &&
+          isValidId(paperId) &&
+          isValidMockAttempt(incoming(), uid, paperId) && (
+            isAdmin() ||
+            (
+              isOwner(uid) &&
+              incoming().uid == existing().uid &&
+              incoming().paperId == existing().paperId &&
+              incoming().attemptedAt == request.time &&
+              incoming().updatedAt == request.time &&
+              incoming().bestScore >= existing().bestScore &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'exam',
+                'year',
+                'shift',
+                'subject',
+                'timed',
+                'durationMinutes',
+                'timeTakenSec',
+                'totalQuestions',
+                'correctCount',
+                'incorrectCount',
+                'unattemptedCount',
+                'score',
+                'bestScore',
+                'maxScore',
+                'accuracy',
+                'questionSummary',
+                'attemptedAt',
+                'updatedAt'
+              ]) &&
+              parentUserExists(uid)
+            )
+          );
+
+        allow delete: if isValidId(uid) && isValidId(paperId) && (isOwner(uid) || isAdmin());
+      }
+
+      // 5b. Daily Activity (YYYY-MM-DD) — Survives Mock Overwrites
+      match /dailyActivity/{dateKey} {
+        allow get: if isValidId(uid) && isValidDateKey(dateKey) && (isOwner(uid) || isAdmin());
+        allow list: if (isOwner(uid) && existing().uid == request.auth.uid) || isAdmin();
+
+        allow create: if isOwner(uid) &&
+          isValidId(uid) &&
+          isValidDateKey(dateKey) &&
+          isValidDailyActivity(incoming(), uid, dateKey) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(uid);
+
+        allow update: if isValidId(uid) &&
+          isValidDateKey(dateKey) &&
+          isValidDailyActivity(incoming(), uid, dateKey) && (
+            isAdmin() ||
+            (
+              isOwner(uid) &&
+              incoming().uid == existing().uid &&
+              incoming().date == existing().date &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().updatedAt == request.time &&
+              incoming().questionsSolved >= existing().questionsSolved &&
+              incoming().minutesStudied >= existing().minutesStudied &&
+              incoming().testsCompleted >= existing().testsCompleted &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'questionsSolved',
+                'minutesStudied',
+                'testsCompleted',
+                'updatedAt'
+              ]) &&
+              parentUserExists(uid)
+            )
+          );
+
+        allow delete: if isAdmin();
+      }
+
+      // 5c. Mistake Notebook — Persistent Until Resolved or Manually Deleted
+      match /mistakeNotebook/{questionId} {
+        allow get: if isValidId(uid) && isValidId(questionId) && (isOwner(uid) || isAdmin());
+        allow list: if (isOwner(uid) && existing().uid == request.auth.uid) || isAdmin();
+
+        allow create: if isOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(questionId) &&
+          isValidMistakeNote(incoming(), uid, questionId) &&
+          incoming().resolved == false &&
+          incoming().timesWrong == 1 &&
+          incoming().lastWrongAt == request.time &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(uid);
+
+        allow update: if isValidId(uid) &&
+          isValidId(questionId) &&
+          isValidMistakeNote(incoming(), uid, questionId) && (
+            isAdmin() ||
+            (
+              isOwner(uid) &&
+              incoming().uid == existing().uid &&
+              incoming().questionId == existing().questionId &&
+              incoming().subject == existing().subject &&
+              incoming().chapter == existing().chapter &&
+              incoming().questionText == existing().questionText &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().updatedAt == request.time &&
+              (
+                // Action 1: Student annotates or resolves mistake
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'mistakeType',
+                    'notes',
+                    'resolved',
+                    'updatedAt'
+                  ]) &&
+                  incoming().lastWrongAt == existing().lastWrongAt &&
+                  incoming().timesWrong == existing().timesWrong
+                ) ||
+                // Action 2: Answered wrong again later — increment timesWrong & update lastWrongAt
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'paperId',
+                    'userAnswer',
+                    'correctAnswer',
+                    'timesWrong',
+                    'lastWrongAt',
+                    'resolved',
+                    'updatedAt'
+                  ]) &&
+                  incoming().timesWrong > existing().timesWrong &&
+                  incoming().lastWrongAt == request.time &&
+                  incoming().resolved == false
+                )
+              ) &&
+              parentUserExists(uid)
+            )
+          );
+
+        allow delete: if isValidId(uid) && isValidId(questionId) && (isOwner(uid) || isAdmin());
+      }
+
+      // 5d. Focus Clock Study Sessions
+      match /studySessions/{sessionId} {
+        allow get: if isValidId(uid) && isValidId(sessionId) && (isOwner(uid) || isAdmin());
+        allow list: if (isOwner(uid) && existing().uid == request.auth.uid) || isAdmin();
+
+        allow create: if isOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(sessionId) &&
+          isValidStudySession(incoming(), uid, sessionId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(uid);
+
+        allow update: if isAdmin();
+        allow delete: if isValidId(uid) && isValidId(sessionId) && (isOwner(uid) || isAdmin());
+      }
+
+      // 5e. Razorpay Payment Receipts
+      match /payments/{orderId} {
+        allow get: if isValidId(uid) && isValidId(orderId) && (isOwner(uid) || isAdmin());
+        allow list: if (isOwner(uid) && existing().uid == request.auth.uid) || isAdmin();
+
+        allow create: if isOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(orderId) &&
+          isValidPaymentRecord(incoming(), uid, orderId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(uid);
+
+        allow update, delete: if isAdmin();
+      }
+    }
+  }
+}

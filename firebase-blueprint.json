@@ -1,0 +1,432 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile, exam preference, subscription pass status, and timestamps.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "email"]
+        },
+        "targetExam": {
+          "type": "string",
+          "enum": ["JEE Main", "JEE Advanced", "Both"]
+        },
+        "planTier": {
+          "type": "string",
+          "enum": [
+            "free_trial",
+            "starter_149",
+            "core_249",
+            "full_499",
+            "plan_1m_34",
+            "plan_3m_59",
+            "plan_6m_89",
+            "plan_1y_129",
+            "plan_dropper_149",
+            "plan_2y_199"
+          ]
+        },
+        "planExpiry": {
+          "type": "number"
+        },
+        "trialStartedAt": {
+          "type": "number"
+        },
+        "razorpayOrderId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "razorpayPaymentId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "authProvider",
+        "targetExam",
+        "planTier",
+        "trialStartedAt",
+        "createdAt",
+        "lastLoginAt",
+        "updatedAt"
+      ]
+    },
+    "MockAttempt": {
+      "title": "MockAttempt",
+      "description": "Latest CBT or PYQ mock attempt keyed by paperId (overwritten on retake while preserving bestScore).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "paperId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "exam": {
+          "type": "string",
+          "enum": ["JEE Main", "JEE Advanced"]
+        },
+        "year": {
+          "type": "integer"
+        },
+        "shift": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["All", "Physics", "Chemistry", "Mathematics"]
+        },
+        "timed": {
+          "type": "boolean"
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "timeTakenSec": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "incorrectCount": {
+          "type": "integer"
+        },
+        "unattemptedCount": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "number"
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "questionSummary": {
+          "type": "object"
+        },
+        "attemptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "paperId",
+        "exam",
+        "year",
+        "shift",
+        "subject",
+        "timed",
+        "durationMinutes",
+        "timeTakenSec",
+        "totalQuestions",
+        "correctCount",
+        "incorrectCount",
+        "unattemptedCount",
+        "score",
+        "bestScore",
+        "maxScore",
+        "accuracy",
+        "questionSummary",
+        "attemptedAt",
+        "updatedAt"
+      ]
+    },
+    "DailyActivity": {
+      "title": "DailyActivity",
+      "description": "Lightweight daily study activity summary per YYYY-MM-DD key that survives mock overwrites.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "questionsSolved": {
+          "type": "integer"
+        },
+        "minutesStudied": {
+          "type": "integer"
+        },
+        "testsCompleted": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "date",
+        "questionsSolved",
+        "minutesStudied",
+        "testsCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MistakeNotebookEntry": {
+      "title": "MistakeNotebookEntry",
+      "description": "Persistent wrong-question record keyed by questionId until resolved or deleted by the student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "questionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Physics", "Chemistry", "Mathematics"]
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "paperId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "userAnswer": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "correctAnswer": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "mistakeType": {
+          "type": "string",
+          "enum": ["silly_mistake", "concept_gap", "time_trap"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "timesWrong": {
+          "type": "integer"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "lastWrongAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "questionId",
+        "subject",
+        "chapter",
+        "paperId",
+        "questionText",
+        "userAnswer",
+        "correctAnswer",
+        "mistakeType",
+        "notes",
+        "timesWrong",
+        "resolved",
+        "lastWrongAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Focus clock session log.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "minutes": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "id", "minutes", "label", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Server-verified Razorpay checkout receipt.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "orderId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "paymentId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 100
+        },
+        "planTier": {
+          "type": "string"
+        },
+        "planExpiry": {
+          "type": "number"
+        },
+        "amountINR": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "orderId",
+        "paymentId",
+        "planTier",
+        "planExpiry",
+        "amountINR",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Student profile and active pass state owned strictly by uid."
+    },
+    "/users/{uid}/mockAttempts/{paperId}": {
+      "schema": { "$ref": "#/entities/MockAttempt" },
+      "description": "Latest mock attempt per paperId; overwritten on retake while retaining bestScore."
+    },
+    "/users/{uid}/dailyActivity/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyActivity" },
+      "description": "Daily practice counts keyed by YYYY-MM-DD, surviving mock overwrites."
+    },
+    "/users/{uid}/mistakeNotebook/{questionId}": {
+      "schema": { "$ref": "#/entities/MistakeNotebookEntry" },
+      "description": "Persistent mistake entries kept until resolved or manually deleted."
+    },
+    "/users/{uid}/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Focus clock session entries."
+    },
+    "/users/{uid}/payments/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Razorpay verified payment receipts."
+    }
+  }
+}

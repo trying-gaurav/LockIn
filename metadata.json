@@ -1,0 +1,8 @@
+{
+  "name": "LockIn",
+  "description": "JEE Main and JEE Advanced PYQ & CBT Mock Test Practice platform with liquid-glass motion, timed exam simulation, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

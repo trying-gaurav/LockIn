@@ -1,0 +1,20 @@
+{
+  "papers": [
+    {
+      "slug": "jee-main-2025-jan-shift-1.json",
+      "exam": "JEE Main",
+      "year": 2025,
+      "shift": "Jan Shift 1",
+      "questionCount": 6,
+      "verifiedBy": "NTA Format Starter Pack"
+    },
+    {
+      "slug": "jee-advanced-2024-paper-1.json",
+      "exam": "JEE Advanced",
+      "year": 2024,
+      "shift": "Paper 1",
+      "questionCount": 6,
+      "verifiedBy": "IIT Format Starter Pack"
+    }
+  ]
+}

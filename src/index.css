@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-math: 'STIX Two Text', 'Times New Roman', Georgia, serif;
+    --font-cursive: 'Dancing Script', 'Allura', 'Alex Brush', cursive;
+    --surface-ground: #F3F2EE;
+    --surface-ink: #141414;
+    --surface-glass: rgba(255, 255, 255, 0.78);
+    --surface-glass-strong: rgba(255, 255, 255, 0.92);
+    --surface-header: rgba(243, 242, 238, 0.86);
+    --surface-hairline: rgba(20, 20, 20, 0.1);
+  }
+
+  .dark {
+    --surface-ground: #000000;
+    --surface-ink: #F4F3EF;
+    --surface-glass: rgba(10, 10, 10, 0.84);
+    --surface-glass-strong: rgba(12, 12, 12, 0.94);
+    --surface-header: rgba(0, 0, 0, 0.9);
+    --surface-hairline: rgba(255, 255, 255, 0.11);
+  }
+
+  .dark body {
+    background-color: #000000;
+    color: var(--surface-ink);
+  }
+
+  /* Eye Care Mode — Balanced Warm Paper (Light) */
+  :root.eye-care {
+    --surface-ground: #EDE6D6;
+    --surface-ink: #2B251D;
+    --surface-glass: rgba(246, 239, 224, 0.86);
+    --surface-glass-strong: rgba(249, 243, 230, 0.95);
+    --surface-header: rgba(237, 230, 214, 0.9);
+    --surface-hairline: rgba(74, 58, 36, 0.13);
+  }
+
+  /* Eye Care Mode — Balanced Warm Charcoal (Dark) */
+  .dark.eye-care {
+    --surface-ground: #141519;
+    --surface-ink: #E5DEC9;
+    --surface-glass: rgba(28, 29, 34, 0.86);
+    --surface-glass-strong: rgba(34, 36, 43, 0.94);
+    --surface-header: rgba(20, 21, 25, 0.9);
+    --surface-hairline: rgba(232, 218, 192, 0.13);
+  }
+
+  .eye-care body {
+    background-color: var(--surface-ground);
+    color: var(--surface-ink);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-math-ln {
+    font-family: var(--font-math);
+    font-style: italic;
+  }
+
+  .font-cursive-ln {
+    font-family: var(--font-cursive);
+    font-style: normal;
+  }
+}
+
+.glass-panel {
+  background: var(--surface-glass);
+  backdrop-filter: blur(8px) saturate(1.18);
+  -webkit-backdrop-filter: blur(8px) saturate(1.18);
+  border: 1px solid var(--surface-hairline);
+}
+
+.glass-panel-strong {
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(11px) saturate(1.22);
+  -webkit-backdrop-filter: blur(11px) saturate(1.22);
+  border: 1px solid var(--surface-hairline);
+}
+
+/* Custom scrollbar for clean dark/light aesthetics */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.45);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* GPU-friendly keyframes for option/tab entrance (non-blocking transform + opacity only) */
+@keyframes locklnFadeRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-view-enter {
+  animation: locklnFadeRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-enter {
+    animation-duration: 90ms;
+  }
+}
