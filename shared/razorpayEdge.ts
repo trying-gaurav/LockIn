@@ -46,19 +46,43 @@ export interface EdgeContext {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+function normalizeEnvValue(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.trim().replace(/^["']|["']$/g, "").trim();
+}
+
+function buildNormalizedEnvMap(source: Record<string, unknown> | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!source) return map;
+  for (const [k, v] of Object.entries(source)) {
+    const cleanedVal = normalizeEnvValue(v);
+    if (cleanedVal) {
+      map.set(k.trim().toUpperCase(), cleanedVal);
+    }
+  }
+  return map;
+}
+
 function readEnvFirst(env: EdgeEnv, keys: string[]): string {
   const procEnv =
     typeof process !== "undefined" && process.env
-      ? (process.env as Record<string, string | undefined>)
+      ? (process.env as Record<string, unknown>)
       : undefined;
 
   for (const key of keys) {
-    const raw = env?.[key] ?? procEnv?.[key];
-    if (typeof raw === "string") {
-      const cleaned = raw.trim().replace(/^["']|["']$/g, "").trim();
-      if (cleaned) return cleaned;
-    }
+    const cleaned = normalizeEnvValue(env?.[key] ?? procEnv?.[key]);
+    if (cleaned) return cleaned;
   }
+
+  const normalizedEdge = buildNormalizedEnvMap(env);
+  const normalizedProc = buildNormalizedEnvMap(procEnv);
+
+  for (const key of keys) {
+    const upper = key.trim().toUpperCase();
+    const val = normalizedEdge.get(upper) ?? normalizedProc.get(upper);
+    if (val) return val;
+  }
+
   return "";
 }
 
@@ -69,26 +93,61 @@ export function resolveRazorpayCredentials(env: EdgeEnv): {
 } {
   const keyId = readEnvFirst(env, [
     "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEYID",
+    "RZP_KEY_ID",
+    "RAZORPAY_API_KEY",
+    "RAZORPAY_LIVE_KEY_ID",
+    "RAZORPAY_TEST_KEY_ID",
+    "RAZORPAY_ID",
+    "RAZORPAY_KEY",
     "VITE_RAZORPAY_KEY_ID",
     "NEXT_PUBLIC_RAZORPAY_KEY_ID",
-    "RAZORPAY_API_KEY",
-    "RZP_KEY_ID",
-    "RAZORPAY_LIVE_KEY_ID",
-    "RAZORPAY_KEY",
   ]);
   const keySecret = readEnvFirst(env, [
     "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_KEYSECRET",
     "RAZORPAY_SECRET_KEY",
     "RAZORPAY_API_SECRET",
     "RZP_KEY_SECRET",
+    "RZP_SECRET",
     "RAZORPAY_LIVE_KEY_SECRET",
+    "RAZORPAY_TEST_KEY_SECRET",
     "RAZORPAY_SECRET",
+    "VITE_RAZORPAY_KEY_SECRET",
   ]);
   const webhookSecret = readEnvFirst(env, [
     "RAZORPAY_WEBHOOK_SECRET",
     "RZP_WEBHOOK_SECRET",
   ]);
   return { keyId, keySecret, webhookSecret };
+}
+
+export function inspectRazorpayEnvDiagnostics(env: EdgeEnv): {
+  hasKeyId: boolean;
+  hasKeySecret: boolean;
+  hasSessionSecret: boolean;
+  customVarCount: number;
+  rzpLikeKeyNames: string[];
+  cfBranch: string | null;
+} {
+  const { keyId, keySecret } = resolveRazorpayCredentials(env);
+  const keys = Object.keys(env || {});
+  const customKeys = keys.filter(
+    (k) => k !== "ASSETS" && !k.startsWith("CF_PAGES")
+  );
+  const rzpLikeKeyNames = customKeys
+    .filter((k) => /RAZOR|RZP/i.test(k))
+    .slice(0, 12);
+
+  return {
+    hasKeyId: Boolean(keyId),
+    hasKeySecret: Boolean(keySecret),
+    hasSessionSecret: Boolean(readEnvFirst(env, ["SESSION_SECRET"])),
+    customVarCount: customKeys.length,
+    rzpLikeKeyNames,
+    cfBranch:
+      typeof env?.CF_PAGES_BRANCH === "string" ? env.CF_PAGES_BRANCH : null,
+  };
 }
 
 async function resolveSigningKeyMaterial(env: EdgeEnv): Promise<string> {

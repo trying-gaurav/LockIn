@@ -2,6 +2,7 @@ import {
   EdgeContext,
   PLAN_CATALOG,
   encodeBasicAuth,
+  inspectRazorpayEnvDiagnostics,
   jsonResponse,
   resolveRazorpayCredentials,
   signOrderTokenEdge,
@@ -30,15 +31,22 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
 
   const { keyId, keySecret } = resolveRazorpayCredentials(context.env);
   if (!keyId || !keySecret) {
+    const diag = inspectRazorpayEnvDiagnostics(context.env);
     const missing = [
       !keyId ? "RAZORPAY_KEY_ID" : null,
       !keySecret ? "RAZORPAY_KEY_SECRET" : null,
     ]
       .filter(Boolean)
       .join(" & ");
+
+    const envHint =
+      diag.rzpLikeKeyNames.length > 0
+        ? `Detected Razorpay variable names: ${diag.rzpLikeKeyNames.join(", ")}.`
+        : `Cloudflare runtime received ${diag.customVarCount} custom variables.`;
+
     return jsonResponse(
       {
-        error: `Cloudflare Production environment variable missing: ${missing}. Add it in Cloudflare Pages -> Settings -> Variables and Secrets (Production) and click Retry deployment.`,
+        error: `Missing ${missing} in Cloudflare Production runtime. ${envHint} Set both under Cloudflare Pages -> Settings -> Variables and Secrets (Production) and Retry deployment.`,
       },
       503
     );
