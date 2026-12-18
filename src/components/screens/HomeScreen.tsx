@@ -12,11 +12,11 @@ interface HomeScreenProps {
   bookmarkCount: number;
   isSubscribed: boolean;
   subscribedPlanName: string | null;
+  planExpiry?: number | null;
   trialHoursLeft: number;
   isTrialLocked: boolean;
   isAdmin?: boolean;
   onOpenPaywall: () => void;
-  onToggleTrialSim: () => void;
   onOpenTracking: () => void;
   reducedMotion?: boolean;
 }
@@ -28,11 +28,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   bookmarkCount,
   isSubscribed,
   subscribedPlanName,
+  planExpiry = null,
   trialHoursLeft,
   isTrialLocked,
   isAdmin = false,
   onOpenPaywall,
-  onToggleTrialSim,
   onOpenTracking,
   reducedMotion = false,
 }) => {
@@ -165,7 +165,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         />
       </div>
 
-      {/* Compact Stats & Trial Simulator Strip */}
+      {/* Compact Stats & Pass Status Strip */}
       <div
         className={`grid grid-cols-1 gap-3.5 ${
           isAdmin ? "sm:grid-cols-2" : "sm:grid-cols-3"
@@ -205,26 +205,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div className="glass-panel rounded-2xl p-4 flex flex-col justify-between">
             <div>
               <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
-                Trial Demo
+                {isSubscribed ? "Pass Status" : "Free Trial"}
               </div>
-              <div className="mt-1 text-[11px] text-[#141414]/65 dark:text-[#F4F3EF]/65">
-                Test 24h ₹ lock
-              </div>
+              {isSubscribed ? (
+                <div className="mt-1 font-display text-lg font-bold text-[#00A88F] dark:text-[#00C4A7]">
+                  {planExpiry && planExpiry > Date.now()
+                    ? `${Math.max(
+                        1,
+                        Math.ceil((planExpiry - Date.now()) / (24 * 60 * 60 * 1000))
+                      )}d left`
+                    : "Active"}
+                </div>
+              ) : (
+                <div className="mt-1 font-mono-num text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
+                  {isTrialLocked
+                    ? "Ended"
+                    : `${trialHoursLeft.toFixed(1)}h left`}
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={onToggleTrialSim}
-              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#2E8BFF] hover:underline cursor-pointer w-fit"
-            >
-              <span>
-                {isSubscribed
-                  ? "Reset Demo"
-                  : isTrialLocked
-                  ? "Reset Trial"
-                  : "Simulate Lock"}
-              </span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+
+            {isSubscribed ? (
+              <div className="mt-1 text-[11px] text-[#141414]/55 dark:text-[#F4F3EF]/55 truncate">
+                {planExpiry && planExpiry > Date.now()
+                  ? `Valid till ${new Date(planExpiry).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}`
+                  : subscribedPlanName ?? "Full JEE Access"}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenPaywall}
+                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#2E8BFF] hover:underline cursor-pointer w-fit"
+              >
+                <span>View Plans</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
           </div>
         )}
       </div>

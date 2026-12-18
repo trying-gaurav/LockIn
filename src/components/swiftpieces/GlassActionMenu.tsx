@@ -4,7 +4,6 @@ import {
   Activity,
   Bookmark,
   BookOpen,
-  Clock,
   Eye,
   Info,
   Layers,
@@ -25,11 +24,7 @@ interface GlassActionMenuProps {
   onOpenSyllabus: () => void;
   onOpenNotebook: () => void;
   onOpenAbout: () => void;
-  onToggleTrialSim: () => void;
   bookmarkCount: number;
-  isTrialLocked: boolean;
-  isSubscribed: boolean;
-  isAdmin?: boolean;
   reducedMotion?: boolean;
 }
 
@@ -43,11 +38,7 @@ export const GlassActionMenu: React.FC<GlassActionMenuProps> = ({
   onOpenSyllabus,
   onOpenNotebook,
   onOpenAbout,
-  onToggleTrialSim,
   bookmarkCount,
-  isTrialLocked,
-  isSubscribed,
-  isAdmin = false,
   reducedMotion = false,
 }) => {
   const [open, setOpen] = useState(false);
@@ -114,23 +105,6 @@ export const GlassActionMenu: React.FC<GlassActionMenuProps> = ({
         onToggleTheme();
       },
     },
-    ...(!isAdmin
-      ? [
-          {
-            id: "trial",
-            label: isSubscribed
-              ? "Reset Demo Trial"
-              : isTrialLocked
-              ? "Reset 24h Free Trial"
-              : "Simulate 24h Lock",
-            icon: Clock,
-            onClick: () => {
-              setOpen(false);
-              onToggleTrialSim();
-            },
-          },
-        ]
-      : []),
   ];
 
   return (

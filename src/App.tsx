@@ -776,49 +776,6 @@ export default function App() {
     [showToast]
   );
 
-  const handleToggleTrialSim = () => {
-    if (access.isAdmin) return;
-    if (access.hasPaidPlan || access.isLocked) {
-      const fresh = Date.now();
-      setTrialStartDate(fresh);
-      setNowTick(fresh);
-      localStorage.setItem(STORAGE_KEYS.trialStart, String(fresh));
-      setSubscribedPlanName(null);
-      setPlanTier("free_trial");
-      setPlanExpiry(null);
-      localStorage.removeItem(STORAGE_KEYS.subscription);
-      localStorage.removeItem(STORAGE_KEYS.planTier);
-      localStorage.removeItem(STORAGE_KEYS.planExpiry);
-      if (user) {
-        const updatedUser: StudentProfile = {
-          ...user,
-          planTier: "free_trial",
-          planExpiry: null,
-          trialStartedAt: fresh,
-        };
-        setUser(updatedUser);
-        localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(updatedUser));
-      }
-      setShowPaywallModal(false);
-      showToast("24-Hour Free Trial reset");
-    } else {
-      const simulatedStart = Date.now() - 25 * 60 * 60 * 1000;
-      setTrialStartDate(simulatedStart);
-      setNowTick(Date.now());
-      localStorage.setItem(STORAGE_KEYS.trialStart, String(simulatedStart));
-      if (user) {
-        const updatedUser: StudentProfile = {
-          ...user,
-          trialStartedAt: simulatedStart,
-        };
-        setUser(updatedUser);
-        localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(updatedUser));
-      }
-      setShowPaywallModal(true);
-      showToast("24-Hour Free Trial expired — upgrade to continue");
-    }
-  };
-
   const handleSubscribe = async (
     plan: SubscriptionPlan,
     expiryMs: number,
@@ -1276,13 +1233,13 @@ export default function App() {
                 bookmarkCount={totalNotebookCount}
                 isSubscribed={access.hasPaidPlan}
                 subscribedPlanName={subscribedPlanName}
+                planExpiry={planExpiry}
                 trialHoursLeft={access.trialHoursLeft}
                 isTrialLocked={access.isLocked}
                 isAdmin={access.isAdmin}
                 onOpenPaywall={() => {
                   if (!access.isAdmin) setShowPaywallModal(true);
                 }}
-                onToggleTrialSim={handleToggleTrialSim}
                 onOpenTracking={() => navigateTo("tracking")}
                 reducedMotion={reducedMotion}
               />
@@ -1493,11 +1450,7 @@ export default function App() {
             onOpenSyllabus={() => navigateTo("syllabus")}
             onOpenNotebook={() => navigateTo("notebook")}
             onOpenAbout={() => navigateTo("about")}
-            onToggleTrialSim={handleToggleTrialSim}
             bookmarkCount={totalNotebookCount}
-            isTrialLocked={access.isLocked}
-            isSubscribed={access.hasPaidPlan}
-            isAdmin={access.isAdmin}
             reducedMotion={reducedMotion}
           />
         )}
