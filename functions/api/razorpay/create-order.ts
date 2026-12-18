@@ -1,0 +1,101 @@
+import {
+  EdgeContext,
+  PLAN_CATALOG,
+  encodeBasicAuth,
+  jsonResponse,
+  resolveRazorpayCredentials,
+  signOrderTokenEdge,
+  verifySessionTokenEdge,
+} from "../../../shared/razorpayEdge";
+
+export async function onRequestPost(context: EdgeContext): Promise<Response> {
+  const session = await verifySessionTokenEdge(
+    context.request.headers.get("authorization"),
+    context.env
+  );
+  if (!session) {
+    return jsonResponse(
+      { error: "Sign in required to create payment order." },
+      401
+    );
+  }
+
+  const body = (await context.request.json().catch(() => ({}))) as {
+    planId?: string;
+  };
+  const plan = body.planId ? PLAN_CATALOG[body.planId] : undefined;
+  if (!plan) {
+    return jsonResponse({ error: "Unknown planId requested." }, 400);
+  }
+
+  const { keyId, keySecret } = resolveRazorpayCredentials(context.env);
+  if (!keyId || !keySecret) {
+    return jsonResponse(
+      {
+        error:
+          "Razorpay API keys (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured in Cloudflare environment variables.",
+      },
+      503
+    );
+  }
+
+  try {
+    const authBasic = encodeBasicAuth(keyId, keySecret);
+    const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${authBasic}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        amount: plan.amountPaise,
+        currency: "INR",
+        receipt: `lockln_${session.uid.slice(0, 12)}_${Date.now()}`,
+        notes: {
+          uid: session.uid,
+          planId: plan.id,
+          email: session.email,
+        },
+      }),
+    });
+
+    if (!rzpRes.ok) {
+      const msg = await rzpRes.text();
+      return jsonResponse(
+        { error: `Razorpay order creation failed: ${msg.slice(0, 160)}` },
+        502
+      );
+    }
+
+    const rzpOrder = (await rzpRes.json()) as {
+      id: string;
+      amount: number;
+      currency: string;
+    };
+
+    const orderToken = await signOrderTokenEdge(
+      {
+        orderId: rzpOrder.id,
+        uid: session.uid,
+        email: session.email,
+        planId: plan.id,
+        amount: plan.amountPaise,
+      },
+      context.env
+    );
+
+    return jsonResponse({
+      orderId: rzpOrder.id,
+      orderToken,
+      amount: plan.amountPaise,
+      currency: "INR",
+      keyId,
+      planName: plan.name,
+    });
+  } catch {
+    return jsonResponse(
+      { error: "Unable to contact Razorpay Orders API from edge." },
+      500
+    );
+  }
+}

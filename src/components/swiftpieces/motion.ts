@@ -55,6 +55,24 @@ export const PIECE_MOTION = {
     duration: 0.18,
     ease: "easeOut",
   } satisfies Transition,
+
+  clockSwitch: {
+    type: "spring",
+    duration: 0.18,
+    bounce: 0.06,
+  } satisfies Transition,
+
+  walletLift: {
+    type: "spring",
+    stiffness: 420,
+    damping: 28,
+    mass: 0.8,
+  } satisfies Transition,
+
+  walletMelt: {
+    duration: 0.19,
+    ease: [0.22, 1, 0.36, 1],
+  } satisfies Transition,
 };
 
 export function rubberBand(

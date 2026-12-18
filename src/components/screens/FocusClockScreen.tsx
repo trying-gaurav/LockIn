@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { BrandWordmark } from "../BrandWordmark";
 import { CompactScrubStepper } from "../swiftpieces/CompactScrubStepper";
 import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
 import { PIECE_MOTION } from "../swiftpieces/motion";
@@ -17,7 +16,6 @@ import { PIECE_MOTION } from "../swiftpieces/motion";
 export type ClockStyleId =
   | "chrono-ring"
   | "flip-cards"
-  | "orbital-analog"
   | "matrix-led"
   | "ln-horizon";
 
@@ -35,9 +33,8 @@ const CLOCK_STYLES: Array<{
   name: string;
   tagline: string;
 }> = [
-  { id: "chrono-ring", name: "Chrono Ring", tagline: "Liquid arc & orbital bead" },
+  { id: "chrono-ring", name: "Chrono Ring", tagline: "Liquid arc & precision tip" },
   { id: "flip-cards", name: "Flip Cards", tagline: "3D mechanical split-flap" },
-  { id: "orbital-analog", name: "Orbital Dial", tagline: "Continuous sweep hands" },
   { id: "matrix-led", name: "Matrix Stipple", tagline: "5×7 dot-grid numerals" },
   { id: "ln-horizon", name: "ln(x) Wave", tagline: "Logarithmic liquid horizon" },
 ];
@@ -490,7 +487,7 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wider text-[#2E8BFF] mb-1">
-            Deep Work Timer · 5 Animated Faces
+            Deep Work Timer · 4 Animated Faces
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]">
             Focus Clock
@@ -525,8 +522,8 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
         </div>
       </div>
 
-      {/* 5 Animated Clock Style Selector */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      {/* 4 Animated Clock Style Selector */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {CLOCK_STYLES.map((st, index) => {
           const active = clockStyle === st.id;
           return (
@@ -534,7 +531,7 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
               key={st.id}
               type="button"
               onClick={() => setClockStyle(st.id)}
-              className={`rounded-2xl p-3 text-left transition-all cursor-pointer border ${
+              className={`rounded-2xl p-3 text-left transition-colors duration-150 cursor-pointer border ${
                 active
                   ? "glass-panel-strong border-[#2E8BFF] shadow-[0_10px_24px_rgba(46,139,255,0.18)]"
                   : "glass-panel border-transparent hover:border-black/15 dark:hover:border-white/15"
@@ -557,15 +554,15 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
 
       {/* Main Clock Stage */}
       <div className="glass-panel-strong rounded-[28px] p-6 sm:p-10 flex flex-col items-center justify-center relative overflow-hidden min-h-[370px]">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout" initial={false}>
           {/* STYLE 1: LIQUID CHRONO RING */}
           {clockStyle === "chrono-ring" && (
             <motion.div
               key="chrono-ring"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
-              transition={PIECE_MOTION.liquidSplit}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: -4 }}
+              transition={reducedMotion ? { duration: 0.08 } : PIECE_MOTION.clockSwitch}
               className="relative flex flex-col items-center"
             >
               <div className="relative w-[280px] h-[280px] flex items-center justify-center">
@@ -662,10 +659,10 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
           {clockStyle === "flip-cards" && (
             <motion.div
               key="flip-cards"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-              transition={PIECE_MOTION.liquidSplit}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: -4 }}
+              transition={reducedMotion ? { duration: 0.08 } : PIECE_MOTION.clockSwitch}
               className="flex flex-col items-center gap-5 py-4"
             >
               <div className="text-xs font-semibold text-[#2E8BFF]">
@@ -697,143 +694,14 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
             </motion.div>
           )}
 
-          {/* STYLE 3: ORBITAL ANALOG DIAL */}
-          {clockStyle === "orbital-analog" && (
-            <motion.div
-              key="orbital-analog"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
-              transition={PIECE_MOTION.liquidSplit}
-              className="flex flex-col items-center gap-4"
-            >
-              <div className="relative w-[270px] h-[270px]">
-                <svg viewBox="0 0 260 260" className="w-full h-full">
-                  <circle
-                    cx={130}
-                    cy={130}
-                    r={122}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity={0.14}
-                    strokeWidth={2}
-                  />
-                  {/* Hour Numerals & Ticks */}
-                  {Array.from({ length: 12 }).map((_, i) => {
-                    const ang = (i / 12) * 2 * Math.PI - Math.PI / 2;
-                    const tx = 130 + 100 * Math.cos(ang);
-                    const ty = 130 + 100 * Math.sin(ang);
-                    const x1 = 130 + 114 * Math.cos(ang);
-                    const y1 = 130 + 114 * Math.sin(ang);
-                    const x2 = 130 + 121 * Math.cos(ang);
-                    const y2 = 130 + 121 * Math.sin(ang);
-                    return (
-                      <g key={i}>
-                        <line
-                          x1={x1}
-                          y1={y1}
-                          x2={x2}
-                          y2={y2}
-                          stroke="currentColor"
-                          strokeOpacity={0.5}
-                          strokeWidth={2}
-                        />
-                        <text
-                          x={tx}
-                          y={ty + 3.5}
-                          textAnchor="middle"
-                          fontSize={10}
-                          fontWeight={700}
-                          fill="currentColor"
-                          opacity={0.55}
-                          className="font-mono-num"
-                        >
-                          {i === 0 ? 12 : i}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Progress Sub-arc */}
-                  <circle
-                    cx={130}
-                    cy={130}
-                    r={76}
-                    fill="none"
-                    stroke="#2E8BFF"
-                    strokeOpacity={0.22}
-                    strokeWidth={3}
-                    strokeDasharray="3 5"
-                  />
-
-                  {/* Hour Hand */}
-                  <g
-                    transform={`rotate(${displayState.hourFrac * 360} 130 130)`}
-                  >
-                    <line
-                      x1={130}
-                      y1={138}
-                      x2={130}
-                      y2={74}
-                      stroke="currentColor"
-                      strokeWidth={4.5}
-                      strokeLinecap="round"
-                    />
-                  </g>
-
-                  {/* Minute Hand */}
-                  <g
-                    transform={`rotate(${displayState.minuteFrac * 360} 130 130)`}
-                  >
-                    <line
-                      x1={130}
-                      y1={142}
-                      x2={130}
-                      y2={48}
-                      stroke="currentColor"
-                      strokeWidth={3}
-                      strokeLinecap="round"
-                    />
-                  </g>
-
-                  {/* Cobalt Sweep Second Hand */}
-                  <g
-                    transform={`rotate(${displayState.secondFrac * 360} 130 130)`}
-                  >
-                    <line
-                      x1={130}
-                      y1={150}
-                      x2={130}
-                      y2={32}
-                      stroke="#2E8BFF"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                    />
-                    <circle cx={130} cy={32} r={3.5} fill="#FFC21A" />
-                  </g>
-
-                  <circle cx={130} cy={130} r={5} fill="#2E8BFF" />
-                </svg>
-
-                <div className="absolute bottom-14 inset-x-0 flex justify-center pointer-events-none opacity-75 text-[11px]">
-                  <BrandWordmark />
-                </div>
-              </div>
-              <div className="font-mono-num text-sm font-bold text-[#141414]/75 dark:text-[#F4F3EF]/75">
-                {displayState.hh}:{displayState.mm}:{displayState.ss} ·{" "}
-                <span className="text-[#2E8BFF]">{displayState.subLabel}</span>
-              </div>
-            </motion.div>
-          )}
-
-          {/* STYLE 4: MATRIX STIPPLE LED */}
+          {/* STYLE 3: MATRIX STIPPLE LED */}
           {clockStyle === "matrix-led" && (
             <motion.div
               key="matrix-led"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-              transition={PIECE_MOTION.liquidSplit}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: -4 }}
+              transition={reducedMotion ? { duration: 0.08 } : PIECE_MOTION.clockSwitch}
               className="flex flex-col items-center gap-5 py-6 w-full"
             >
               <div className="text-xs font-semibold text-[#2E8BFF]">
@@ -881,14 +749,14 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
             </motion.div>
           )}
 
-          {/* STYLE 5: LOGARITHMIC HORIZON WAVE */}
+          {/* STYLE 4: LOGARITHMIC HORIZON WAVE */}
           {clockStyle === "ln-horizon" && (
             <motion.div
               key="ln-horizon"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-              transition={PIECE_MOTION.liquidSplit}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: -4 }}
+              transition={reducedMotion ? { duration: 0.08 } : PIECE_MOTION.clockSwitch}
               className="w-full flex flex-col items-center justify-center py-6 relative"
             >
               {/* Animated SVG ln(x) Horizon Background */}

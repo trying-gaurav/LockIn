@@ -532,10 +532,30 @@ interface NotebookScreenProps {
   reducedMotion?: boolean;
 }
 
-const MISTAKE_TAGS: Array<{ id: MistakeType; label: string; color: string }> = [
-  { id: "silly_mistake", label: "Silly Mistake", color: "#FFC21A" },
-  { id: "concept_gap", label: "Concept Gap", color: "#FF2A1F" },
-  { id: "time_trap", label: "Time Trap", color: "#2E8BFF" },
+const MISTAKE_TAGS: Array<{
+  id: MistakeType;
+  label: string;
+  color: string;
+  activeTextClass: string;
+}> = [
+  {
+    id: "silly_mistake",
+    label: "Silly Mistake",
+    color: "#FFC21A",
+    activeTextClass: "text-[#141414]",
+  },
+  {
+    id: "concept_gap",
+    label: "Concept Gap",
+    color: "#A6444E",
+    activeTextClass: "text-white",
+  },
+  {
+    id: "time_trap",
+    label: "Time Trap",
+    color: "#2E8BFF",
+    activeTextClass: "text-white",
+  },
 ];
 
 export const NotebookScreen: React.FC<NotebookScreenProps> = ({
@@ -579,7 +599,7 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
       transition={PIECE_MOTION.calm}
       className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-28"
     >
-      <div className="mb-6">
+      <div className="mb-7">
         <MagneticBackButton
           label="Back to Exams"
           onClick={onBack}
@@ -587,9 +607,9 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
         />
       </div>
 
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-[#FFC21A] mb-1">
+          <p className="text-xs font-semibold tracking-wider text-[#B68200] dark:text-[#FFC21A] mb-1.5">
             Persistent Error Log &amp; Revision Vault
           </p>
           <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]">
@@ -624,15 +644,15 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
       </div>
 
       {tab === "mistakes" ? (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {totalMistakes > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/6 w-fit">
+            <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-black/5 dark:bg-white/6 w-fit">
               {(["active", "all", "resolved"] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
                     statusFilter === st
                       ? "bg-[#2E8BFF] text-white"
                       : "text-[#141414]/65 dark:text-[#F4F3EF]/65"
@@ -665,26 +685,28 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
               </button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               {mistakeList.map((m) => (
                 <div
                   key={m.questionId}
-                  className={`glass-panel rounded-[24px] p-5 sm:p-6 space-y-4 border ${
-                    m.resolved ? "border-[#00C4A7]/35 opacity-85" : "border-transparent"
+                  className={`glass-panel perf-card rounded-[24px] p-6 sm:p-7 space-y-5 border ${
+                    m.resolved
+                      ? "border-[#00C4A7]/35 opacity-85"
+                      : "border-black/8 dark:border-white/10"
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs font-semibold text-[#141414]/70 dark:text-[#F4F3EF]/70">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#141414]/75 dark:text-[#F4F3EF]/75">
                       <span className="text-[#2E8BFF]">{m.subject}</span>
-                      <span aria-hidden="true"> · </span>
+                      <span aria-hidden="true">·</span>
                       <span>{m.chapter}</span>
-                      <span aria-hidden="true"> · </span>
-                      <span className="font-mono-num text-[#FF2A1F]">
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num px-2 py-0.5 rounded-md bg-[#B84A55]/10 dark:bg-[#D97B84]/12 text-[#9F3A44] dark:text-[#E28A93]">
                         Wrong {m.timesWrong}×
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       {onUpdateMistake && (
                         <button
                           type="button"
@@ -693,9 +715,9 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
                               resolved: !m.resolved,
                             })
                           }
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                             m.resolved
-                              ? "bg-[#00C4A7]/18 text-[#00C4A7]"
+                              ? "bg-[#00C4A7]/18 text-[#008F7A] dark:text-[#00C4A7]"
                               : "bg-black/8 dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]"
                           }`}
                         >
@@ -707,7 +729,7 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteMistake(m.questionId)}
-                          className="px-3 py-1.5 rounded-lg bg-[#FF2A1F]/12 text-[#FF2A1F] text-xs font-semibold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#B84A55]/10 dark:bg-[#D97B84]/14 border border-[#B84A55]/22 dark:border-[#D97B84]/24 text-[#9F3A44] dark:text-[#E28A93] hover:bg-[#B84A55]/16 dark:hover:bg-[#D97B84]/22 text-xs font-semibold transition-colors cursor-pointer"
                         >
                           Delete
                         </button>
@@ -719,18 +741,18 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
                     {m.questionText}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num">
-                    <span className="px-2.5 py-1 rounded-lg bg-[#FF2A1F]/12 text-[#FF2A1F] font-semibold">
+                  <div className="flex flex-wrap items-center gap-3.5 pt-1 text-xs font-mono-num">
+                    <span className="px-3 py-1.5 rounded-lg bg-[#B84A55]/10 dark:bg-[#D97B84]/14 border border-[#B84A55]/20 dark:border-[#D97B84]/24 text-[#9F3A44] dark:text-[#E28A93] font-semibold">
                       Your Answer: {m.userAnswer || "—"}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#00C4A7]/15 text-[#00C4A7] font-semibold">
+                    <span className="px-3 py-1.5 rounded-lg bg-[#00C4A7]/14 border border-[#00C4A7]/24 text-[#008F7A] dark:text-[#00C4A7] font-semibold">
                       Correct: {m.correctAnswer || "—"}
                     </span>
                   </div>
 
                   {onUpdateMistake && (
-                    <div className="space-y-2.5 pt-2 border-t border-black/8 dark:border-white/8">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="space-y-3.5 pt-4 border-t border-black/8 dark:border-white/8">
+                      <div className="flex flex-wrap items-center gap-2">
                         {MISTAKE_TAGS.map((tag) => {
                           const active = m.mistakeType === tag.id;
                           return (
@@ -742,10 +764,10 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
                                   mistakeType: tag.id,
                                 })
                               }
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                              className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
                                 active
-                                  ? "border-transparent text-[#000000]"
-                                  : "border-black/10 dark:border-white/12 text-[#141414]/65 dark:text-[#F4F3EF]/65"
+                                  ? `border-transparent ${tag.activeTextClass}`
+                                  : "border-black/10 dark:border-white/12 text-[#141414]/65 dark:text-[#F4F3EF]/65 hover:border-black/25 dark:hover:border-white/25"
                               }`}
                               style={
                                 active ? { backgroundColor: tag.color } : undefined
@@ -766,7 +788,7 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
                           })
                         }
                         placeholder="Add takeaway note (e.g., forgot sign convention or missed boundary condition)..."
-                        className="w-full h-9 px-3 rounded-xl bg-white/75 dark:bg-[#0A0A0A] border border-black/10 dark:border-white/12 text-xs text-[#141414] dark:text-[#F4F3EF] placeholder:text-[#141414]/40 dark:placeholder:text-[#F4F3EF]/40"
+                        className="w-full h-10 px-3.5 rounded-xl bg-white/75 dark:bg-[#0A0A0A] border border-black/10 dark:border-white/12 text-xs text-[#141414] dark:text-[#F4F3EF] placeholder:text-[#141414]/40 dark:placeholder:text-[#F4F3EF]/40 focus:outline-none focus:ring-2 focus:ring-[#2E8BFF]"
                       />
                     </div>
                   )}
@@ -794,13 +816,13 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
           </button>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {savedQuestions.map((q) => (
             <div
               key={q.id}
-              className="glass-panel rounded-[26px] p-5 sm:p-6 space-y-4"
+              className="glass-panel perf-card rounded-[26px] p-6 sm:p-7 space-y-5"
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-4">
                 <div className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
                   <span className="text-[#2E8BFF]">{q.subject}</span>
                   <span aria-hidden="true"> · </span>
@@ -819,14 +841,14 @@ export const NotebookScreen: React.FC<NotebookScreenProps> = ({
                     );
                     matching.forEach((m) => onRemoveBookmark(m));
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF2A1F]/12 text-[#FF2A1F] text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#B84A55]/10 dark:bg-[#D97B84]/14 border border-[#B84A55]/22 dark:border-[#D97B84]/24 text-[#9F3A44] dark:text-[#E28A93] hover:bg-[#B84A55]/16 dark:hover:bg-[#D97B84]/22 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <BookmarkX className="w-3.5 h-3.5" />
                   <span>Remove</span>
                 </button>
               </div>
 
-              <p className="text-base font-medium text-[#141414] dark:text-[#F4F3EF]">
+              <p className="text-base font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed">
                 {q.prompt}
               </p>
 

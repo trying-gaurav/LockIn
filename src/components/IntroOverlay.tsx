@@ -201,17 +201,6 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
           (x)
         </motion.span>
       </div>
-
-      <motion.button
-        type="button"
-        onClick={onDone}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: active && !exiting ? 1 : 0 }}
-        transition={{ duration: 0.35, delay: reducedMotion ? 0 : 0.3 }}
-        className="mt-10 px-4 py-1.5 rounded-full text-[11px] font-semibold tracking-wider uppercase text-white/45 hover:text-white/85 border border-white/10 hover:border-white/25 transition-colors cursor-pointer"
-      >
-        Skip
-      </motion.button>
     </motion.div>
   );
 };

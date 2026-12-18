@@ -58,10 +58,12 @@
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-x: auto;
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-x: auto;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -86,16 +88,23 @@
 
 .glass-panel {
   background: var(--surface-glass);
-  backdrop-filter: blur(8px) saturate(1.18);
-  -webkit-backdrop-filter: blur(8px) saturate(1.18);
+  backdrop-filter: blur(6px) saturate(1.14);
+  -webkit-backdrop-filter: blur(6px) saturate(1.14);
   border: 1px solid var(--surface-hairline);
+  transform: translateZ(0);
 }
 
 .glass-panel-strong {
   background: var(--surface-glass-strong);
-  backdrop-filter: blur(11px) saturate(1.22);
-  -webkit-backdrop-filter: blur(11px) saturate(1.22);
+  backdrop-filter: blur(10px) saturate(1.18);
+  -webkit-backdrop-filter: blur(10px) saturate(1.18);
   border: 1px solid var(--surface-hairline);
+  transform: translateZ(0);
+}
+
+.perf-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 /* Custom scrollbar for clean dark/light aesthetics */

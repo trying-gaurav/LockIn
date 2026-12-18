@@ -253,8 +253,17 @@ async function startServer() {
       return res.status(400).json({ error: "Unknown planId requested." });
     }
 
-    const keyId = process.env.RAZORPAY_KEY_ID || "";
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    const keyId = (
+      process.env.RAZORPAY_KEY_ID ||
+      process.env.VITE_RAZORPAY_KEY_ID ||
+      process.env.RAZORPAY_KEY ||
+      ""
+    ).trim();
+    const keySecret = (
+      process.env.RAZORPAY_KEY_SECRET ||
+      process.env.RAZORPAY_SECRET ||
+      ""
+    ).trim();
     if (!keyId || !keySecret) {
       return res.status(503).json({
         error:
@@ -307,8 +316,23 @@ async function startServer() {
       };
       orderStore.set(rzpOrder.id, record);
 
+      const orderTokenBody = Buffer.from(
+        JSON.stringify({
+          orderId: rzpOrder.id,
+          uid: session.uid,
+          planId: plan.id,
+          amount: plan.amountPaise,
+          exp: Date.now() + 2 * 60 * 60 * 1000,
+        })
+      ).toString("base64url");
+      const orderTokenSig = crypto
+        .createHmac("sha256", SESSION_SECRET)
+        .update(`order:${orderTokenBody}`)
+        .digest("base64url");
+
       return res.json({
         orderId: rzpOrder.id,
+        orderToken: `${orderTokenBody}.${orderTokenSig}`,
         amount: plan.amountPaise,
         currency: "INR",
         keyId,
@@ -320,29 +344,117 @@ async function startServer() {
   });
 
   // Recompute HMAC-SHA256 & activate student plan idempotently
-  app.post("/api/razorpay/verify-payment", (req, res) => {
+  app.post("/api/razorpay/verify-payment", async (req, res) => {
     const session = verifySessionToken(req.header("authorization"));
     if (!session) {
       return res.status(401).json({ error: "Authentication required." });
     }
 
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
-      (req.body || {}) as {
-        razorpay_order_id?: string;
-        razorpay_payment_id?: string;
-        razorpay_signature?: string;
-      };
+    const {
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      orderToken,
+    } = (req.body || {}) as {
+      razorpay_order_id?: string;
+      razorpay_payment_id?: string;
+      razorpay_signature?: string;
+      orderToken?: string;
+    };
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ error: "Missing Razorpay payment fields." });
     }
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    const keyId = (
+      process.env.RAZORPAY_KEY_ID ||
+      process.env.VITE_RAZORPAY_KEY_ID ||
+      process.env.RAZORPAY_KEY ||
+      ""
+    ).trim();
+    const keySecret = (
+      process.env.RAZORPAY_KEY_SECRET ||
+      process.env.RAZORPAY_SECRET ||
+      ""
+    ).trim();
     if (!keySecret) {
       return res.status(503).json({ error: "RAZORPAY_KEY_SECRET is not configured." });
     }
 
-    const order = orderStore.get(razorpay_order_id);
+    let order = orderStore.get(razorpay_order_id);
+    if (!order && typeof orderToken === "string" && orderToken.includes(".")) {
+      const [body, sig] = orderToken.split(".");
+      const expected = crypto
+        .createHmac("sha256", SESSION_SECRET)
+        .update(`order:${body}`)
+        .digest("base64url");
+      const a = Buffer.from(sig);
+      const b = Buffer.from(expected);
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        try {
+          const parsed = JSON.parse(
+            Buffer.from(body, "base64url").toString("utf8")
+          ) as {
+            orderId?: string;
+            uid?: string;
+            planId?: string;
+            amount?: number;
+            exp?: number;
+          };
+          if (
+            parsed.orderId === razorpay_order_id &&
+            parsed.uid === session.uid &&
+            parsed.planId &&
+            parsed.exp &&
+            parsed.exp >= Date.now()
+          ) {
+            order = {
+              orderId: parsed.orderId,
+              uid: parsed.uid,
+              email: session.email,
+              planId: parsed.planId,
+              amount: Number(parsed.amount || 0),
+              currency: "INR",
+              status: "created",
+              createdAt: Date.now(),
+            };
+          }
+        } catch {
+          // Ignore malformed token
+        }
+      }
+    }
+
+    if (!order && keyId) {
+      try {
+        const authBasic = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+        const lookup = await fetch(
+          `https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpay_order_id)}`,
+          { headers: { Authorization: `Basic ${authBasic}` } }
+        );
+        if (lookup.ok) {
+          const info = (await lookup.json()) as {
+            amount?: number;
+            notes?: { uid?: string; planId?: string };
+          };
+          if (info.notes?.uid === session.uid && info.notes?.planId) {
+            order = {
+              orderId: razorpay_order_id,
+              uid: session.uid,
+              email: session.email,
+              planId: info.notes.planId,
+              amount: Number(info.amount || 0),
+              currency: "INR",
+              status: "created",
+              createdAt: Date.now(),
+            };
+          }
+        }
+      } catch {
+        // Handled below
+      }
+    }
+
     if (!order || order.uid !== session.uid) {
       return res.status(403).json({ error: "Order ownership check failed." });
     }

@@ -99,6 +99,7 @@ export interface TestConfig {
   exam: ExamType;
   mode: "mock" | "pyq";
   year: number;
+  yearFilter?: number | "All";
   shift: string;
   subject: SubjectFilter;
   chapter?: string;

@@ -230,7 +230,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
       {/* Top Breadcrumb & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <MagneticBackButton
-          label="Back to Exam Selection"
+          label={config.mode === "mock" ? "Back to Mock Papers" : "Back to PYQ Practice"}
           onClick={onBackHome}
           reducedMotion={reducedMotion}
         />
@@ -431,7 +431,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           return (
             <div
               key={q.id}
-              className="glass-panel rounded-[26px] p-6 sm:p-7 space-y-6"
+              className="glass-panel perf-card rounded-[26px] p-6 sm:p-7 space-y-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs font-semibold">

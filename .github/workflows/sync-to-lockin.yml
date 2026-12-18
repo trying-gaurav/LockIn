@@ -1,0 +1,51 @@
+name: Automatic Lockkin to LockIn Sync
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Get all files from Lockkin (B)
+      - name: Checkout Lockkin
+        uses: actions/checkout@v4
+        with:
+          path: source
+
+      # Step 2: Get LockIn (A)
+      - name: Checkout LockIn
+        uses: actions/checkout@v4
+        with:
+          repository: trying-gaurav/LockIn
+          ref: main
+          token: ${{ secrets.SYNC_TOKEN }}
+          path: target
+
+      # Step 3: Copy everything and delete removed files
+      - name: Synchronize files
+        run: |
+          rsync -av --delete --exclude='.git' source/ target/
+
+      # Step 4: Commit and push changes
+      - name: Push changes to LockIn
+        run: |
+          cd target
+
+          git config user.name "GitHub Actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes to synchronize."
+          else
+            git commit -m "Automatic sync from Lockkin"
+            git push origin main
+          fi

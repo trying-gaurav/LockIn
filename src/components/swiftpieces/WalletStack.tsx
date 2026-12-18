@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import {
   AlertCircle,
+  Award,
+  BookOpen,
   Check,
   Crown,
+  Flame,
+  Layers,
   Lock,
   Sparkles,
+  Target,
   X,
+  Zap,
 } from "lucide-react";
 import { PlanTierId, StudentProfile } from "../../data/jeeTypes";
 import { BrandWordmark } from "../BrandWordmark";
@@ -21,6 +27,12 @@ export interface SubscriptionPlan {
   period: string;
   perMonthNote: string;
   accentHex: string;
+  cardBg: string;
+  cardText: string;
+  cardMuted: string;
+  badgeBg: string;
+  iconName: "zap" | "target" | "layers" | "crown" | "flame" | "award";
+  passCode: string;
   features: string[];
 }
 
@@ -32,8 +44,14 @@ export const JEE_PLANS: SubscriptionPlan[] = [
     priceINR: 34,
     days: 30,
     period: "1 Month",
-    perMonthNote: "₹34 / month",
-    accentHex: "#2E8BFF",
+    perMonthNote: "₹34 / mo · Quick Sprint",
+    accentHex: "#FFC21A",
+    cardBg: "#FFC21A",
+    cardText: "#141414",
+    cardMuted: "rgba(20, 20, 20, 0.72)",
+    badgeBg: "rgba(20, 20, 20, 0.12)",
+    iconName: "zap",
+    passCode: "LOCK-1M-034",
     features: [
       "All JEE Main & Advanced PYQs (2010–2026)",
       "Unlimited Timed & Untimed CBT Mock Tests",
@@ -46,8 +64,14 @@ export const JEE_PLANS: SubscriptionPlan[] = [
     priceINR: 59,
     days: 90,
     period: "3 Months",
-    perMonthNote: "₹20 / month · Save 42%",
-    accentHex: "#00C4A7",
+    perMonthNote: "₹20 / mo · Save 42%",
+    accentHex: "#2E8BFF",
+    cardBg: "#2E8BFF",
+    cardText: "#FFFFFF",
+    cardMuted: "rgba(255, 255, 255, 0.82)",
+    badgeBg: "rgba(255, 255, 255, 0.18)",
+    iconName: "target",
+    passCode: "LOCK-3M-059",
     features: [
       "Everything in 1 Month Sprint",
       "Persistent Mistake Notebook & Revision Vault",
@@ -60,56 +84,103 @@ export const JEE_PLANS: SubscriptionPlan[] = [
     priceINR: 89,
     days: 180,
     period: "6 Months",
-    perMonthNote: "₹15 / month · Save 56%",
-    accentHex: "#FFC21A",
+    perMonthNote: "₹15 / mo · Save 56%",
+    accentHex: "#FF3B30",
+    cardBg: "#E53935",
+    cardText: "#FFFFFF",
+    cardMuted: "rgba(255, 255, 255, 0.84)",
+    badgeBg: "rgba(255, 255, 255, 0.18)",
+    iconName: "layers",
+    passCode: "LOCK-6M-089",
     features: [
       "Full JEE Main + Advanced Date-Wise Shifts",
       "Subject Mastery & Report-Synced Tracking",
     ],
   },
   {
-    id: "starter_149",
-    name: "Starter Pass",
-    tag: "Starter · 90 Days",
-    priceINR: 149,
-    days: 90,
-    period: "3 Months",
-    perMonthNote: "₹50 / month · Rank Sprint",
-    accentHex: "#2E8BFF",
+    id: "plan_1y_129",
+    name: "1 Year JEE Pass",
+    tag: "Popular · 365 Days",
+    priceINR: 129,
+    days: 365,
+    period: "1 Year",
+    perMonthNote: "₹11 / mo · Best Value",
+    accentHex: "#00C4A7",
+    cardBg: "#00C4A7",
+    cardText: "#0C1816",
+    cardMuted: "rgba(12, 24, 22, 0.74)",
+    badgeBg: "rgba(12, 24, 22, 0.12)",
+    iconName: "crown",
+    passCode: "LOCK-1Y-129",
     features: [
       "All 2010–2026 Main + Adv Shift Archives",
       "Cloud Synced Streaks & Mock Analytics",
     ],
   },
   {
-    id: "core_249",
-    name: "Core Pass",
-    tag: "Popular · 180 Days",
-    priceINR: 249,
-    days: 180,
-    period: "6 Months",
-    perMonthNote: "₹42 / month · Best Balance",
-    accentHex: "#FF005C",
+    id: "plan_dropper_149",
+    name: "Dropper 1Y Pass",
+    tag: "Dropper · 365 Days",
+    priceINR: 149,
+    days: 365,
+    period: "1 Year",
+    perMonthNote: "₹12 / mo · Intensive",
+    accentHex: "#6C5CE7",
+    cardBg: "#5E5CE6",
+    cardText: "#FFFFFF",
+    cardMuted: "rgba(255, 255, 255, 0.84)",
+    badgeBg: "rgba(255, 255, 255, 0.18)",
+    iconName: "flame",
+    passCode: "LOCK-DR-149",
     features: [
       "Multi-Correct Partial Marking Simulator",
       "Full Mistake Notebook & Syllabus Vault",
     ],
   },
   {
-    id: "full_499",
-    name: "Full Pass",
-    tag: "Best Value · 365 Days",
-    priceINR: 499,
-    days: 365,
-    period: "1 Year",
-    perMonthNote: "₹42 / month · Complete Prep",
-    accentHex: "#00C4A7",
+    id: "plan_2y_199",
+    name: "2 Years Foundation",
+    tag: "Class 11–12 · 730 Days",
+    priceINR: 199,
+    days: 730,
+    period: "2 Years",
+    perMonthNote: "₹8 / mo · Complete",
+    accentHex: "#FF7A18",
+    cardBg: "#F97316",
+    cardText: "#141414",
+    cardMuted: "rgba(20, 20, 20, 0.74)",
+    badgeBg: "rgba(20, 20, 20, 0.12)",
+    iconName: "award",
+    passCode: "LOCK-2Y-199",
     features: [
-      "Full 1-Year JEE Main + Advanced Access",
+      "Full 2-Year JEE Main + Advanced Access",
       "Priority Cloud Sync & Complete PYQ Vault",
     ],
   },
 ];
+
+function PlanBadgeIcon({
+  name,
+  className = "w-4 h-4",
+}: {
+  name: SubscriptionPlan["iconName"];
+  className?: string;
+}) {
+  switch (name) {
+    case "zap":
+      return <Zap className={className} />;
+    case "target":
+      return <Target className={className} />;
+    case "layers":
+      return <Layers className={className} />;
+    case "crown":
+      return <Crown className={className} />;
+    case "flame":
+      return <Flame className={className} />;
+    case "award":
+      return <Award className={className} />;
+  }
+}
 
 interface RazorpayHandlerResponse {
   razorpay_order_id: string;
@@ -135,14 +206,47 @@ function loadRazorpayScript(): Promise<boolean> {
   if (razorpayScriptPromise) return razorpayScriptPromise;
 
   razorpayScriptPromise = new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-razorpay-checkout="true"]'
+    );
+    if (existing) {
+      existing.remove();
+    }
+
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      if (!ok) {
+        razorpayScriptPromise = null;
+      }
+      resolve(ok);
+    };
+
+    const timeoutId = window.setTimeout(() => finish(false), 12000);
+
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.dataset.razorpayCheckout = "true";
+    script.onload = () => finish(Boolean(window.Razorpay));
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
   });
   return razorpayScriptPromise;
+}
+
+async function parseJsonSafe<T>(res: Response): Promise<T | null> {
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.toLowerCase().includes("application/json")) {
+    return null;
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
 }
 
 export interface VerifiedPaymentReceipt {
@@ -162,6 +266,7 @@ interface WalletStackModalProps {
   trialHoursExpired: number;
   user: StudentProfile | null;
   authToken: string | null;
+  onEnsureSession?: (profile: StudentProfile) => Promise<string | null>;
   onRequireAuth?: () => void;
   canDismiss?: boolean;
   reducedMotion?: boolean;
@@ -174,11 +279,15 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
   trialHoursExpired,
   user,
   authToken,
+  onEnsureSession,
   onRequireAuth,
   canDismiss = true,
   reducedMotion = false,
 }) => {
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanTierId>("core_249");
+  // null => Stacked Apple Wallet view; non-null => Expanded solo pass card
+  const [expandedPlanId, setExpandedPlanId] = useState<PlanTierId | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanTierId>("plan_1y_129");
+  const [hoveredPlanId, setHoveredPlanId] = useState<PlanTierId | null>(null);
   const [status, setStatus] = useState<"idle" | "creating" | "verifying" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -186,25 +295,47 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
     if (!isOpen) return;
     setErrorMsg(null);
     setStatus("idle");
+    setExpandedPlanId(null);
+    setHoveredPlanId(null);
+    // Warm up Razorpay Checkout SDK immediately when paywall opens
+    void loadRazorpayScript();
+  }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && canDismiss && onClose) {
-        onClose();
+      if (e.key === "Escape") {
+        if (expandedPlanId) {
+          setExpandedPlanId(null);
+          return;
+        }
+        if (canDismiss && onClose) {
+          onClose();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, canDismiss, onClose]);
+  }, [isOpen, canDismiss, onClose, expandedPlanId]);
 
-  if (!isOpen) return null;
+  const activePlan =
+    JEE_PLANS.find((p) => p.id === (expandedPlanId ?? selectedPlanId)) ??
+    JEE_PLANS[3];
 
-  const selectedPlan =
-    JEE_PLANS.find((p) => p.id === selectedPlanId) ?? JEE_PLANS[3];
+  const expandedPlan = expandedPlanId
+    ? JEE_PLANS.find((p) => p.id === expandedPlanId) ?? null
+    : null;
 
-  const handleCheckout = async () => {
+  const handleSelectAndExpand = (planId: PlanTierId) => {
+    setSelectedPlanId(planId);
+    setExpandedPlanId(planId);
+    setHoveredPlanId(null);
+  };
+
+  const handleCheckout = async (planToBuy: SubscriptionPlan = activePlan) => {
     setErrorMsg(null);
 
-    if (!user || !authToken) {
+    if (!user) {
       if (onRequireAuth) {
         onClose?.();
         onRequireAuth();
@@ -216,36 +347,76 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
 
     setStatus("creating");
     try {
-      const orderRes = await fetch("/api/razorpay/create-order", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ planId: selectedPlan.id }),
-      });
+      let activeToken = authToken;
+      if (!activeToken) {
+        if (onEnsureSession) {
+          activeToken = await onEnsureSession(user);
+        } else {
+          const sessRes = await fetch("/api/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uid: user.uid,
+              email: user.email || user.contact,
+              name: user.name,
+            }),
+          });
+          const sessJson = await parseJsonSafe<{ token?: string }>(sessRes);
+          activeToken = sessRes.ok ? sessJson?.token || null : null;
+        }
+      }
 
-      const orderJson = (await orderRes.json()) as {
+      if (!activeToken) {
+        setStatus("error");
+        setErrorMsg(
+          "Payment session could not start. Make sure Cloudflare /api routes and environment variables are deployed."
+        );
+        return;
+      }
+
+      const [orderRes, scriptReady] = await Promise.all([
+        fetch("/api/razorpay/create-order", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${activeToken}`,
+          },
+          body: JSON.stringify({ planId: planToBuy.id }),
+        }),
+        loadRazorpayScript(),
+      ]);
+
+      const orderJson = await parseJsonSafe<{
         orderId?: string;
+        orderToken?: string;
         amount?: number;
         currency?: string;
         keyId?: string;
         error?: string;
-      };
+      }>(orderRes);
+
+      if (!orderJson) {
+        setStatus("error");
+        setErrorMsg(
+          "Payment API returned an HTML fallback instead of JSON. Redeploy Cloudflare Pages with the /functions folder."
+        );
+        return;
+      }
 
       if (!orderRes.ok || !orderJson.orderId || !orderJson.keyId) {
         setStatus("error");
         setErrorMsg(
           orderJson.error ||
-            "Could not initiate Razorpay order. Ensure Razorpay keys are configured on the server."
+            "Could not initiate Razorpay order. Ensure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are configured."
         );
         return;
       }
 
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
+      if (!scriptReady || !window.Razorpay) {
         setStatus("error");
-        setErrorMsg("Unable to load Razorpay Checkout SDK. Check your connection.");
+        setErrorMsg(
+          "Razorpay Checkout script was blocked or failed to load. Allow checkout.razorpay.com in your browser/adblocker and retry."
+        );
         return;
       }
 
@@ -254,11 +425,11 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
         amount: orderJson.amount,
         currency: orderJson.currency || "INR",
         name: "Lockln(x)",
-        description: `${selectedPlan.name} (${selectedPlan.period})`,
+        description: `${planToBuy.name} (${planToBuy.period})`,
         order_id: orderJson.orderId,
         prefill: {
           name: user.name,
-          email: user.email,
+          email: user.email || user.contact,
         },
         theme: { color: "#2E8BFF" },
         modal: {
@@ -273,33 +444,36 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: `Bearer ${authToken}`,
+                Authorization: `Bearer ${activeToken}`,
               },
-              body: JSON.stringify(response),
+              body: JSON.stringify({
+                ...response,
+                orderToken: orderJson.orderToken,
+              }),
             });
-            const verifyJson = (await verifyRes.json()) as {
+            const verifyJson = await parseJsonSafe<{
               verified?: boolean;
               orderId?: string;
               paymentId?: string;
               planExpiry?: number;
               amountINR?: number;
               error?: string;
-            };
-            if (!verifyRes.ok || !verifyJson.verified) {
+            }>(verifyRes);
+            if (!verifyRes.ok || !verifyJson?.verified) {
               setStatus("error");
               setErrorMsg(
-                verifyJson.error || "Payment verification failed on server."
+                verifyJson?.error || "Payment verification failed on server."
               );
               return;
             }
             const expiry =
               verifyJson.planExpiry ??
-              Date.now() + selectedPlan.days * 24 * 60 * 60 * 1000;
+              Date.now() + planToBuy.days * 24 * 60 * 60 * 1000;
             setStatus("idle");
-            onSubscribe(selectedPlan, expiry, {
+            onSubscribe(planToBuy, expiry, {
               orderId: verifyJson.orderId || response.razorpay_order_id,
               paymentId: verifyJson.paymentId || response.razorpay_payment_id,
-              amountINR: verifyJson.amountINR ?? selectedPlan.priceINR,
+              amountINR: verifyJson.amountINR ?? planToBuy.priceINR,
             });
           } catch {
             setStatus("error");
@@ -316,180 +490,466 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
       rzp.open();
     } catch {
       setStatus("error");
-      setErrorMsg("Could not connect to payment server.");
+      setErrorMsg("Could not open Razorpay Checkout. Check network or browser shields.");
     }
   };
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget && canDismiss && onClose) {
-          onClose();
-        }
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#000000]/85 backdrop-blur-md overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="wallet-paywall-title"
-    >
-      <motion.div
-        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="relative w-full max-w-2xl rounded-[26px] glass-panel-strong p-5 sm:p-7 shadow-[0_24px_64px_rgba(0,0,0,0.5)] my-auto"
-      >
-        {canDismiss && onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close subscription modal"
-            className="absolute top-4 right-4 sm:top-5 sm:right-5 w-9 h-9 rounded-full bg-black/8 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="wallet-stack-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={PIECE_MOTION.walletMelt}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && canDismiss && onClose) {
+              onClose();
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#000000]/82 backdrop-blur-md overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wallet-paywall-title"
+        >
+          <motion.div
+            key="wallet-stack-panel"
+            initial={
+              reducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.95, y: 16 }
+            }
+            animate={
+              reducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, scale: 1, y: 0 }
+            }
+            exit={
+              reducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.95, y: 14, filter: "blur(4px)" }
+            }
+            transition={reducedMotion ? PIECE_MOTION.still : PIECE_MOTION.walletLift}
+            className="relative w-full max-w-lg rounded-[28px] glass-panel-strong p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)] my-auto"
           >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Header */}
-        <div className="pr-10">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#FF2A1F]">
-            <Lock className="w-3.5 h-3.5" />
-            <span>
-              {trialHoursExpired >= 24 ? (
-                "24-Hour Free Trial Expired"
-              ) : (
-                <span className="inline-flex items-baseline gap-1">
-                  <span>Upgrade</span>
-                  <BrandWordmark className="text-[13px]" />
-                  <span>Pass</span>
-                </span>
-              )}
-            </span>
-          </div>
-          <h2
-            id="wallet-paywall-title"
-            className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]"
-          >
-            Unlock Full JEE Main & Advanced Access
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-[#141414]/65 dark:text-[#F4F3EF]/65">
-            Select a plan below and pay securely via Razorpay (UPI, Cards, NetBanking).
-          </p>
-        </div>
-
-        {/* 6 Responsive Pricing Cards */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {JEE_PLANS.map((plan) => {
-            const active = plan.id === selectedPlanId;
-            return (
-              <button
-                key={plan.id}
+            {canDismiss && onClose && (
+              <motion.button
                 type="button"
-                onClick={() => setSelectedPlanId(plan.id)}
-                className={`rounded-2xl p-4 text-left transition-all cursor-pointer border flex flex-col justify-between ${
-                  active
-                    ? "bg-[#2E8BFF]/14 border-[#2E8BFF] shadow-[0_10px_26px_rgba(46,139,255,0.2)]"
-                    : "bg-black/[0.03] dark:bg-white/[0.04] border-black/10 dark:border-white/10 hover:border-[#2E8BFF]/50"
-                }`}
+                onClick={onClose}
+                whileTap={reducedMotion ? undefined : { scale: 0.9 }}
+                transition={PIECE_MOTION.tight}
+                aria-label="Close subscription modal"
+                className="absolute top-4 right-4 sm:top-5 sm:right-5 w-9 h-9 rounded-full bg-black/8 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-20"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: `${plan.accentHex}22`,
-                        color: plan.accentHex,
-                      }}
-                    >
-                      {plan.tag}
-                    </span>
-                    {active && <Check className="w-4 h-4 text-[#2E8BFF]" />}
-                  </div>
-
-                  <div className="mt-2 font-display text-sm font-bold text-[#141414] dark:text-[#F4F3EF]">
-                    {plan.name}
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-1.5">
-                    <span className="font-mono-num text-2xl font-bold text-[#141414] dark:text-[#F4F3EF]">
-                      ₹{plan.priceINR}
-                    </span>
-                    <span className="text-[11px] text-[#141414]/55 dark:text-[#F4F3EF]/55">
-                      / {plan.period}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#00C4A7] font-semibold mt-0.5">
-                    {plan.perMonthNote}
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2.5 border-t border-black/8 dark:border-white/8 space-y-1">
-                  {plan.features.map((feat) => (
-                    <div
-                      key={feat}
-                      className="flex items-start gap-1.5 text-[11px] text-[#141414]/70 dark:text-[#F4F3EF]/70 leading-snug"
-                    >
-                      <Check className="w-3 h-3 text-[#2E8BFF] shrink-0 mt-0.5" />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {errorMsg && (
-          <div className="mt-4 rounded-xl bg-[#FF2A1F]/12 border border-[#FF2A1F]/35 px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#FF2A1F]">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {/* Action CTA */}
-        <div className="mt-5 pt-4 border-t border-black/8 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              Selected: {selectedPlan.name} ({selectedPlan.days} days)
-            </div>
-            <div className="font-mono-num text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
-              ₹{selectedPlan.priceINR}{" "}
-              <span className="text-xs font-normal opacity-60">
-                incl. GST · Server-Verified Razorpay
-              </span>
-            </div>
-          </div>
-
-          <motion.button
-            type="button"
-            onClick={handleCheckout}
-            disabled={status === "creating" || status === "verifying"}
-            whileTap={reducedMotion ? undefined : { scale: 0.96 }}
-            transition={PIECE_MOTION.tight}
-            className="px-5 py-3 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
-          >
-            {status === "creating" ? (
-              <>
-                <Sparkles className="w-4 h-4 animate-spin" />
-                <span>Creating Order...</span>
-              </>
-            ) : status === "verifying" ? (
-              <>
-                <Sparkles className="w-4 h-4 animate-spin" />
-                <span>Verifying Payment...</span>
-              </>
-            ) : (
-              <>
-                <Crown className="w-4 h-4" />
-                <span>
-                  {user
-                    ? `Pay ₹${selectedPlan.priceINR} via Razorpay`
-                    : `Sign In to Pay ₹${selectedPlan.priceINR}`}
-                </span>
-              </>
+                <X className="w-4 h-4" />
+              </motion.button>
             )}
-          </motion.button>
-        </div>
-      </motion.div>
-    </div>
+
+            {/* Header */}
+            <div className="pr-10">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#A6444E] dark:text-[#E28A93]">
+                <Lock className="w-3.5 h-3.5" />
+                <span>
+                  {trialHoursExpired >= 24 ? (
+                    "24-Hour Free Trial Expired"
+                  ) : (
+                    <span className="inline-flex items-baseline gap-1">
+                      <span>Upgrade</span>
+                      <BrandWordmark className="text-[13px]" />
+                      <span>Pass Wallet</span>
+                    </span>
+                  )}
+                </span>
+              </div>
+              <h2
+                id="wallet-paywall-title"
+                className="mt-1 font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]"
+              >
+                Pick Your JEE Pass
+              </h2>
+              <p className="mt-0.5 text-xs text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                {expandedPlan
+                  ? "Inspect pass perks below or tap × to put it back in the wallet."
+                  : "Hover any pass to raise it, tap to pull it out & unlock via Razorpay."}
+              </p>
+            </div>
+
+            {/* SwiftPieces Wallet Stack Showcase */}
+            <div className="mt-5 rounded-[24px] bg-[#0B0B0D] dark:bg-[#050507] border border-black/15 dark:border-white/10 p-3.5 sm:p-4 shadow-inner">
+              <LayoutGroup id="lockin-wallet-stack">
+                <AnimatePresence mode="wait" initial={false}>
+                  {expandedPlan ? (
+                    /* Expanded Solo Pass Card View */
+                    <motion.div
+                      key={`expanded-${expandedPlan.id}`}
+                      layoutId={
+                        reducedMotion ? undefined : `wallet-pass-${expandedPlan.id}`
+                      }
+                      initial={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0.9, scale: 0.97 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0.85, scale: 0.96 }
+                      }
+                      transition={PIECE_MOTION.walletLift}
+                      style={{
+                        backgroundColor: expandedPlan.cardBg,
+                        color: expandedPlan.cardText,
+                      }}
+                      className="relative rounded-[22px] p-4 sm:p-5 shadow-[0_22px_46px_rgba(0,0,0,0.48)] overflow-hidden"
+                    >
+                      {/* Top Header + Close/Put-Back Button */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            style={{ backgroundColor: expandedPlan.badgeBg }}
+                            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                          >
+                            <PlanBadgeIcon
+                              name={expandedPlan.iconName}
+                              className="w-4 h-4"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display text-base sm:text-lg font-bold leading-tight truncate">
+                              {expandedPlan.name}
+                            </div>
+                            <div
+                              style={{ color: expandedPlan.cardMuted }}
+                              className="text-xs font-medium truncate"
+                            >
+                              {expandedPlan.tag} · {expandedPlan.perMonthNote}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div className="text-right">
+                            <div
+                              style={{ color: expandedPlan.cardMuted }}
+                              className="text-[10px] font-bold uppercase tracking-wider"
+                            >
+                              PASS
+                            </div>
+                            <div className="font-mono-num text-xl sm:text-2xl font-extrabold leading-none">
+                              ₹{expandedPlan.priceINR}
+                            </div>
+                          </div>
+
+                          <motion.button
+                            type="button"
+                            onClick={() => setExpandedPlanId(null)}
+                            whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                            transition={PIECE_MOTION.tight}
+                            aria-label="Put pass back into wallet stack"
+                            title="Put back in stack"
+                            style={{ backgroundColor: expandedPlan.badgeBg }}
+                            className="w-8 h-8 rounded-full flex items-center justify-center hover:brightness-95 transition cursor-pointer shrink-0"
+                          >
+                            <X className="w-4 h-4" />
+                          </motion.button>
+                        </div>
+                      </div>
+
+                      {/* 4-Column Pass Metadata Strip (mirrors SwiftPieces WalletStack) */}
+                      <div className="mt-5 grid grid-cols-4 gap-2 text-left">
+                        <div>
+                          <div
+                            style={{ color: expandedPlan.cardMuted }}
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                          >
+                            VALIDITY
+                          </div>
+                          <div className="mt-0.5 font-mono-num text-xs sm:text-sm font-bold">
+                            {expandedPlan.days} Days
+                          </div>
+                        </div>
+                        <div>
+                          <div
+                            style={{ color: expandedPlan.cardMuted }}
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                          >
+                            PERIOD
+                          </div>
+                          <div className="mt-0.5 text-xs sm:text-sm font-bold">
+                            {expandedPlan.period}
+                          </div>
+                        </div>
+                        <div>
+                          <div
+                            style={{ color: expandedPlan.cardMuted }}
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                          >
+                            EXAMS
+                          </div>
+                          <div className="mt-0.5 text-xs sm:text-sm font-bold">
+                            Main+Adv
+                          </div>
+                        </div>
+                        <div>
+                          <div
+                            style={{ color: expandedPlan.cardMuted }}
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                          >
+                            PYQS
+                          </div>
+                          <div className="mt-0.5 font-mono-num text-xs sm:text-sm font-bold">
+                            2010–26
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Inner White Pass Ticket Box (Perks + Pass Stub) */}
+                      <div className="mt-4 rounded-2xl bg-white text-[#141414] p-4 shadow-[0_6px_18px_rgba(0,0,0,0.14)] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-black/8">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#141414]/65">
+                            <BookOpen className="w-3.5 h-3.5 text-[#2E8BFF]" />
+                            <span>Included in Pass</span>
+                          </span>
+                          <span className="font-mono-num text-[11px] font-bold text-[#141414]/50">
+                            {expandedPlan.passCode}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {expandedPlan.features.map((feat) => (
+                            <div
+                              key={feat}
+                              className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-[#141414]"
+                            >
+                              <Check className="w-4 h-4 text-[#00A88F] shrink-0 mt-0.5" />
+                              <span>{feat}</span>
+                            </div>
+                          ))}
+                          <div className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-[#141414]">
+                            <Check className="w-4 h-4 text-[#00A88F] shrink-0 mt-0.5" />
+                            <span>Instant Razorpay activation · Zero ads</span>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    /* Stacked Apple Wallet Deck View (all 6 passes overlapping cleanly) */
+                    <motion.div
+                      key="wallet-deck"
+                      initial={{ opacity: 0.92 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0.9 }}
+                      transition={PIECE_MOTION.walletMelt}
+                      className="pt-2 pb-0.5"
+                    >
+                      {JEE_PLANS.map((plan, idx) => {
+                        const isLast = idx === JEE_PLANS.length - 1;
+                        const isHovered = hoveredPlanId === plan.id;
+                        const isSelected = selectedPlanId === plan.id;
+                        return (
+                          <motion.button
+                            key={plan.id}
+                            type="button"
+                            layoutId={
+                              reducedMotion ? undefined : `wallet-pass-${plan.id}`
+                            }
+                            onClick={() => handleSelectAndExpand(plan.id)}
+                            onMouseEnter={() => setHoveredPlanId(plan.id)}
+                            onMouseLeave={() =>
+                              setHoveredPlanId((cur) =>
+                                cur === plan.id ? null : cur
+                              )
+                            }
+                            onFocus={() => setHoveredPlanId(plan.id)}
+                            onBlur={() =>
+                              setHoveredPlanId((cur) =>
+                                cur === plan.id ? null : cur
+                              )
+                            }
+                            animate={
+                              reducedMotion
+                                ? undefined
+                                : {
+                                    y: isHovered ? -14 : 0,
+                                  }
+                            }
+                            whileTap={
+                              reducedMotion
+                                ? undefined
+                                : {
+                                    scale: 0.985,
+                                    y: -6,
+                                  }
+                            }
+                            transition={PIECE_MOTION.walletLift}
+                            style={{
+                              backgroundColor: plan.cardBg,
+                              color: plan.cardText,
+                              zIndex: idx + 1,
+                              marginTop: idx === 0 ? 0 : -56,
+                            }}
+                            className={`relative w-full text-left rounded-[20px] px-4 pt-3.5 cursor-pointer select-none shadow-[0_-4px_18px_rgba(0,0,0,0.32)] transition-[filter] ${
+                              isLast ? "pb-4" : "pb-16"
+                            } ${
+                              isSelected ? "ring-2 ring-white/60" : ""
+                            }`}
+                          >
+                            {/* Top Strip Always Visible in the Stack */}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div
+                                  style={{ backgroundColor: plan.badgeBg }}
+                                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                                >
+                                  <PlanBadgeIcon
+                                    name={plan.iconName}
+                                    className="w-4 h-4"
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-display text-sm sm:text-[15px] font-bold leading-tight truncate flex items-center gap-1.5">
+                                    <span>{plan.name}</span>
+                                  </div>
+                                  <div
+                                    style={{ color: plan.cardMuted }}
+                                    className="text-[11px] font-medium truncate"
+                                  >
+                                    {plan.tag} · {plan.perMonthNote}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                <div
+                                  style={{ color: plan.cardMuted }}
+                                  className="text-[9px] font-bold uppercase tracking-wider"
+                                >
+                                  PRICE
+                                </div>
+                                <div className="font-mono-num text-base sm:text-lg font-extrabold leading-none">
+                                  ₹{plan.priceINR}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Frontmost Card Metadata Footer */}
+                            {isLast && (
+                              <div className="mt-4 pt-2.5 border-t border-black/10 grid grid-cols-3 gap-2 text-left">
+                                <div>
+                                  <div
+                                    style={{ color: plan.cardMuted }}
+                                    className="text-[9px] font-bold uppercase tracking-wider"
+                                  >
+                                    VALIDITY
+                                  </div>
+                                  <div className="font-mono-num text-xs font-bold">
+                                    {plan.days} Days
+                                  </div>
+                                </div>
+                                <div>
+                                  <div
+                                    style={{ color: plan.cardMuted }}
+                                    className="text-[9px] font-bold uppercase tracking-wider"
+                                  >
+                                    ACCESS
+                                  </div>
+                                  <div className="text-xs font-bold">
+                                    Main + Adv
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  <div
+                                    style={{ color: plan.cardMuted }}
+                                    className="text-[9px] font-bold uppercase tracking-wider"
+                                  >
+                                    TAP TO VIEW
+                                  </div>
+                                  <div className="text-xs font-bold">
+                                    Open Pass →
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </LayoutGroup>
+            </div>
+
+            {errorMsg && (
+              <div className="mt-4 rounded-xl bg-[#B84A55]/12 border border-[#B84A55]/35 px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#9F3A44] dark:text-[#E28A93]">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* Action CTA */}
+            <div className="mt-4 pt-3.5 border-t border-black/8 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                  {expandedPlan
+                    ? `Selected Pass: ${expandedPlan.name}`
+                    : `Quick Pay (${activePlan.name}) or tap a card above`}
+                </div>
+                <div className="font-mono-num text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
+                  ₹{activePlan.priceINR}{" "}
+                  <span className="text-xs font-normal opacity-60">
+                    ({activePlan.days} days · Razorpay)
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {expandedPlan && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedPlanId(null)}
+                    className="px-3.5 py-3 rounded-xl bg-black/6 dark:bg-white/10 text-xs font-semibold text-[#141414] dark:text-[#F4F3EF] hover:bg-black/12 dark:hover:bg-white/16 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    All Passes
+                  </button>
+                )}
+
+                <motion.button
+                  type="button"
+                  onClick={() => handleCheckout(activePlan)}
+                  disabled={status === "creating" || status === "verifying"}
+                  whileHover={reducedMotion ? undefined : { y: -1, scale: 1.01 }}
+                  whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+                  transition={PIECE_MOTION.tight}
+                  className="px-5 py-3 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                >
+                  {status === "creating" ? (
+                    <>
+                      <Sparkles className="w-4 h-4 animate-spin" />
+                      <span>Creating Order...</span>
+                    </>
+                  ) : status === "verifying" ? (
+                    <>
+                      <Sparkles className="w-4 h-4 animate-spin" />
+                      <span>Verifying...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Crown className="w-4 h-4" />
+                      <span>
+                        {user
+                          ? `Pay ₹${activePlan.priceINR} via Razorpay`
+                          : `Sign In to Pay ₹${activePlan.priceINR}`}
+                      </span>
+                    </>
+                  )}
+                </motion.button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

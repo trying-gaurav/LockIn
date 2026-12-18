@@ -123,7 +123,7 @@ export default function LiquidGrid(props: LiquidGridProps) {
 
     function resize() {
       if (!canvas || !ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       const W = Math.max(1, canvas.clientWidth);
       const H = Math.max(1, canvas.clientHeight);
       const pw = Math.round(W * dpr);
@@ -304,6 +304,24 @@ export default function LiquidGrid(props: LiquidGridProps) {
     const BUCKETS = 4;
     const GLOW_FULL = 4.5;
     const TAU = Math.PI * 2;
+    let cachedGlowKey = "";
+    let cachedGlowFills: string[] = [];
+    let cachedGlowWidths: number[] = [];
+
+    function getGlowStyles(S: ReturnType<typeof settingsFor>) {
+      const key = `${S.glowColor}|${S.intensityPct.toFixed(2)}|${S.lineWidth.toFixed(2)}`;
+      if (key === cachedGlowKey) return;
+      cachedGlowKey = key;
+      const [gr, gg, gb] = parseColor(S.glowColor);
+      const maxGlowAlpha = 0.14 + S.intensityPct * 0.58;
+      cachedGlowFills = [];
+      cachedGlowWidths = [];
+      for (let i = 0; i < BUCKETS; i++) {
+        const t = ((i + 1) / BUCKETS) * maxGlowAlpha;
+        cachedGlowFills.push(`rgba(${gr},${gg},${gb},${t.toFixed(2)})`);
+        cachedGlowWidths.push(S.lineWidth * (1 + t * 0.65));
+      }
+    }
 
     function drawFrame(S: ReturnType<typeof settingsFor>) {
       if (!ctx) return;
@@ -324,8 +342,9 @@ export default function LiquidGrid(props: LiquidGridProps) {
           : rawCs;
       const base = new Path2D();
       const glow: Path2D[] = [];
+      const hasGlow = new Uint8Array(BUCKETS);
       for (let b = 0; b < BUCKETS; b++) glow.push(new Path2D());
-      const [gr, gg, gb] = parseColor(S.glowColor);
+      getGlowStyles(S);
 
       if (S.mode === "dots") {
         const numH = Math.ceil(H / cs);
@@ -347,6 +366,7 @@ export default function LiquidGrid(props: LiquidGridProps) {
             if (k < 0.08) continue;
             const bi = Math.min(BUCKETS - 1, Math.floor(k * BUCKETS));
             const lit = rad * (1 + k * 0.4);
+            hasGlow[bi] = 1;
             glow[bi].moveTo(cx + lit, cy);
             glow[bi].arc(cx, cy, lit, 0, TAU);
           }
@@ -354,10 +374,9 @@ export default function LiquidGrid(props: LiquidGridProps) {
 
         ctx.fillStyle = S.lineColor;
         ctx.fill(base);
-        const maxGlowAlpha = 0.14 + S.intensityPct * 0.58;
         for (let i = 0; i < BUCKETS; i++) {
-          const t = ((i + 1) / BUCKETS) * maxGlowAlpha;
-          ctx.fillStyle = `rgba(${gr},${gg},${gb},${t.toFixed(2)})`;
+          if (!hasGlow[i]) continue;
+          ctx.fillStyle = cachedGlowFills[i];
           ctx.fill(glow[i]);
         }
         return;
@@ -372,6 +391,7 @@ export default function LiquidGrid(props: LiquidGridProps) {
           const k = pk[i] > pk[i - 1] ? pk[i] : pk[i - 1];
           if (k < 0.08) continue;
           const b = Math.min(BUCKETS - 1, Math.floor(k * BUCKETS));
+          hasGlow[b] = 1;
           glow[b].moveTo(px[i - 1], py[i - 1]);
           glow[b].lineTo(px[i], py[i]);
         }
@@ -415,11 +435,10 @@ export default function LiquidGrid(props: LiquidGridProps) {
 
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      const maxLineGlowAlpha = 0.14 + S.intensityPct * 0.58;
       for (let i = 0; i < BUCKETS; i++) {
-        const t = ((i + 1) / BUCKETS) * maxLineGlowAlpha;
-        ctx.strokeStyle = `rgba(${gr},${gg},${gb},${t.toFixed(2)})`;
-        ctx.lineWidth = S.lineWidth * (1 + t * 0.65);
+        if (!hasGlow[i]) continue;
+        ctx.strokeStyle = cachedGlowFills[i];
+        ctx.lineWidth = cachedGlowWidths[i];
         ctx.stroke(glow[i]);
       }
       ctx.lineCap = "butt";
@@ -496,9 +515,17 @@ export default function LiquidGrid(props: LiquidGridProps) {
     window.addEventListener("click", onClick, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
 
-    function loop() {
+    let lastFrameTime = 0;
+    function loop(now: number) {
       raf = 0;
       if (propsRef.current.reducedMotion || document.hidden) return;
+      if (now - lastFrameTime < 15.2) {
+        if ((rip.live || queued) && !document.hidden) {
+          raf = requestAnimationFrame(loop);
+        }
+        return;
+      }
+      lastFrameTime = now;
       const S = settingsFor(propsRef.current);
       const { W, H } = rip;
       if (W > 0 && H > 0) {

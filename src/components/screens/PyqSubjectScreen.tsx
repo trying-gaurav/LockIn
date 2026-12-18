@@ -3,17 +3,19 @@ import { motion } from "framer-motion";
 import {
   Atom,
   Calculator,
+  Calendar,
   Clock,
   FlaskConical,
   Infinity as InfinityIcon,
   Layers,
   Play,
 } from "lucide-react";
-import { ClassLevel, NTA_CHAPTER_CATALOG } from "../../data/jeeData";
+import { ClassLevel, JEE_YEARS, NTA_CHAPTER_CATALOG } from "../../data/jeeData";
 import {
   computeArchiveDistribution,
   getSyncArchiveQuestions,
   loadAllArchiveQuestions,
+  normalizeChapterToCatalog,
 } from "../../data/paperEngine";
 import {
   ExamType,
@@ -31,7 +33,11 @@ interface PyqSubjectScreenProps {
   exam: ExamType;
   onBack: () => void;
   onStartTimedPyq: (config: TestConfig) => void;
-  onStartUntimedPyq: (subject: SubjectFilter, chapter: string) => void;
+  onStartUntimedPyq: (
+    subject: SubjectFilter,
+    chapter: string,
+    year?: number | "All"
+  ) => void;
   reducedMotion?: boolean;
 }
 
@@ -84,6 +90,7 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
   const [selectedSubject, setSelectedSubject] =
     useState<SubjectFilter>("Physics");
   const [classFilter, setClassFilter] = useState<"All" | ClassLevel>("All");
+  const [selectedYear, setSelectedYear] = useState<number | "All">("All");
   const [selectedChapter, setSelectedChapter] = useState<string>("All");
   const [timerMode, setTimerMode] = useState<"timer" | "without-timer">(
     "timer"
@@ -107,10 +114,31 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
     };
   }, []);
 
-  // Compute deduplicated 2010–2026 Main + Advanced counts across every chapter & subject
+  const yearFilteredQuestions = useMemo(() => {
+    if (selectedYear === "All") return archiveQuestions;
+    return archiveQuestions.filter((q) => q.year === selectedYear);
+  }, [archiveQuestions, selectedYear]);
+
+  const yearCountMap = useMemo(() => {
+    const counts: Record<number, number> = {};
+    for (const q of archiveQuestions) {
+      if (selectedSubject !== "All" && q.subject !== selectedSubject) continue;
+      if (
+        selectedChapter !== "All" &&
+        normalizeChapterToCatalog(q.subject, q.chapter) !== selectedChapter &&
+        q.chapter !== selectedChapter
+      ) {
+        continue;
+      }
+      counts[q.year] = (counts[q.year] ?? 0) + 1;
+    }
+    return counts;
+  }, [archiveQuestions, selectedSubject, selectedChapter]);
+
+  // Compute deduplicated 2010–2026 Main + Advanced counts across every chapter & subject (respecting selectedYear)
   const distribution = useMemo(
-    () => computeArchiveDistribution(archiveQuestions),
-    [archiveQuestions]
+    () => computeArchiveDistribution(yearFilteredQuestions),
+    [yearFilteredQuestions]
   );
 
   // Verification console output (chapter table + subject totals + unmatched warnings)
@@ -256,7 +284,8 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
       onStartTimedPyq({
         exam,
         mode: "pyq",
-        year: 2026,
+        year: selectedYear === "All" ? 2026 : selectedYear,
+        yearFilter: selectedYear,
         shift:
           selectedChapter === "All"
             ? exam === "JEE Advanced"
@@ -269,7 +298,7 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
         durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
       });
     } else {
-      onStartUntimedPyq(selectedSubject, selectedChapter);
+      onStartUntimedPyq(selectedSubject, selectedChapter, selectedYear);
     }
   };
 
@@ -351,35 +380,101 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
         })}
       </div>
 
-      {/* SwiftPieces DepthCarousel for Full Class 11 & 12 NTA Chapter Selection */}
+      {/* SwiftPieces DepthCarousel for Full Class 11 & 12 NTA Chapter Selection + Year-Wise Filter */}
       <div className="glass-panel rounded-[28px] p-5 sm:p-6 mb-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
-            NTA {exam} Chapter Catalog ({chapterItems.length - 1} Chapters)
+            NTA {exam} Chapter Catalog ({chapterItems.length - 1} Chapters
+            {selectedYear !== "All" ? ` · ${selectedYear} PYQs` : ""})
           </div>
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/6">
-            {(["All", "Class 11", "Class 12"] as const).map((lvl) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Year-Wise Selector */}
+            <label className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-black/5 dark:bg-white/6 text-xs font-semibold text-[#141414] dark:text-[#F4F3EF]">
+              <Calendar className="w-3.5 h-3.5 text-[#2E8BFF] shrink-0" />
+              <select
+                aria-label="Filter chapters by year"
+                value={selectedYear === "All" ? "All" : String(selectedYear)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedYear(val === "All" ? "All" : Number(val));
+                }}
+                className="bg-transparent text-xs font-semibold text-[#141414] dark:text-[#F4F3EF] focus:outline-none cursor-pointer"
+              >
+                <option value="All" className="bg-white dark:bg-[#141416]">
+                  All Years (2010–2026)
+                </option>
+                {JEE_YEARS.map((y) => (
+                  <option
+                    key={y}
+                    value={y}
+                    className="bg-white dark:bg-[#141416]"
+                  >
+                    {y} ({yearCountMap[y] ?? 0} Qs)
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/6">
+              {(["All", "Class 11", "Class 12"] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => handleClassFilterChange(lvl)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    classFilter === lvl
+                      ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#0B0D12]"
+                      : "text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:opacity-100"
+                  }`}
+                >
+                  {lvl === "All" ? "Class 11 & 12" : lvl}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Year-Wise Filter Strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            type="button"
+            onClick={() => setSelectedYear("All")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              selectedYear === "All"
+                ? "bg-[#2E8BFF] text-white"
+                : "bg-black/5 dark:bg-white/6 text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:text-[#141414] dark:hover:text-[#F4F3EF]"
+            }`}
+          >
+            All Years
+          </button>
+          {JEE_YEARS.map((y) => {
+            const count = yearCountMap[y] ?? 0;
+            const active = selectedYear === y;
+            return (
               <button
-                key={lvl}
+                key={y}
                 type="button"
-                onClick={() => handleClassFilterChange(lvl)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  classFilter === lvl
-                    ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#0B0D12]"
-                    : "text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:opacity-100"
+                onClick={() => setSelectedYear(y)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-mono-num font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#2E8BFF] text-white"
+                    : count > 0
+                    ? "bg-black/5 dark:bg-white/6 text-[#141414]/80 dark:text-[#F4F3EF]/85 hover:bg-black/10 dark:hover:bg-white/12"
+                    : "bg-black/[0.025] dark:bg-white/[0.03] text-[#141414]/40 dark:text-[#F4F3EF]/40 hover:text-[#141414]/70 dark:hover:text-[#F4F3EF]/70"
                 }`}
               >
-                {lvl === "All" ? "Class 11 & 12" : lvl}
+                {y}
+                {count > 0 ? ` (${count})` : ""}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
         <DepthCarousel
           items={chapterItems}
           selectedId={selectedChapter}
           onSelect={setSelectedChapter}
-          label={`Browse ${selectedSubject} Chapters (${classFilter === "All" ? "Class 11 & 12" : classFilter})`}
+          label={`Browse ${selectedSubject} Chapters (${classFilter === "All" ? "Class 11 & 12" : classFilter}${selectedYear !== "All" ? ` · ${selectedYear}` : ""})`}
           reducedMotion={reducedMotion}
         />
       </div>
@@ -455,7 +550,8 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
             Selected Path
           </div>
           <div className="font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
-            PYQ → {exam} → {selectedSubject} ({selectedChapter}) →{" "}
+            PYQ → {exam} → {selectedSubject} ({selectedChapter} ·{" "}
+            {selectedYear === "All" ? "All Years" : selectedYear}) →{" "}
             {timerMode === "timer"
               ? `Timer (${durationMinutes}m)`
               : "Without Timer"}

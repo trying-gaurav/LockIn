@@ -88,6 +88,26 @@ type ScreenView =
   | "notebook"
   | "about";
 
+const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
+  "home",
+  "tracking",
+  "clock",
+  "mode-hub",
+  "exam-select",
+  "mock-config",
+  "pyq-subject",
+  "pyq",
+  "syllabus",
+  "notebook",
+  "about",
+]);
+
+function getInitialScreenFromHash(): ScreenView {
+  if (typeof window === "undefined") return "home";
+  const raw = window.location.hash.replace(/^#/, "") as ScreenView;
+  return STATELESS_HASH_SCREENS.has(raw) ? raw : "home";
+}
+
 const STORAGE_KEYS = {
   theme: "vektor_jee_theme",
   eyeCare: "vektor_jee_eyecare",
@@ -179,28 +199,42 @@ export default function App() {
   });
   const [authToken, setAuthToken] = useState<string | null>(null);
 
-  const issueBackendSession = useCallback(async (profile: StudentProfile) => {
-    try {
-      const res = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          uid: profile.uid,
-          email: profile.email || profile.contact,
-          name: profile.name,
-        }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { token?: string };
-      if (data?.token) setAuthToken(data.token);
-    } catch {
-      // Backend session optional for offline browsing
-    }
+  const handleIntroDone = useCallback(() => {
+    setShowIntro(false);
   }, []);
+
+  const issueBackendSession = useCallback(
+    async (profile: StudentProfile): Promise<string | null> => {
+      try {
+        const res = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: profile.uid,
+            email: profile.email || profile.contact,
+            name: profile.name,
+          }),
+        });
+        const ct = res.headers.get("content-type") || "";
+        if (!res.ok || !ct.toLowerCase().includes("application/json")) {
+          return null;
+        }
+        const data = (await res.json()) as { token?: string };
+        if (data?.token) {
+          setAuthToken(data.token);
+          return data.token;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (user && !authToken) {
-      issueBackendSession(user);
+      void issueBackendSession(user);
     }
   }, [user, authToken, issueBackendSession]);
 
@@ -297,18 +331,135 @@ export default function App() {
     }
   );
 
-  // Flowchart Navigation & Session State
-  const [screen, setScreen] = useState<ScreenView>("home");
+  // Flowchart Navigation & Session State (synced with browser history for trackpad swipe back/forward)
+  const [screen, setScreen] = useState<ScreenView>(() => getInitialScreenFromHash());
   const [activeBranch, setActiveBranch] = useState<"mock" | "pyq">("mock");
   const [selectedExam, setSelectedExam] = useState<ExamType>("JEE Main");
   const [pyqSubject, setPyqSubject] = useState<SubjectFilter>("All");
   const [pyqChapter, setPyqChapter] = useState<string>("All");
+  const [pyqYear, setPyqYear] = useState<number | "All">("All");
+  const [reportReturnScreen, setReportReturnScreen] = useState<
+    "mock-config" | "pyq-subject" | "pyq"
+  >("mock-config");
   const [activeConfig, setActiveConfig] = useState<TestConfig | null>(null);
   const [sessionQuestions, setSessionQuestions] = useState<JeeQuestion[]>([]);
   const [sessionResponses, setSessionResponses] = useState<
     Record<string, QuestionResponse>
   >({});
   const [sessionTimeSpent, setSessionTimeSpent] = useState<number>(0);
+
+  const screenRef = useRef<ScreenView>(screen);
+  screenRef.current = screen;
+  const activeConfigRef = useRef<TestConfig | null>(activeConfig);
+  activeConfigRef.current = activeConfig;
+  const sessionQuestionsRef = useRef<JeeQuestion[]>(sessionQuestions);
+  sessionQuestionsRef.current = sessionQuestions;
+
+  const navigateTo = useCallback(
+    (
+      nextScreen: ScreenView,
+      overrides?: {
+        branch?: "mock" | "pyq";
+        exam?: ExamType;
+        subject?: SubjectFilter;
+        chapter?: string;
+        year?: number | "All";
+        replace?: boolean;
+      }
+    ) => {
+      const nextState = {
+        screen: nextScreen,
+        activeBranch: overrides?.branch ?? activeBranch,
+        selectedExam: overrides?.exam ?? selectedExam,
+        pyqSubject: overrides?.subject ?? pyqSubject,
+        pyqChapter: overrides?.chapter ?? pyqChapter,
+        pyqYear: overrides?.year ?? pyqYear,
+      };
+      setScreen(nextScreen);
+      if (typeof window !== "undefined") {
+        const targetHash = `#${nextScreen}`;
+        if (overrides?.replace || screenRef.current === nextScreen) {
+          window.history.replaceState(nextState, "", targetHash);
+        } else {
+          window.history.pushState(nextState, "", targetHash);
+        }
+      }
+    },
+    [activeBranch, selectedExam, pyqSubject, pyqChapter, pyqYear]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const initial = getInitialScreenFromHash();
+    window.history.replaceState(
+      {
+        screen: initial,
+        activeBranch,
+        selectedExam,
+        pyqSubject,
+        pyqChapter,
+        pyqYear,
+      },
+      "",
+      `#${initial}`
+    );
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as
+        | {
+            screen?: ScreenView;
+            activeBranch?: "mock" | "pyq";
+            selectedExam?: ExamType;
+            pyqSubject?: SubjectFilter;
+            pyqChapter?: string;
+            pyqYear?: number | "All";
+          }
+        | null;
+
+      const hashScreen = window.location.hash.replace(/^#/, "") as ScreenView;
+      const requestedScreen: ScreenView =
+        state?.screen &&
+        (STATELESS_HASH_SCREENS.has(state.screen) ||
+          state.screen === "cbt" ||
+          state.screen === "report")
+          ? state.screen
+          : STATELESS_HASH_SCREENS.has(hashScreen)
+          ? hashScreen
+          : "home";
+
+      if (state?.activeBranch) setActiveBranch(state.activeBranch);
+      if (state?.selectedExam) setSelectedExam(state.selectedExam);
+      if (state?.pyqSubject) setPyqSubject(state.pyqSubject);
+      if (state?.pyqChapter) setPyqChapter(state.pyqChapter);
+      if (state?.pyqYear !== undefined) setPyqYear(state.pyqYear);
+
+      if (
+        (requestedScreen === "cbt" || requestedScreen === "report") &&
+        (!activeConfigRef.current || sessionQuestionsRef.current.length === 0)
+      ) {
+        const fallbackScreen: ScreenView =
+          activeConfigRef.current?.mode === "mock"
+            ? "mock-config"
+            : activeConfigRef.current?.mode === "pyq"
+            ? "pyq-subject"
+            : "home";
+        setScreen(fallbackScreen);
+        window.history.replaceState(
+          { ...state, screen: fallbackScreen },
+          "",
+          `#${fallbackScreen}`
+        );
+        return;
+      }
+
+      setScreen(requestedScreen);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+    // Intentionally run once on mount to bind browser trackpad swipe history
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Modals & Toast
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -716,33 +867,37 @@ export default function App() {
   // Flowchart Branch Handlers:
   const handleSelectJeeFromHome = () => {
     if (!ensureExamAccess()) return;
-    setScreen("mode-hub");
+    navigateTo("mode-hub");
   };
 
   const handleSelectBranch = (branch: "mock" | "pyq") => {
     if (!ensureExamAccess()) return;
     setActiveBranch(branch);
-    setScreen("exam-select");
+    navigateTo("exam-select", { branch });
   };
 
   const handleSelectExam = (exam: ExamType) => {
     if (!ensureExamAccess()) return;
     setSelectedExam(exam);
     if (activeBranch === "mock") {
-      setScreen("mock-config");
+      navigateTo("mock-config", { exam });
     } else {
-      setScreen("pyq-subject");
+      navigateTo("pyq-subject", { exam });
     }
   };
 
-  const handleStartTest = async (config: TestConfig) => {
+  const handleStartTest = async (
+    config: TestConfig,
+    returnTarget?: "mock-config" | "pyq-subject" | "pyq"
+  ) => {
     if (!ensureExamAccess()) return;
     const loaded = await loadShiftPaper(
       config.exam,
       config.year,
       config.shift,
       config.subject,
-      config.chapter
+      config.chapter,
+      config.yearFilter
     );
     const pattern = getExamPatternSpec(config.exam, config.year);
     setActiveConfig({
@@ -753,39 +908,52 @@ export default function App() {
           : pattern.numericalLimitPerSubject,
       paperSource: loaded.paperSource,
     });
+    setReportReturnScreen(
+      returnTarget ?? (config.mode === "mock" ? "mock-config" : "pyq-subject")
+    );
     setSessionQuestions(loaded.questions);
     setSessionResponses({});
     setSessionTimeSpent(0);
-    setScreen("cbt");
+    navigateTo("cbt");
   };
 
-  const handleStartUntimedPyq = (subject: SubjectFilter, chapter: string) => {
+  const handleStartUntimedPyq = (
+    subject: SubjectFilter,
+    chapter: string,
+    year: number | "All" = "All"
+  ) => {
     if (!ensureExamAccess()) return;
     setPyqSubject(subject);
     setPyqChapter(chapter);
-    setScreen("pyq");
+    setPyqYear(year);
+    navigateTo("pyq", { subject, chapter, year });
   };
 
   const handleStartTimedDrillFromPyq = (
     exam: ExamType,
     subject: SubjectFilter,
-    chapter = "All"
+    chapter = "All",
+    yearFilter: number | "All" = "All"
   ) => {
-    handleStartTest({
-      exam,
-      mode: "pyq",
-      year: 2026,
-      shift:
-        chapter !== "All"
-          ? chapter
-          : exam === "JEE Advanced"
-          ? "Paper 1"
-          : "Jan Shift 1",
-      subject,
-      chapter,
-      timed: true,
-      durationMinutes: 30,
-    });
+    handleStartTest(
+      {
+        exam,
+        mode: "pyq",
+        year: yearFilter === "All" ? 2026 : yearFilter,
+        yearFilter,
+        shift:
+          chapter !== "All"
+            ? chapter
+            : exam === "JEE Advanced"
+            ? "Paper 1"
+            : "Jan Shift 1",
+        subject,
+        chapter,
+        timed: true,
+        durationMinutes: 30,
+      },
+      "pyq"
+    );
   };
 
   const logAttemptAndOpenReport = useCallback(
@@ -932,9 +1100,9 @@ export default function App() {
         }
       }
 
-      setScreen("report");
+      navigateTo("report");
     },
-    []
+    [navigateTo]
   );
 
   const handleSubmitCbt = useCallback(
@@ -967,6 +1135,7 @@ export default function App() {
         timed: false,
         durationMinutes: 0,
       };
+      setReportReturnScreen("pyq");
       logAttemptAndOpenReport(
         untimedConfig,
         questions,
@@ -987,12 +1156,12 @@ export default function App() {
   }, [screen]);
 
   const handleTopNav = (section: NavSection) => {
-    if (section === "home") setScreen("home");
-    else if (section === "tracking") setScreen("tracking");
-    else if (section === "clock") setScreen("clock");
-    else if (section === "notebook") setScreen("notebook");
-    else if (section === "syllabus") setScreen("syllabus");
-    else if (section === "about") setScreen("about");
+    if (section === "home") navigateTo("home");
+    else if (section === "tracking") navigateTo("tracking");
+    else if (section === "clock") navigateTo("clock");
+    else if (section === "notebook") navigateTo("notebook");
+    else if (section === "syllabus") navigateTo("syllabus");
+    else if (section === "about") navigateTo("about");
   };
 
   // True OLED Pitch Black #000000 + clean neutral dot-grid (no blue BG wash)
@@ -1034,14 +1203,14 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       {showIntro && (
         <IntroOverlay
-          onDone={() => setShowIntro(false)}
+          onDone={handleIntroDone}
           reducedMotion={reducedMotion}
         />
       )}
 
       <div
         style={{ color: "var(--surface-ink)" }}
-        className="relative min-h-screen flex flex-col overflow-x-hidden transition-colors duration-300"
+        className="relative min-h-screen flex flex-col overflow-x-clip transition-colors duration-300"
       >
         {/* Interactive Canvas LiquidGrid Background */}
         <div className="fixed inset-0 -z-10 transform-gpu pointer-events-none">
@@ -1114,7 +1283,7 @@ export default function App() {
                   if (!access.isAdmin) setShowPaywallModal(true);
                 }}
                 onToggleTrialSim={handleToggleTrialSim}
-                onOpenTracking={() => setScreen("tracking")}
+                onOpenTracking={() => navigateTo("tracking")}
                 reducedMotion={reducedMotion}
               />
             )}
@@ -1126,12 +1295,12 @@ export default function App() {
                 dailyActivity={dailyActivity}
                 bookmarkCount={totalNotebookCount}
                 onStartExam={() => {
-                  if (ensureExamAccess()) setScreen("mode-hub");
+                  if (ensureExamAccess()) navigateTo("mode-hub");
                 }}
-                onOpenSyllabus={() => setScreen("syllabus")}
-                onOpenNotebook={() => setScreen("notebook")}
-                onOpenClock={() => setScreen("clock")}
-                onBack={() => setScreen("home")}
+                onOpenSyllabus={() => navigateTo("syllabus")}
+                onOpenNotebook={() => navigateTo("notebook")}
+                onOpenClock={() => navigateTo("clock")}
+                onBack={() => navigateTo("home")}
                 reducedMotion={reducedMotion}
               />
             )}
@@ -1139,15 +1308,15 @@ export default function App() {
             {screen === "clock" && (
               <FocusClockScreen
                 onLogStudySession={handleLogStudySession}
-                onOpenTracking={() => setScreen("tracking")}
-                onBack={() => setScreen("home")}
+                onOpenTracking={() => navigateTo("tracking")}
+                onBack={() => navigateTo("home")}
                 reducedMotion={reducedMotion}
               />
             )}
 
             {screen === "mode-hub" && (
               <ModeHubScreen
-                onBack={() => setScreen("home")}
+                onBack={() => navigateTo("home")}
                 onSelectBranch={handleSelectBranch}
                 reducedMotion={reducedMotion}
               />
@@ -1156,7 +1325,7 @@ export default function App() {
             {screen === "exam-select" && (
               <ExamSelectorScreen
                 branch={activeBranch}
-                onBack={() => setScreen("mode-hub")}
+                onBack={() => navigateTo("mode-hub")}
                 onSelectExam={handleSelectExam}
                 reducedMotion={reducedMotion}
               />
@@ -1165,7 +1334,7 @@ export default function App() {
             {screen === "mock-config" && (
               <MockConfigScreen
                 exam={selectedExam}
-                onBack={() => setScreen("exam-select")}
+                onBack={() => navigateTo("exam-select")}
                 onStartTest={handleStartTest}
                 reducedMotion={reducedMotion}
               />
@@ -1174,7 +1343,7 @@ export default function App() {
             {screen === "pyq-subject" && (
               <PyqSubjectScreen
                 exam={selectedExam}
-                onBack={() => setScreen("exam-select")}
+                onBack={() => navigateTo("exam-select")}
                 onStartTimedPyq={handleStartTest}
                 onStartUntimedPyq={handleStartUntimedPyq}
                 reducedMotion={reducedMotion}
@@ -1186,7 +1355,8 @@ export default function App() {
                 initialExam={selectedExam}
                 initialSubject={pyqSubject}
                 initialChapter={pyqChapter}
-                onBack={() => setScreen("pyq-subject")}
+                initialYear={pyqYear === "All" ? "All" : String(pyqYear)}
+                onBack={() => navigateTo("pyq-subject")}
                 bookmarkedIds={bookmarkedIds}
                 onToggleBookmark={handleToggleBookmark}
                 onStartTimedDrill={handleStartTimedDrillFromPyq}
@@ -1203,8 +1373,9 @@ export default function App() {
                 onToggleBookmark={handleToggleBookmark}
                 onSubmitTest={handleSubmitCbt}
                 onExit={() =>
-                  setScreen(
-                    activeConfig.mode === "mock" ? "mock-config" : "pyq-subject"
+                  navigateTo(
+                    reportReturnScreen ||
+                      (activeConfig.mode === "mock" ? "mock-config" : "pyq-subject")
                   )
                 }
                 reducedMotion={reducedMotion}
@@ -1221,19 +1392,28 @@ export default function App() {
                 onToggleBookmark={handleToggleBookmark}
                 onRetake={() => {
                   if (activeConfig.timed) {
-                    handleStartTest(activeConfig);
+                    handleStartTest(activeConfig, reportReturnScreen);
                   } else {
-                    setScreen("pyq");
+                    navigateTo("pyq");
                   }
                 }}
-                onBackHome={() => setScreen("home")}
+                onBackHome={() =>
+                  navigateTo(
+                    reportReturnScreen ||
+                      (activeConfig.mode === "mock"
+                        ? "mock-config"
+                        : activeConfig.timed
+                        ? "pyq-subject"
+                        : "pyq")
+                  )
+                }
                 reducedMotion={reducedMotion}
               />
             )}
 
             {screen === "syllabus" && (
               <SyllabusScreen
-                onBack={() => setScreen("home")}
+                onBack={() => navigateTo("home")}
                 reducedMotion={reducedMotion}
               />
             )}
@@ -1245,11 +1425,11 @@ export default function App() {
                 mistakeEntries={mistakeEntries}
                 onUpdateMistake={handleUpdateMistake}
                 onDeleteMistake={handleDeleteMistake}
-                onBack={() => setScreen("home")}
+                onBack={() => navigateTo("home")}
                 onGoToPyq={() => {
                   if (!ensureExamAccess()) return;
                   setActiveBranch("pyq");
-                  setScreen("exam-select");
+                  navigateTo("exam-select", { branch: "pyq" });
                 }}
                 reducedMotion={reducedMotion}
               />
@@ -1257,12 +1437,12 @@ export default function App() {
 
             {screen === "about" && (
               <AboutScreen
-                onBack={() => setScreen("home")}
+                onBack={() => navigateTo("home")}
                 onStartExams={() => {
-                  if (ensureExamAccess()) setScreen("mode-hub");
+                  if (ensureExamAccess()) navigateTo("mode-hub");
                 }}
-                onOpenSyllabus={() => setScreen("syllabus")}
-                onOpenNotebook={() => setScreen("notebook")}
+                onOpenSyllabus={() => navigateTo("syllabus")}
+                onOpenNotebook={() => navigateTo("notebook")}
                 reducedMotion={reducedMotion}
               />
             )}
@@ -1272,9 +1452,9 @@ export default function App() {
         {/* Minimal Contact & Support Footer */}
         {screen !== "cbt" && (
           <footer
-            className={`border-t py-4 px-4 sm:px-6 text-center text-xs ${
+            className={`border-t py-4 px-4 sm:px-6 text-center text-xs transition-colors ${
               screen === "about"
-                ? "bg-[#000000] border-white/10 text-[#F4F3EF]/60"
+                ? "bg-[#F3F2EE] dark:bg-[#000000] border-black/10 dark:border-white/10 text-[#141414]/65 dark:text-[#F4F3EF]/60"
                 : "border-black/8 dark:border-white/8 text-[#141414]/55 dark:text-[#F4F3EF]/55"
             }`}
           >
@@ -1290,7 +1470,7 @@ export default function App() {
             </span>
             <button
               type="button"
-              onClick={() => setScreen("about")}
+              onClick={() => navigateTo("about")}
               className="font-semibold hover:underline cursor-pointer"
             >
               About Lockln(x)
@@ -1308,11 +1488,11 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
             eyeCare={eyeCare}
             onToggleEyeCare={handleToggleEyeCare}
-            onOpenTracking={() => setScreen("tracking")}
-            onOpenClock={() => setScreen("clock")}
-            onOpenSyllabus={() => setScreen("syllabus")}
-            onOpenNotebook={() => setScreen("notebook")}
-            onOpenAbout={() => setScreen("about")}
+            onOpenTracking={() => navigateTo("tracking")}
+            onOpenClock={() => navigateTo("clock")}
+            onOpenSyllabus={() => navigateTo("syllabus")}
+            onOpenNotebook={() => navigateTo("notebook")}
+            onOpenAbout={() => navigateTo("about")}
             onToggleTrialSim={handleToggleTrialSim}
             bookmarkCount={totalNotebookCount}
             isTrialLocked={access.isLocked}
@@ -1349,7 +1529,11 @@ export default function App() {
             trialHoursExpired={access.trialHoursElapsed}
             user={user}
             authToken={authToken}
-            onRequireAuth={() => openAuthModal("signin")}
+            onEnsureSession={issueBackendSession}
+            onRequireAuth={() => {
+              showToast("Please sign in first to pay via Razorpay");
+              openAuthModal("signin");
+            }}
             canDismiss={true}
             reducedMotion={reducedMotion}
           />

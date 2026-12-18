@@ -4,8 +4,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Clock,
   Code2,
-  Eye,
   GraduationCap,
   Layers,
   Mail,
@@ -62,10 +62,10 @@ const CORE_CAPABILITIES = [
     icon: BookOpen,
   },
   {
-    label: "OLED True Black Canvas",
+    label: "Year-Wise & Chapter PYQ Filters",
     detail:
-      "Pitch-dark #000000 OLED canvas tuned for zero visual fatigue during 3-hour mocks",
-    icon: Eye,
+      "Filter 2010–2026 questions by exam year, chapter weightage, and timed 3-hour NTA shifts",
+    icon: Clock,
   },
   {
     label: "Instant Report Diagnostics",
@@ -83,9 +83,12 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
   reducedMotion = false,
 }) => {
   return (
-    <section className="relative w-full min-h-[calc(100vh-4rem)] bg-[#000000] text-[#F4F3EF]">
+    <section
+      style={{ backgroundColor: "var(--surface-ground)", color: "var(--surface-ink)" }}
+      className="relative w-full min-h-[calc(100vh-4rem)] bg-[#F3F2EE] dark:bg-[#000000] text-[#141414] dark:text-[#F4F3EF] transition-colors duration-300"
+    >
       {/* Hero Header with Dedicated LockIn Kinetic Mesh Animation (About Section Only) */}
-      <div className="relative overflow-hidden border-b border-white/10 bg-[#000000]">
+      <div className="relative overflow-hidden border-b border-black/10 dark:border-white/10 bg-[#F3F2EE] dark:bg-[#000000]">
         {/* Looping Screen Recording Backdrop */}
         <div
           aria-hidden="true"
@@ -97,7 +100,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             muted
             playsInline
             preload="auto"
-            className="w-full h-full object-cover object-center lg:object-[75%_50%] opacity-65 sm:opacity-75"
+            className="w-full h-full object-cover object-center lg:object-[75%_50%] opacity-20 dark:opacity-65 sm:opacity-25 sm:dark:opacity-75 transition-opacity"
           >
             <source src="/assets/about-lockin-bg.mp4" type="video/mp4" />
             <source
@@ -106,16 +109,32 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             />
           </video>
 
-          {/* Balanced True-Black OLED Scrims for Sharp Typography Legibility */}
+          {/* Light Mode Warm Paper Scrims for Sharp Typography Legibility */}
           <div
-            className="absolute inset-0"
+            className="absolute inset-0 dark:hidden"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(243,242,238,0.97) 0%, rgba(243,242,238,0.88) 46%, rgba(243,242,238,0.58) 78%, rgba(243,242,238,0.86) 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0 dark:hidden"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(243,242,238,0.9) 0%, rgba(243,242,238,0.18) 24%, rgba(243,242,238,0.22) 78%, rgba(243,242,238,1) 100%)",
+            }}
+          />
+
+          {/* Balanced Dark Mode Scrims */}
+          <div
+            className="absolute inset-0 hidden dark:block"
             style={{
               background:
                 "linear-gradient(90deg, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.82) 44%, rgba(0,0,0,0.38) 76%, rgba(0,0,0,0.72) 100%)",
             }}
           />
           <div
-            className="absolute inset-0"
+            className="absolute inset-0 hidden dark:block"
             style={{
               background:
                 "linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.08) 22%, rgba(0,0,0,0.12) 78%, rgba(0,0,0,1) 100%)",
@@ -128,7 +147,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#F4F3EF]/85 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#141414]/75 hover:text-[#141414] dark:text-[#F4F3EF]/85 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Exams</span>
@@ -141,16 +160,16 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             </p>
 
             <h1
-              className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.12]"
+              className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#141414] dark:text-white leading-[1.12]"
               style={{ textWrap: "balance" }}
             >
               Built to eliminate guesswork.{" "}
               <span className="inline-flex items-baseline">
-                Welcome to <BrandWordmark forceWhite className="ml-2" />
+                Welcome to <BrandWordmark className="ml-2" />
               </span>
             </h1>
 
-            <p className="mt-5 text-sm sm:text-base text-[#F4F3EF]/85 leading-relaxed max-w-xl">
+            <p className="mt-5 text-sm sm:text-base text-[#141414]/80 dark:text-[#F4F3EF]/85 leading-relaxed max-w-xl">
               Lockln(x) is a focused JEE Main (AIEEE) and JEE Advanced
               computer-based testing archive spanning 2010–2026. Designed around
               the philosophy of Zero Tukka, every shift mock, chapter drill,
@@ -159,13 +178,13 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               discipline.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#F4F3EF]/75 font-mono-num">
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#141414]/70 dark:text-[#F4F3EF]/75 font-mono-num">
               <span>2010–2026 JEE Archive</span>
-              <span aria-hidden="true" className="text-white/25">
+              <span aria-hidden="true" className="text-black/25 dark:text-white/25">
                 ·
               </span>
               <span>51 NTA Class 11 &amp; 12 Chapters</span>
-              <span aria-hidden="true" className="text-white/25">
+              <span aria-hidden="true" className="text-black/25 dark:text-white/25">
                 ·
               </span>
               <span>NTA +4 / −1 &amp; Partial Marking</span>
@@ -175,7 +194,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               <button
                 type="button"
                 onClick={onStartExams}
-                className="h-11 px-5 rounded-xl bg-[#2E8BFF] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="h-11 px-5 rounded-xl bg-[#2E8BFF] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0 shadow-[0_8px_22px_rgba(46,139,255,0.28)]"
               >
                 <span>Start Practicing</span>
                 <ArrowRight className="w-4 h-4" />
@@ -184,7 +203,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenSyllabus}
-                className="h-11 px-5 rounded-xl bg-[#0A0A0A]/90 border border-white/16 text-[#F4F3EF] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 hover:border-white/35 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="h-11 px-5 rounded-xl bg-white/90 dark:bg-[#0A0A0A]/90 border border-black/14 dark:border-white/16 text-[#141414] dark:text-[#F4F3EF] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 hover:border-black/30 dark:hover:border-white/35 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Explore NTA Syllabus</span>
               </button>
@@ -194,7 +213,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-10 bg-[#000000]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-10 bg-transparent">
         {/* How Students Use This Website */}
         <div>
           <div className="mb-6">
@@ -202,7 +221,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               How It Works &amp; Student Uses
             </p>
             <h2
-              className="font-display text-2xl sm:text-3xl font-bold text-white"
+              className="font-display text-2xl sm:text-3xl font-bold text-[#141414] dark:text-white"
               style={{ textWrap: "balance" }}
             >
               Everything a JEE aspirant needs in one workspace
@@ -213,16 +232,16 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             {PLATFORM_USES.map((item) => (
               <div
                 key={item.index}
-                className="rounded-2xl bg-[#080808] border border-white/10 p-6 flex flex-col justify-between"
+                className="rounded-2xl bg-white/85 dark:bg-[#080808] border border-black/10 dark:border-white/10 p-6 flex flex-col justify-between shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none"
               >
                 <div>
                   <div className="font-mono-num text-xs font-semibold text-[#2E8BFF] mb-2">
                     {item.index}
                   </div>
-                  <h3 className="font-display text-lg font-bold text-white mb-2">
+                  <h3 className="font-display text-lg font-bold text-[#141414] dark:text-white mb-2">
                     {item.title}
                   </h3>
-                  <p className="text-sm text-[#F4F3EF]/80 leading-relaxed">
+                  <p className="text-sm text-[#141414]/75 dark:text-[#F4F3EF]/80 leading-relaxed">
                     {item.description}
                   </p>
                 </div>
@@ -232,13 +251,13 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
         </div>
 
         {/* Core Platform Capabilities */}
-        <div className="rounded-2xl bg-[#080808] border border-white/10 p-6 sm:p-8">
+        <div className="rounded-2xl bg-white/85 dark:bg-[#080808] border border-black/10 dark:border-white/10 p-6 sm:p-8 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none">
           <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-[#00C4A7] mb-1">
+              <p className="text-xs font-semibold text-[#008F7A] dark:text-[#00C4A7] mb-1">
                 Built for Real Exam Conditions
               </p>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#141414] dark:text-white">
                 Platform Architecture &amp; Tools
               </h2>
             </div>
@@ -259,16 +278,16 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               return (
                 <div
                   key={cap.label}
-                  className="rounded-xl bg-[#000000] border border-white/10 p-4 flex items-start gap-3.5"
+                  className="rounded-xl bg-[#F7F6F2] dark:bg-[#000000] border border-black/10 dark:border-white/10 p-4 flex items-start gap-3.5"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-[#111113] border border-white/12 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-white dark:bg-[#111113] border border-black/10 dark:border-white/12 flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4 text-[#2E8BFF]" />
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-white">
+                    <div className="text-sm font-bold text-[#141414] dark:text-white">
                       {cap.label}
                     </div>
-                    <p className="mt-1 text-xs text-[#F4F3EF]/75 leading-relaxed">
+                    <p className="mt-1 text-xs text-[#141414]/72 dark:text-[#F4F3EF]/75 leading-relaxed">
                       {cap.detail}
                     </p>
                   </div>
@@ -279,7 +298,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
         </div>
 
         {/* Developer Credit Section — Gaurav Singh · IIT Jammu BTech Student */}
-        <div className="rounded-2xl bg-[#080808] border border-white/12 p-6 sm:p-8">
+        <div className="rounded-2xl bg-white/85 dark:bg-[#080808] border border-black/10 dark:border-white/12 p-6 sm:p-8 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-3 max-w-xl">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2E8BFF]">
@@ -288,24 +307,24 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               </div>
 
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#141414] dark:text-white">
                   Gaurav Singh
                 </h2>
-                <p className="mt-1.5 text-sm text-[#F4F3EF]/82 leading-relaxed">
+                <p className="mt-1.5 text-sm text-[#141414]/78 dark:text-[#F4F3EF]/82 leading-relaxed">
                   Designed and built by Gaurav Singh (IIT Jammu BTech Student)
                   to give JEE Main and JEE Advanced aspirants an honest, fast,
                   distraction-free CBT workspace with zero clutter.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[#F4F3EF]/80 pt-1">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[#141414]/78 dark:text-[#F4F3EF]/80 pt-1">
                 <span className="inline-flex items-center gap-1.5">
-                  <GraduationCap className="w-4 h-4 text-[#00C4A7]" />
-                  <span className="font-semibold text-white">
+                  <GraduationCap className="w-4 h-4 text-[#008F7A] dark:text-[#00C4A7]" />
+                  <span className="font-semibold text-[#141414] dark:text-white">
                     IIT Jammu BTech Student
                   </span>
                 </span>
-                <span aria-hidden="true" className="text-white/25">
+                <span aria-hidden="true" className="text-black/25 dark:text-white/25">
                   ·
                 </span>
                 <span>ZeroTukka Initiative</span>
@@ -317,7 +336,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
                 href="https://x.com/Gaurav1012viper"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-11 px-5 rounded-xl bg-[#F4F3EF] text-[#000000] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-white transition-colors whitespace-nowrap shrink-0"
+                className="h-11 px-5 rounded-xl bg-[#141414] text-white hover:bg-[#262626] dark:bg-[#F4F3EF] dark:text-[#000000] dark:hover:bg-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
               >
                 <span>X / Twitter · @Gaurav1012viper</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -325,7 +344,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
 
               <a
                 href="mailto:ZeroTukka@gmail.com?subject=Lockln(x)%20Feedback"
-                className="h-11 px-5 rounded-xl bg-[#000000] border border-white/16 text-[#F4F3EF] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 hover:border-white/38 transition-colors whitespace-nowrap shrink-0"
+                className="h-11 px-5 rounded-xl bg-[#F7F6F2] dark:bg-[#000000] border border-black/14 dark:border-white/16 text-[#141414] dark:text-[#F4F3EF] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 hover:border-black/32 dark:hover:border-white/38 transition-colors whitespace-nowrap shrink-0"
               >
                 <Mail className="w-4 h-4 text-[#2E8BFF]" />
                 <span>ZeroTukka@gmail.com</span>

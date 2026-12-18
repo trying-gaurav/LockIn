@@ -40,6 +40,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
   const scrollFromUserRef = useRef(false);
   const isProgrammaticScrollRef = useRef(false);
   const unlockTimerRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
 
   const safeItems = Array.isArray(items) ? items : [];
 
@@ -91,34 +92,41 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
       if (unlockTimerRef.current !== null) {
         window.clearTimeout(unlockTimerRef.current);
       }
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
     };
   }, []);
 
   // Update active index live as the user swipes/scrolls horizontally through cards
   const handleTrackScroll = () => {
-    if (isProgrammaticScrollRef.current) return;
-    const container = trackRef.current;
-    if (!container || safeItems.length === 0) return;
+    if (isProgrammaticScrollRef.current || scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      if (isProgrammaticScrollRef.current) return;
+      const container = trackRef.current;
+      if (!container || safeItems.length === 0) return;
 
-    const viewportCenter = container.scrollLeft + container.clientWidth / 2;
-    let closestIdx = selectedIndex;
-    let minDistance = Infinity;
+      const viewportCenter = container.scrollLeft + container.clientWidth / 2;
+      let closestIdx = selectedIndex;
+      let minDistance = Infinity;
 
-    for (let i = 0; i < safeItems.length; i++) {
-      const el = container.children[i] as HTMLElement | undefined;
-      if (!el) continue;
-      const cardCenter = el.offsetLeft + el.clientWidth / 2;
-      const dist = Math.abs(cardCenter - viewportCenter);
-      if (dist < minDistance) {
-        minDistance = dist;
-        closestIdx = i;
+      for (let i = 0; i < safeItems.length; i++) {
+        const el = container.children[i] as HTMLElement | undefined;
+        if (!el) continue;
+        const cardCenter = el.offsetLeft + el.clientWidth / 2;
+        const dist = Math.abs(cardCenter - viewportCenter);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestIdx = i;
+        }
       }
-    }
 
-    if (closestIdx !== selectedIndex && safeItems[closestIdx]) {
-      scrollFromUserRef.current = true;
-      onSelect(safeItems[closestIdx].id);
-    }
+      if (closestIdx !== selectedIndex && safeItems[closestIdx]) {
+        scrollFromUserRef.current = true;
+        onSelect(safeItems[closestIdx].id);
+      }
+    });
   };
 
   const stepBy = (delta: -1 | 1) => {

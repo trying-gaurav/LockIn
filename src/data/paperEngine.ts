@@ -640,7 +640,8 @@ export function computeArchiveDistribution(
 function filterAndOrderQuestions(
   rawList: JeeQuestion[],
   subject: SubjectFilter,
-  chapter?: string
+  chapter?: string,
+  yearFilter?: number | "All"
 ): JeeQuestion[] {
   let pool =
     subject === "All"
@@ -660,6 +661,11 @@ function filterAndOrderQuestions(
     if (byChap.length > 0) pool = byChap;
   }
 
+  if (yearFilter && yearFilter !== "All") {
+    const byYear = pool.filter((q) => q.year === yearFilter);
+    if (byYear.length > 0) pool = byYear;
+  }
+
   const order: SubjectName[] = ["Physics", "Chemistry", "Mathematics"];
   const sorted: JeeQuestion[] = [];
   for (const s of order) {
@@ -677,37 +683,41 @@ export interface LoadedShiftPaperResult {
 
 /**
  * Lazy-loads `/public/papers/<slug>` for the selected Year + Shift, or aggregates
- * chapter-distributed questions across all loaded shift papers when a specific chapter is chosen.
+ * chapter-distributed questions across all loaded shift papers when a specific chapter or yearFilter is chosen.
  */
 export async function loadShiftPaper(
   exam: ExamType,
   year: number,
   shift: string,
   subject: SubjectFilter,
-  chapter?: string
+  chapter?: string,
+  yearFilter?: number | "All"
 ): Promise<LoadedShiftPaperResult> {
   const slug = getPaperSlug(exam, year, shift);
   const pattern = getExamPatternSpec(exam, year);
 
-  // If practicing a specific chapter across years, distribute matching questions from ALL papers
-  if (chapter && chapter !== "All") {
+  // If practicing a specific chapter (and optional year filter), distribute matching questions from ALL papers
+  if ((chapter && chapter !== "All") || (yearFilter && yearFilter !== "All")) {
     const allArchive = await loadAllArchiveQuestions();
-    const filtered = filterAndOrderQuestions(allArchive, subject, chapter).map(
-      (q, idx) => ({
-        ...q,
-        exam,
-        marksCorrect: exam === "JEE Advanced" ? 4 : q.marksCorrect,
-        marksWrong:
-          exam === "JEE Advanced"
-            ? q.kind === "numeric"
-              ? 0
-              : -2
-            : q.kind === "numeric"
+    const filtered = filterAndOrderQuestions(
+      allArchive,
+      subject,
+      chapter,
+      yearFilter
+    ).map((q, idx) => ({
+      ...q,
+      exam,
+      marksCorrect: exam === "JEE Advanced" ? 4 : q.marksCorrect,
+      marksWrong:
+        exam === "JEE Advanced"
+          ? q.kind === "numeric"
             ? 0
-            : -1,
-        id: `${q.id}-chap-${idx}`,
-      })
-    );
+            : -2
+          : q.kind === "numeric"
+          ? 0
+          : -1,
+      id: `${q.id}-chap-${idx}`,
+    }));
     if (filtered.length > 0) {
       return {
         questions: filtered,
