@@ -396,9 +396,12 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
       }>(orderRes);
 
       if (!orderJson) {
+        const ct = (orderRes.headers.get("content-type") || "").toLowerCase();
         setStatus("error");
         setErrorMsg(
-          "Payment API returned an HTML fallback instead of JSON. Redeploy Cloudflare Pages with the /functions folder."
+          ct.includes("text/html")
+            ? "Payment API returned an HTML fallback instead of JSON. Redeploy Cloudflare Pages with the /functions folder."
+            : `Payment API returned HTTP ${orderRes.status} (${ct || "non-JSON"}). Please verify your Razorpay Key ID & Secret on Cloudflare.`
         );
         return;
       }

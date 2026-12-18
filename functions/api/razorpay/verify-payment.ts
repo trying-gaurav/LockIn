@@ -63,6 +63,8 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
         {
           headers: {
             Authorization: `Basic ${encodeBasicAuth(keyId, keySecret)}`,
+            Accept: "application/json",
+            "User-Agent": "Locklnx-Checkout/1.0",
           },
         }
       );
