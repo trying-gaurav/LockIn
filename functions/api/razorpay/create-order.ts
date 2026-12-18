@@ -59,6 +59,8 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
       headers: {
         Authorization: `Basic ${authBasic}`,
         "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent": "Locklnx-Checkout/1.0",
       },
       body: JSON.stringify({
         amount: plan.amountPaise,
@@ -73,10 +75,23 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
     });
 
     if (!rzpRes.ok) {
-      const msg = await rzpRes.text();
+      const rawText = await rzpRes.text().catch(() => "");
+      let detail = rawText.slice(0, 180);
+      try {
+        const parsed = JSON.parse(rawText) as {
+          error?: { description?: string; code?: string; reason?: string };
+        };
+        if (parsed?.error?.description) {
+          detail = `${parsed.error.description}${parsed.error.code ? ` (${parsed.error.code})` : ""}`;
+        }
+      } catch {
+        // Keep rawText snippet if not JSON
+      }
       return jsonResponse(
-        { error: `Razorpay order creation failed: ${msg.slice(0, 160)}` },
-        502
+        {
+          error: `Razorpay rejected order (${rzpRes.status}): ${detail || "Check live/test Key ID & Secret in Cloudflare."}`,
+        },
+        422
       );
     }
 
@@ -105,10 +120,11 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
       keyId,
       planName: plan.name,
     });
-  } catch {
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Network/TLS failure";
     return jsonResponse(
-      { error: "Unable to contact Razorpay Orders API from edge." },
-      500
+      { error: `Unable to reach Razorpay Orders API from edge: ${reason}` },
+      422
     );
   }
 }
