@@ -31,8 +31,7 @@ jobs:
       # Step 3: Copy everything and delete removed files
       - name: Synchronize files
         run: |
-          rsync -av --delete --exclude='.git' source/ target/
-
+          rsync -av --exclude='.git' source/ target/
       # Step 4: Commit and push changes
       - name: Push changes to LockIn
         run: |
