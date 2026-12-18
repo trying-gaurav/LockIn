@@ -21,9 +21,18 @@ export interface EdgeEnv {
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_SECRET?: string;
+  RAZORPAY_SECRET_KEY?: string;
+  RAZORPAY_API_KEY?: string;
+  RAZORPAY_API_SECRET?: string;
+  RZP_KEY_ID?: string;
+  RZP_KEY_SECRET?: string;
+  RAZORPAY_LIVE_KEY_ID?: string;
+  RAZORPAY_LIVE_KEY_SECRET?: string;
   RAZORPAY_KEY?: string;
   VITE_RAZORPAY_KEY_ID?: string;
+  NEXT_PUBLIC_RAZORPAY_KEY_ID?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
+  RZP_WEBHOOK_SECRET?: string;
   SESSION_SECRET?: string;
   ASSETS?: { fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> };
   [key: string]: unknown;
@@ -37,18 +46,48 @@ export interface EdgeContext {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+function readEnvFirst(env: EdgeEnv, keys: string[]): string {
+  const procEnv =
+    typeof process !== "undefined" && process.env
+      ? (process.env as Record<string, string | undefined>)
+      : undefined;
+
+  for (const key of keys) {
+    const raw = env?.[key] ?? procEnv?.[key];
+    if (typeof raw === "string") {
+      const cleaned = raw.trim().replace(/^["']|["']$/g, "").trim();
+      if (cleaned) return cleaned;
+    }
+  }
+  return "";
+}
+
 export function resolveRazorpayCredentials(env: EdgeEnv): {
   keyId: string;
   keySecret: string;
   webhookSecret: string;
 } {
-  const keyId = String(
-    env.RAZORPAY_KEY_ID || env.VITE_RAZORPAY_KEY_ID || env.RAZORPAY_KEY || ""
-  ).trim();
-  const keySecret = String(
-    env.RAZORPAY_KEY_SECRET || env.RAZORPAY_SECRET || ""
-  ).trim();
-  const webhookSecret = String(env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+  const keyId = readEnvFirst(env, [
+    "RAZORPAY_KEY_ID",
+    "VITE_RAZORPAY_KEY_ID",
+    "NEXT_PUBLIC_RAZORPAY_KEY_ID",
+    "RAZORPAY_API_KEY",
+    "RZP_KEY_ID",
+    "RAZORPAY_LIVE_KEY_ID",
+    "RAZORPAY_KEY",
+  ]);
+  const keySecret = readEnvFirst(env, [
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_SECRET_KEY",
+    "RAZORPAY_API_SECRET",
+    "RZP_KEY_SECRET",
+    "RAZORPAY_LIVE_KEY_SECRET",
+    "RAZORPAY_SECRET",
+  ]);
+  const webhookSecret = readEnvFirst(env, [
+    "RAZORPAY_WEBHOOK_SECRET",
+    "RZP_WEBHOOK_SECRET",
+  ]);
   return { keyId, keySecret, webhookSecret };
 }
 

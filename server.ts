@@ -253,17 +253,33 @@ async function startServer() {
       return res.status(400).json({ error: "Unknown planId requested." });
     }
 
-    const keyId = (
-      process.env.RAZORPAY_KEY_ID ||
-      process.env.VITE_RAZORPAY_KEY_ID ||
-      process.env.RAZORPAY_KEY ||
-      ""
-    ).trim();
-    const keySecret = (
-      process.env.RAZORPAY_KEY_SECRET ||
-      process.env.RAZORPAY_SECRET ||
-      ""
-    ).trim();
+    const readNodeEnv = (keys: string[]) => {
+      for (const k of keys) {
+        const val = process.env[k];
+        if (typeof val === "string") {
+          const trimmed = val.trim().replace(/^["']|["']$/g, "").trim();
+          if (trimmed) return trimmed;
+        }
+      }
+      return "";
+    };
+    const keyId = readNodeEnv([
+      "RAZORPAY_KEY_ID",
+      "VITE_RAZORPAY_KEY_ID",
+      "NEXT_PUBLIC_RAZORPAY_KEY_ID",
+      "RAZORPAY_API_KEY",
+      "RZP_KEY_ID",
+      "RAZORPAY_LIVE_KEY_ID",
+      "RAZORPAY_KEY",
+    ]);
+    const keySecret = readNodeEnv([
+      "RAZORPAY_KEY_SECRET",
+      "RAZORPAY_SECRET_KEY",
+      "RAZORPAY_API_SECRET",
+      "RZP_KEY_SECRET",
+      "RAZORPAY_LIVE_KEY_SECRET",
+      "RAZORPAY_SECRET",
+    ]);
     if (!keyId || !keySecret) {
       return res.status(503).json({
         error:
@@ -366,17 +382,33 @@ async function startServer() {
       return res.status(400).json({ error: "Missing Razorpay payment fields." });
     }
 
-    const keyId = (
-      process.env.RAZORPAY_KEY_ID ||
-      process.env.VITE_RAZORPAY_KEY_ID ||
-      process.env.RAZORPAY_KEY ||
-      ""
-    ).trim();
-    const keySecret = (
-      process.env.RAZORPAY_KEY_SECRET ||
-      process.env.RAZORPAY_SECRET ||
-      ""
-    ).trim();
+    const readNodeEnv = (keys: string[]) => {
+      for (const k of keys) {
+        const val = process.env[k];
+        if (typeof val === "string") {
+          const trimmed = val.trim().replace(/^["']|["']$/g, "").trim();
+          if (trimmed) return trimmed;
+        }
+      }
+      return "";
+    };
+    const keyId = readNodeEnv([
+      "RAZORPAY_KEY_ID",
+      "VITE_RAZORPAY_KEY_ID",
+      "NEXT_PUBLIC_RAZORPAY_KEY_ID",
+      "RAZORPAY_API_KEY",
+      "RZP_KEY_ID",
+      "RAZORPAY_LIVE_KEY_ID",
+      "RAZORPAY_KEY",
+    ]);
+    const keySecret = readNodeEnv([
+      "RAZORPAY_KEY_SECRET",
+      "RAZORPAY_SECRET_KEY",
+      "RAZORPAY_API_SECRET",
+      "RZP_KEY_SECRET",
+      "RAZORPAY_LIVE_KEY_SECRET",
+      "RAZORPAY_SECRET",
+    ]);
     if (!keySecret) {
       return res.status(503).json({ error: "RAZORPAY_KEY_SECRET is not configured." });
     }

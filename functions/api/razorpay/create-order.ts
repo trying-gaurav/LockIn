@@ -30,10 +30,15 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
 
   const { keyId, keySecret } = resolveRazorpayCredentials(context.env);
   if (!keyId || !keySecret) {
+    const missing = [
+      !keyId ? "RAZORPAY_KEY_ID" : null,
+      !keySecret ? "RAZORPAY_KEY_SECRET" : null,
+    ]
+      .filter(Boolean)
+      .join(" & ");
     return jsonResponse(
       {
-        error:
-          "Razorpay API keys (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured in Cloudflare environment variables.",
+        error: `Cloudflare Production environment variable missing: ${missing}. Add it in Cloudflare Pages -> Settings -> Variables and Secrets (Production) and click Retry deployment.`,
       },
       503
     );

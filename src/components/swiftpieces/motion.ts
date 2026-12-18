@@ -65,12 +65,19 @@ export const PIECE_MOTION = {
   walletLift: {
     type: "spring",
     stiffness: 420,
-    damping: 28,
-    mass: 0.8,
+    damping: 30,
+    mass: 0.78,
+  } satisfies Transition,
+
+  walletMorph: {
+    type: "spring",
+    stiffness: 330,
+    damping: 31,
+    mass: 0.85,
   } satisfies Transition,
 
   walletMelt: {
-    duration: 0.19,
+    duration: 0.2,
     ease: [0.22, 1, 0.36, 1],
   } satisfies Transition,
 };

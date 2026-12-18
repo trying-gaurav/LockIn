@@ -576,178 +576,50 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
             </div>
 
             {/* SwiftPieces Wallet Stack Showcase */}
-            <div className="mt-5 rounded-[24px] bg-[#0B0B0D] dark:bg-[#050507] border border-black/15 dark:border-white/10 p-3.5 sm:p-4 shadow-inner">
+            <div className="mt-5 relative rounded-[24px] bg-[#0B0B0D] dark:bg-[#050507] border border-black/15 dark:border-white/10 p-3.5 sm:p-4 shadow-inner min-h-[372px] flex flex-col justify-center overflow-hidden">
               <LayoutGroup id="lockin-wallet-stack">
-                <AnimatePresence mode="wait" initial={false}>
-                  {expandedPlan ? (
-                    /* Expanded Solo Pass Card View */
-                    <motion.div
-                      key={`expanded-${expandedPlan.id}`}
-                      layoutId={
-                        reducedMotion ? undefined : `wallet-pass-${expandedPlan.id}`
-                      }
-                      initial={
-                        reducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0.9, scale: 0.97 }
-                      }
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={
-                        reducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0.85, scale: 0.96 }
-                      }
-                      transition={PIECE_MOTION.walletLift}
-                      style={{
-                        backgroundColor: expandedPlan.cardBg,
-                        color: expandedPlan.cardText,
-                      }}
-                      className="relative rounded-[22px] p-4 sm:p-5 shadow-[0_22px_46px_rgba(0,0,0,0.48)] overflow-hidden"
-                    >
-                      {/* Top Header + Close/Put-Back Button */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            style={{ backgroundColor: expandedPlan.badgeBg }}
-                            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
-                          >
-                            <PlanBadgeIcon
-                              name={expandedPlan.iconName}
-                              className="w-4 h-4"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-display text-base sm:text-lg font-bold leading-tight truncate">
-                              {expandedPlan.name}
-                            </div>
-                            <div
-                              style={{ color: expandedPlan.cardMuted }}
-                              className="text-xs font-medium truncate"
-                            >
-                              {expandedPlan.tag} · {expandedPlan.perMonthNote}
-                            </div>
-                          </div>
-                        </div>
+                {(() => {
+                  const hoveredIdx = hoveredPlanId
+                    ? JEE_PLANS.findIndex((p) => p.id === hoveredPlanId)
+                    : -1;
 
-                        <div className="flex items-center gap-3 shrink-0">
-                          <div className="text-right">
-                            <div
-                              style={{ color: expandedPlan.cardMuted }}
-                              className="text-[10px] font-bold uppercase tracking-wider"
-                            >
-                              PASS
-                            </div>
-                            <div className="font-mono-num text-xl sm:text-2xl font-extrabold leading-none">
-                              ₹{expandedPlan.priceINR}
-                            </div>
-                          </div>
-
-                          <motion.button
-                            type="button"
-                            onClick={() => setExpandedPlanId(null)}
-                            whileTap={reducedMotion ? undefined : { scale: 0.88 }}
-                            transition={PIECE_MOTION.tight}
-                            aria-label="Put pass back into wallet stack"
-                            title="Put back in stack"
-                            style={{ backgroundColor: expandedPlan.badgeBg }}
-                            className="w-8 h-8 rounded-full flex items-center justify-center hover:brightness-95 transition cursor-pointer shrink-0"
-                          >
-                            <X className="w-4 h-4" />
-                          </motion.button>
-                        </div>
-                      </div>
-
-                      {/* 4-Column Pass Metadata Strip (mirrors SwiftPieces WalletStack) */}
-                      <div className="mt-5 grid grid-cols-4 gap-2 text-left">
-                        <div>
-                          <div
-                            style={{ color: expandedPlan.cardMuted }}
-                            className="text-[10px] font-bold uppercase tracking-wider"
-                          >
-                            VALIDITY
-                          </div>
-                          <div className="mt-0.5 font-mono-num text-xs sm:text-sm font-bold">
-                            {expandedPlan.days} Days
-                          </div>
-                        </div>
-                        <div>
-                          <div
-                            style={{ color: expandedPlan.cardMuted }}
-                            className="text-[10px] font-bold uppercase tracking-wider"
-                          >
-                            PERIOD
-                          </div>
-                          <div className="mt-0.5 text-xs sm:text-sm font-bold">
-                            {expandedPlan.period}
-                          </div>
-                        </div>
-                        <div>
-                          <div
-                            style={{ color: expandedPlan.cardMuted }}
-                            className="text-[10px] font-bold uppercase tracking-wider"
-                          >
-                            EXAMS
-                          </div>
-                          <div className="mt-0.5 text-xs sm:text-sm font-bold">
-                            Main+Adv
-                          </div>
-                        </div>
-                        <div>
-                          <div
-                            style={{ color: expandedPlan.cardMuted }}
-                            className="text-[10px] font-bold uppercase tracking-wider"
-                          >
-                            PYQS
-                          </div>
-                          <div className="mt-0.5 font-mono-num text-xs sm:text-sm font-bold">
-                            2010–26
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Inner White Pass Ticket Box (Perks + Pass Stub) */}
-                      <div className="mt-4 rounded-2xl bg-white text-[#141414] p-4 shadow-[0_6px_18px_rgba(0,0,0,0.14)] space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-black/8">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#141414]/65">
-                            <BookOpen className="w-3.5 h-3.5 text-[#2E8BFF]" />
-                            <span>Included in Pass</span>
-                          </span>
-                          <span className="font-mono-num text-[11px] font-bold text-[#141414]/50">
-                            {expandedPlan.passCode}
-                          </span>
-                        </div>
-
-                        <div className="space-y-2">
-                          {expandedPlan.features.map((feat) => (
-                            <div
-                              key={feat}
-                              className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-[#141414]"
-                            >
-                              <Check className="w-4 h-4 text-[#00A88F] shrink-0 mt-0.5" />
-                              <span>{feat}</span>
-                            </div>
-                          ))}
-                          <div className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-[#141414]">
-                            <Check className="w-4 h-4 text-[#00A88F] shrink-0 mt-0.5" />
-                            <span>Instant Razorpay activation · Zero ads</span>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    /* Stacked Apple Wallet Deck View (all 6 passes overlapping cleanly) */
-                    <motion.div
-                      key="wallet-deck"
-                      initial={{ opacity: 0.92 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0.9 }}
-                      transition={PIECE_MOTION.walletMelt}
-                      className="pt-2 pb-0.5"
+                  return (
+                    <div
+                      className={`relative pt-2 pb-0.5 ${
+                        expandedPlan ? "pointer-events-none select-none" : ""
+                      }`}
                     >
                       {JEE_PLANS.map((plan, idx) => {
                         const isLast = idx === JEE_PLANS.length - 1;
-                        const isHovered = hoveredPlanId === plan.id;
+                        const isExpandedSlot = expandedPlanId === plan.id;
+                        const isHovered = !expandedPlan && hoveredIdx === idx;
+                        const isBelowHovered =
+                          !expandedPlan && hoveredIdx !== -1 && idx > hoveredIdx;
                         const isSelected = selectedPlanId === plan.id;
+
+                        if (isExpandedSlot) {
+                          return (
+                            <div
+                              key={plan.id}
+                              aria-hidden="true"
+                              style={{
+                                marginTop: idx === 0 ? 0 : -56,
+                              }}
+                              className={`w-full pointer-events-none opacity-0 ${
+                                isLast ? "h-[116px]" : "h-[106px]"
+                              }`}
+                            />
+                          );
+                        }
+
+                        const restY = expandedPlan
+                          ? 14
+                          : isHovered
+                          ? -14
+                          : isBelowHovered
+                          ? 6
+                          : 0;
+
                         return (
                           <motion.button
                             key={plan.id}
@@ -768,36 +640,47 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                                 cur === plan.id ? null : cur
                               )
                             }
+                            initial={false}
                             animate={
                               reducedMotion
-                                ? undefined
+                                ? { opacity: expandedPlan ? 0 : 1 }
                                 : {
-                                    y: isHovered ? -14 : 0,
+                                    y: restY,
+                                    scale: expandedPlan ? 0.94 : 1,
+                                    opacity: expandedPlan ? 0 : 1,
                                   }
                             }
                             whileTap={
-                              reducedMotion
+                              reducedMotion || expandedPlan
                                 ? undefined
                                 : {
                                     scale: 0.985,
-                                    y: -6,
+                                    y: isHovered ? -9 : -4,
                                   }
                             }
-                            transition={PIECE_MOTION.walletLift}
+                            transition={
+                              expandedPlan
+                                ? PIECE_MOTION.walletMelt
+                                : PIECE_MOTION.walletLift
+                            }
                             style={{
                               backgroundColor: plan.cardBg,
                               color: plan.cardText,
                               zIndex: idx + 1,
                               marginTop: idx === 0 ? 0 : -56,
+                              boxShadow: isHovered
+                                ? "0 -10px 26px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.28)"
+                                : "0 -4px 16px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.22)",
                             }}
-                            className={`relative w-full text-left rounded-[20px] px-4 pt-3.5 cursor-pointer select-none shadow-[0_-4px_18px_rgba(0,0,0,0.32)] transition-[filter] ${
+                            className={`relative w-full text-left rounded-[20px] px-4 pt-3.5 cursor-pointer select-none will-change-transform ${
                               isLast ? "pb-4" : "pb-16"
-                            } ${
-                              isSelected ? "ring-2 ring-white/60" : ""
                             }`}
                           >
                             {/* Top Strip Always Visible in the Stack */}
-                            <div className="flex items-center justify-between gap-3">
+                            <motion.div
+                              layout={reducedMotion ? false : "position"}
+                              className="flex items-center justify-between gap-3"
+                            >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
                                   style={{ backgroundColor: plan.badgeBg }}
@@ -811,6 +694,14 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                                 <div className="min-w-0">
                                   <div className="font-display text-sm sm:text-[15px] font-bold leading-tight truncate flex items-center gap-1.5">
                                     <span>{plan.name}</span>
+                                    {isSelected && (
+                                      <span
+                                        style={{ backgroundColor: plan.badgeBg }}
+                                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+                                      >
+                                        Selected
+                                      </span>
+                                    )}
                                   </div>
                                   <div
                                     style={{ color: plan.cardMuted }}
@@ -832,7 +723,7 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                                   ₹{plan.priceINR}
                                 </div>
                               </div>
-                            </div>
+                            </motion.div>
 
                             {/* Frontmost Card Metadata Footer */}
                             {isLast && (
@@ -875,7 +766,187 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                           </motion.button>
                         );
                       })}
-                    </motion.div>
+                    </div>
+                  );
+                })()}
+
+                {/* Expanded Solo Pass Card Morphing Directly Out of Stack */}
+                <AnimatePresence>
+                  {expandedPlan && (
+                    <div
+                      key={`expanded-wrap-${expandedPlan.id}`}
+                      className="absolute inset-3.5 sm:inset-4 z-30 flex flex-col justify-center"
+                    >
+                      <div className="relative">
+                        <motion.button
+                          type="button"
+                          onClick={() => setExpandedPlanId(null)}
+                          initial={
+                            reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, y: 6 }
+                          }
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={
+                            reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, y: 4 }
+                          }
+                          whileTap={reducedMotion ? undefined : { scale: 0.88 }}
+                          transition={PIECE_MOTION.responsive}
+                          aria-label="Put pass back into wallet stack"
+                          title="Put back in stack"
+                          className="absolute -top-2.5 -right-1.5 z-40 w-8 h-8 rounded-full bg-[#1C1C1F]/95 text-white border border-white/18 shadow-lg flex items-center justify-center hover:bg-[#2A2A2E] transition-colors cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </motion.button>
+
+                        <motion.div
+                          key={`expanded-${expandedPlan.id}`}
+                          layoutId={
+                            reducedMotion
+                              ? undefined
+                              : `wallet-pass-${expandedPlan.id}`
+                          }
+                          transition={
+                            reducedMotion
+                              ? PIECE_MOTION.still
+                              : PIECE_MOTION.walletMorph
+                          }
+                          style={{
+                            backgroundColor: expandedPlan.cardBg,
+                            color: expandedPlan.cardText,
+                            boxShadow:
+                              "0 24px 50px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,255,255,0.28)",
+                          }}
+                          className="relative rounded-[22px] p-4 sm:p-5 overflow-hidden will-change-transform"
+                        >
+                          {/* Top Header */}
+                          <motion.div
+                            layout={reducedMotion ? false : "position"}
+                            className="flex items-start justify-between gap-3 pr-5"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                style={{ backgroundColor: expandedPlan.badgeBg }}
+                                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                              >
+                                <PlanBadgeIcon
+                                  name={expandedPlan.iconName}
+                                  className="w-4 h-4"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-display text-base sm:text-lg font-bold leading-tight truncate">
+                                  {expandedPlan.name}
+                                </div>
+                                <div
+                                  style={{ color: expandedPlan.cardMuted }}
+                                  className="text-xs font-medium truncate"
+                                >
+                                  {expandedPlan.tag} · {expandedPlan.perMonthNote}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div
+                                style={{ color: expandedPlan.cardMuted }}
+                                className="text-[10px] font-bold uppercase tracking-wider"
+                              >
+                                PASS
+                              </div>
+                              <div className="font-mono-num text-xl sm:text-2xl font-extrabold leading-none">
+                                ₹{expandedPlan.priceINR}
+                              </div>
+                            </div>
+                          </motion.div>
+
+                          {/* 4-Column Pass Metadata Strip */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.2, delay: 0.04 }}
+                            className="mt-4 grid grid-cols-4 gap-2 text-left"
+                          >
+                            <div>
+                              <div
+                                style={{ color: expandedPlan.cardMuted }}
+                                className="text-[10px] font-bold uppercase tracking-wider"
+                              >
+                                VALIDITY
+                              </div>
+                              <div className="mt-0.5 font-mono-num text-xs sm:text-sm font-bold">
+                                {expandedPlan.days} Days
+                              </div>
+                            </div>
+                            <div>
+                              <div
+                                style={{ color: expandedPlan.cardMuted }}
+                                className="text-[10px] font-bold uppercase tracking-wider"
+                              >
+                                PERIOD
+                              </div>
+                              <div className="mt-0.5 text-xs sm:text-sm font-bold">
+                                {expandedPlan.period}
+                              </div>
+                            </div>
+                            <div>
+                              <div
+                                style={{ color: expandedPlan.cardMuted }}
+                                className="text-[10px] font-bold uppercase tracking-wider"
+                              >
+                                EXAMS
+                              </div>
+                              <div className="mt-0.5 text-xs sm:text-sm font-bold">
+                                Main+Adv
+                              </div>
+                            </div>
+                            <div>
+                              <div
+                                style={{ color: expandedPlan.cardMuted }}
+                                className="text-[10px] font-bold uppercase tracking-wider"
+                              >
+                                PYQS
+                              </div>
+                              <div className="mt-0.5 font-mono-num text-xs sm:text-sm font-bold">
+                                2010–26
+                              </div>
+                            </div>
+                          </motion.div>
+
+                          {/* Inner White Pass Ticket Box */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.22, delay: 0.06 }}
+                            className="mt-4 rounded-2xl bg-white text-[#141414] p-4 shadow-[0_6px_18px_rgba(0,0,0,0.14)] space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-black/8">
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#141414]/65">
+                                <BookOpen className="w-3.5 h-3.5 text-[#2E8BFF]" />
+                                <span>Included in Pass</span>
+                              </span>
+                              <span className="font-mono-num text-[11px] font-bold text-[#141414]/50">
+                                {expandedPlan.passCode}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2">
+                              {expandedPlan.features.map((feat) => (
+                                <div
+                                  key={feat}
+                                  className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-[#141414]"
+                                >
+                                  <Check className="w-4 h-4 text-[#00A88F] shrink-0 mt-0.5" />
+                                  <span>{feat}</span>
+                                </div>
+                              ))}
+                              <div className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-[#141414]">
+                                <Check className="w-4 h-4 text-[#00A88F] shrink-0 mt-0.5" />
+                                <span>Instant Razorpay activation · Zero ads</span>
+                              </div>
+                            </div>
+                          </motion.div>
+                        </motion.div>
+                      </div>
+                    </div>
                   )}
                 </AnimatePresence>
               </LayoutGroup>
