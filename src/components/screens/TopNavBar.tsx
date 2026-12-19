@@ -11,7 +11,6 @@ export type NavSection =
   | "clock"
   | "notebook"
   | "syllabus"
-  | "pricing"
   | "about";
 
 interface TopNavBarProps {
@@ -45,7 +44,6 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
     { id: "clock", label: "Clock" },
     { id: "notebook", label: "Notebook" },
     { id: "syllabus", label: "Syllabus" },
-    { id: "pricing", label: "Pricing" },
     { id: "about", label: "About" },
   ];
 

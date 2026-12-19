@@ -290,7 +290,6 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
 }) => {
   // null => Stacked Apple Wallet view; non-null => Expanded solo pass card
   const [expandedPlanId, setExpandedPlanId] = useState<PlanTierId | null>(null);
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanTierId>("plan_1y_129");
   const [hoveredPlanId, setHoveredPlanId] = useState<PlanTierId | null>(null);
   const [status, setStatus] = useState<"idle" | "creating" | "verifying" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -300,15 +299,10 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
     setErrorMsg(null);
     setStatus("idle");
     setExpandedPlanId(initialPlanId ?? null);
-    if (initialPlanId) {
-      setSelectedPlanId(initialPlanId);
-    } else if (currentPlanTier && currentPlanTier !== "free_trial") {
-      setSelectedPlanId(currentPlanTier);
-    }
     setHoveredPlanId(null);
     // Warm up Razorpay Checkout SDK immediately when paywall opens
     void loadRazorpayScript();
-  }, [isOpen, initialPlanId, currentPlanTier]);
+  }, [isOpen, initialPlanId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -327,21 +321,16 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, canDismiss, onClose, expandedPlanId]);
 
-  const activePlan =
-    JEE_PLANS.find((p) => p.id === (expandedPlanId ?? selectedPlanId)) ??
-    JEE_PLANS[3];
-
   const expandedPlan = expandedPlanId
     ? JEE_PLANS.find((p) => p.id === expandedPlanId) ?? null
     : null;
 
   const handleSelectAndExpand = (planId: PlanTierId) => {
-    setSelectedPlanId(planId);
     setExpandedPlanId(planId);
     setHoveredPlanId(null);
   };
 
-  const handleCheckout = async (planToBuy: SubscriptionPlan = activePlan) => {
+  const handleCheckout = async (planToBuy: SubscriptionPlan) => {
     setErrorMsg(null);
 
     if (!user) {
@@ -594,10 +583,19 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                   const hoveredIdx = hoveredPlanId
                     ? JEE_PLANS.findIndex((p) => p.id === hoveredPlanId)
                     : -1;
+                  const STACK_TOP_PAD = 12;
+                  const STACK_STEP = 64;
+                  const BACK_CARD_HEIGHT = 112;
+                  const FRONT_CARD_HEIGHT = 124;
+                  const stackHeight =
+                    STACK_TOP_PAD +
+                    (JEE_PLANS.length - 1) * STACK_STEP +
+                    FRONT_CARD_HEIGHT;
 
                   return (
                     <div
-                      className={`relative pt-2 pb-0.5 ${
+                      style={{ height: stackHeight }}
+                      className={`relative w-full ${
                         expandedPlan ? "pointer-events-none select-none" : ""
                       }`}
                     >
@@ -607,7 +605,10 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                         const isHovered = !expandedPlan && hoveredIdx === idx;
                         const isBelowHovered =
                           !expandedPlan && hoveredIdx !== -1 && idx > hoveredIdx;
-                        const isSelected = selectedPlanId === plan.id;
+                        const topOffset = STACK_TOP_PAD + idx * STACK_STEP;
+                        const cardHeight = isLast
+                          ? FRONT_CARD_HEIGHT
+                          : BACK_CARD_HEIGHT;
 
                         if (isExpandedSlot) {
                           return (
@@ -615,11 +616,10 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                               key={plan.id}
                               aria-hidden="true"
                               style={{
-                                marginTop: idx === 0 ? 0 : -56,
+                                top: topOffset,
+                                height: cardHeight,
                               }}
-                              className={`w-full pointer-events-none opacity-0 ${
-                                isLast ? "h-[116px]" : "h-[106px]"
-                              }`}
+                              className="absolute inset-x-0 w-full pointer-events-none opacity-0"
                             />
                           );
                         }
@@ -627,7 +627,7 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                         const restY = expandedPlan
                           ? 14
                           : isHovered
-                          ? -14
+                          ? -12
                           : isBelowHovered
                           ? 6
                           : 0;
@@ -667,7 +667,7 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                                 ? undefined
                                 : {
                                     scale: 0.985,
-                                    y: isHovered ? -9 : -4,
+                                    y: isHovered ? -8 : -4,
                                   }
                             }
                             transition={
@@ -679,19 +679,18 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                               backgroundColor: plan.cardBg,
                               color: plan.cardText,
                               zIndex: idx + 1,
-                              marginTop: idx === 0 ? 0 : -56,
+                              top: topOffset,
+                              height: cardHeight,
                               boxShadow: isHovered
                                 ? "0 -10px 26px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.28)"
                                 : "0 -4px 16px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.22)",
                             }}
-                            className={`relative w-full text-left rounded-[20px] px-4 pt-3.5 cursor-pointer select-none will-change-transform ${
-                              isLast ? "pb-4" : "pb-16"
-                            }`}
+                            className="absolute inset-x-0 w-full text-left rounded-[20px] px-4 pt-3 pb-3 flex flex-col justify-start cursor-pointer select-none will-change-transform"
                           >
                             {/* Top Strip Always Visible in the Stack */}
                             <motion.div
                               layout={reducedMotion ? false : "position"}
-                              className="flex items-center justify-between gap-3"
+                              className="flex items-center justify-between gap-3 h-[38px] shrink-0"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
@@ -705,26 +704,19 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                                 </div>
                                 <div className="min-w-0">
                                   <div className="font-display text-sm sm:text-[15px] font-bold leading-tight truncate flex items-center gap-1.5">
-                                    <span>{plan.name}</span>
-                                    {currentPlanTier === plan.id ? (
+                                    <span className="truncate">{plan.name}</span>
+                                    {currentPlanTier === plan.id && (
                                       <span
                                         style={{ backgroundColor: plan.badgeBg }}
-                                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+                                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full leading-none shrink-0"
                                       >
                                         Active
                                       </span>
-                                    ) : isSelected ? (
-                                      <span
-                                        style={{ backgroundColor: plan.badgeBg }}
-                                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
-                                      >
-                                        Selected
-                                      </span>
-                                    ) : null}
+                                    )}
                                   </div>
                                   <div
                                     style={{ color: plan.cardMuted }}
-                                    className="text-[11px] font-medium truncate"
+                                    className="text-[11px] font-medium leading-tight truncate mt-0.5"
                                   >
                                     {plan.tag} · {plan.perMonthNote}
                                   </div>
@@ -978,64 +970,68 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
               </div>
             )}
 
-            {/* Action CTA */}
-            <div className="mt-4 pt-3.5 border-t border-black/8 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-medium text-[#141414]/65 dark:text-[#F4F3EF]/65">
-                  {expandedPlan
-                    ? `Selected Pass: ${expandedPlan.name}`
-                    : `Quick Pay (${activePlan.name}) or tap a card above`}
-                </div>
-                <div className="font-mono-num text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
-                  ₹{activePlan.priceINR}{" "}
-                  <span className="text-xs font-normal opacity-60">
-                    ({activePlan.days} days · Razorpay)
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {expandedPlan && (
-                  <button
-                    type="button"
-                    onClick={() => setExpandedPlanId(null)}
-                    className="px-3.5 py-3 rounded-xl bg-black/6 dark:bg-white/10 text-xs font-semibold text-[#141414] dark:text-[#F4F3EF] hover:bg-black/12 dark:hover:bg-white/16 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    All Passes
-                  </button>
-                )}
-
-                <motion.button
-                  type="button"
-                  onClick={() => handleCheckout(activePlan)}
-                  disabled={status === "creating" || status === "verifying"}
-                  whileHover={reducedMotion ? undefined : { y: -1, scale: 1.01 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.96 }}
-                  transition={PIECE_MOTION.tight}
-                  className="px-5 py-3 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-                >
-                  {status === "creating" ? (
-                    <>
-                      <Sparkles className="w-4 h-4 animate-spin" />
-                      <span>Creating Order...</span>
-                    </>
-                  ) : status === "verifying" ? (
-                    <>
-                      <Sparkles className="w-4 h-4 animate-spin" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Crown className="w-4 h-4" />
-                      <span>
-                        {user
-                          ? `Pay ₹${activePlan.priceINR} via Razorpay`
-                          : `Sign In to Pay ₹${activePlan.priceINR}`}
+            {/* Action CTA — price & Pay button appear only after a pass card is selected */}
+            <div className="mt-4 pt-3.5 border-t border-black/8 dark:border-white/10 min-h-[56px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {expandedPlan ? (
+                <>
+                  <div>
+                    <div className="text-xs font-medium text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                      Selected Pass: {expandedPlan.name}
+                    </div>
+                    <div className="font-mono-num text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
+                      ₹{expandedPlan.priceINR}{" "}
+                      <span className="text-xs font-normal opacity-60">
+                        ({expandedPlan.days} days · Razorpay)
                       </span>
-                    </>
-                  )}
-                </motion.button>
-              </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedPlanId(null)}
+                      className="px-3.5 py-3 rounded-xl bg-black/6 dark:bg-white/10 text-xs font-semibold text-[#141414] dark:text-[#F4F3EF] hover:bg-black/12 dark:hover:bg-white/16 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      All Passes
+                    </button>
+
+                    <motion.button
+                      type="button"
+                      onClick={() => handleCheckout(expandedPlan)}
+                      disabled={status === "creating" || status === "verifying"}
+                      whileHover={reducedMotion ? undefined : { y: -1, scale: 1.01 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+                      transition={PIECE_MOTION.tight}
+                      className="px-5 py-3 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                    >
+                      {status === "creating" ? (
+                        <>
+                          <Sparkles className="w-4 h-4 animate-spin" />
+                          <span>Creating Order...</span>
+                        </>
+                      ) : status === "verifying" ? (
+                        <>
+                          <Sparkles className="w-4 h-4 animate-spin" />
+                          <span>Verifying...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Crown className="w-4 h-4" />
+                          <span>
+                            {user
+                              ? `Pay ₹${expandedPlan.priceINR} via Razorpay`
+                              : `Sign In to Pay ₹${expandedPlan.priceINR}`}
+                          </span>
+                        </>
+                      )}
+                    </motion.button>
+                  </div>
+                </>
+              ) : (
+                <p className="w-full text-center text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60 py-1.5">
+                  Select a pass card above to view perks &amp; proceed to Razorpay payment.
+                </p>
+              )}
             </div>
           </motion.div>
         </motion.div>
