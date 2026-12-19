@@ -5,6 +5,7 @@ import {
   PaperSubjectFileRaw,
   buildR2Key,
   isValidPaperId,
+  normalizeSubjectFileRaw,
   scorePaperResponses,
   verifyPaidPassAccess,
 } from "../../../shared/paperGate";
@@ -68,9 +69,10 @@ export async function onRequestPost(context: PaperContext): Promise<Response> {
     const obj = await bucket.get(buildR2Key(id, part)).catch(() => null);
     if (!obj) continue;
     try {
-      const parsed = await obj.json<PaperSubjectFileRaw>();
-      if (parsed && Array.isArray(parsed.questions)) {
-        loadedSubjects.push(parsed);
+      const parsed = await obj.json();
+      const normalized = normalizeSubjectFileRaw(parsed, part);
+      if (normalized.questions.length > 0) {
+        loadedSubjects.push(normalized);
       }
     } catch {
       // Skip malformed subject file

@@ -43,15 +43,19 @@ function detectImageContentType(file: string): string {
 }
 
 function buildCandidateImageKeys(paperId: string, file: string): string[] {
-  const keys = [`${paperId}/${file}`];
-  const lower = file.toLowerCase();
-  if (!lower.startsWith("images/")) {
-    keys.push(`${paperId}/images/${file}`);
+  const keys = new Set<string>();
+  keys.add(`${paperId}/${file}`);
+
+  const stripped = file.replace(/^(image|images|img)\//i, "");
+  if (stripped && stripped !== file) {
+    keys.add(`${paperId}/${stripped}`);
   }
-  if (!lower.startsWith("img/")) {
-    keys.push(`${paperId}/img/${file}`);
+
+  for (const folder of ["image", "images", "img"]) {
+    keys.add(`${paperId}/${folder}/${stripped}`);
   }
-  return keys;
+
+  return Array.from(keys);
 }
 
 export async function onRequestGet(context: PaperImageContext): Promise<Response> {

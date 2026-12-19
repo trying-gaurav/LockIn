@@ -1,9 +1,9 @@
 import {
   PaperEdgeEnv,
   PaperMeta,
-  PaperSubjectFileRaw,
   buildR2Key,
   enforceOptionalRateLimit,
+  inspectSafeTopLevelKeys,
   isValidPaperId,
   isValidPaperPart,
   privateJsonResponse,
@@ -65,17 +65,23 @@ export async function onRequestGet(context: PaperContext): Promise<Response> {
     return jsonResponse({ error: "not_available" }, 404);
   }
 
-  let rawSubject: PaperSubjectFileRaw;
+  let rawSubject: unknown;
   try {
-    rawSubject = await subjectObj.json<PaperSubjectFileRaw>();
+    rawSubject = await subjectObj.json();
   } catch {
     return jsonResponse({ error: "not_available" }, 404);
   }
 
   // Strip all answer keys before sending questions to the browser
-  const sanitized = stripAnswersFromSubject(rawSubject);
+  const sanitized = stripAnswersFromSubject(rawSubject, part);
   if (sanitized.questions.length === 0) {
-    return jsonResponse({ error: "empty_subject" }, 404);
+    return jsonResponse(
+      {
+        error: "empty_subject",
+        topLevelKeys: inspectSafeTopLevelKeys(rawSubject),
+      },
+      404
+    );
   }
   return privateJsonResponse(sanitized, 200);
 }

@@ -138,31 +138,281 @@ export function normalizeSubjectName(
   raw: string | undefined
 ): "Physics" | "Chemistry" | "Mathematics" {
   const s = String(raw || "").trim().toLowerCase();
-  if (s === "phy" || s === "physics") return "Physics";
-  if (s === "chem" || s === "chemistry") return "Chemistry";
+  if (s === "phy" || s === "physics" || s.startsWith("phys")) return "Physics";
+  if (s === "chem" || s === "chemistry" || s.startsWith("chem")) return "Chemistry";
   return "Mathematics";
 }
 
-export function stripAnswersFromSubject(
-  raw: PaperSubjectFileRaw
-): PaperSubjectFilePublic {
-  const safeQuestions: PaperQuestionPublic[] = Array.isArray(raw.questions)
-    ? raw.questions.map((q) => {
-        const pub: PaperQuestionPublic = {
-          n: q.n,
-          section: q.section,
-          type: q.type,
-          img: q.img,
-        };
-        if (typeof q.chapter === "string" && q.chapter.trim()) {
-          pub.chapter = q.chapter.trim();
-        }
-        return pub;
-      })
-    : [];
+function normalizeQuestionType(raw: unknown): PaperQuestionType {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (
+    s === "num" ||
+    s === "numeric" ||
+    s === "numerical" ||
+    s === "integer" ||
+    s === "int" ||
+    s === "nat" ||
+    s === "sa" ||
+    s === "subjective"
+  ) {
+    return "num";
+  }
+  if (
+    s === "multi" ||
+    s === "msq" ||
+    s === "multiple" ||
+    s === "multi-correct" ||
+    s === "multiple_correct"
+  ) {
+    return "multi";
+  }
+  return "mcq";
+}
+
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+}
+
+function hasQuestionLikeField(obj: Record<string, unknown>): boolean {
+  return (
+    "img" in obj ||
+    "image" in obj ||
+    "imageUrl" in obj ||
+    "image_url" in obj ||
+    "file" in obj ||
+    "filename" in obj ||
+    "path" in obj ||
+    "src" in obj ||
+    "ans" in obj ||
+    "answer" in obj ||
+    "correct" in obj ||
+    "correctAnswer" in obj ||
+    "question" in obj
+  );
+}
+
+function normalizeRawAnswer(rawAns: unknown): string {
+  if (Array.isArray(rawAns)) {
+    return rawAns
+      .map((item) => String(item ?? "").trim())
+      .filter(Boolean)
+      .join(",");
+  }
+  if (rawAns === null || rawAns === undefined) return "";
+  return String(rawAns).trim();
+}
+
+function normalizeRawQuestion(
+  item: unknown,
+  fallbackIndex: number,
+  fallbackSection?: string
+): PaperQuestionRaw | null {
+  if (!isPlainRecord(item)) return null;
+
+  const rawNum =
+    item.n ??
+    item.qno ??
+    item.q_no ??
+    item.qNo ??
+    item.questionNumber ??
+    item.question_number ??
+    item.number ??
+    item.num;
+  const parsedNum = Number(rawNum);
+  const n =
+    Number.isFinite(parsedNum) && parsedNum > 0
+      ? Math.round(parsedNum)
+      : fallbackIndex + 1;
+
+  const qType = normalizeQuestionType(
+    item.type ?? item.kind ?? item.questionType ?? item.question_type
+  );
+
+  const rawImg =
+    item.img ??
+    item.image ??
+    item.imageUrl ??
+    item.image_url ??
+    item.imagePath ??
+    item.image_path ??
+    item.file ??
+    item.filename ??
+    item.path ??
+    item.src ??
+    "";
+  const img = typeof rawImg === "string" ? rawImg.trim() : "";
+
+  const rawSec = item.section ?? item.sec ?? fallbackSection;
+  const section =
+    typeof rawSec === "string" && rawSec.trim()
+      ? rawSec.trim()
+      : qType === "num"
+      ? "B"
+      : "A";
+
+  const ans = normalizeRawAnswer(
+    item.ans ??
+      item.answer ??
+      item.correct ??
+      item.correctAnswer ??
+      item.correct_answer ??
+      item.key
+  );
+
+  const rawChapter = item.chapter ?? item.topic;
+  const chapter =
+    typeof rawChapter === "string" && rawChapter.trim()
+      ? rawChapter.trim()
+      : undefined;
+
+  const rawTol = item.numericTolerance ?? item.tolerance;
+  const numericTolerance =
+    typeof rawTol === "number" && Number.isFinite(rawTol) ? rawTol : undefined;
+
+  const isDropped = Boolean(
+    item.isDropped ?? item.dropped ?? item.isBonus ?? false
+  );
+
+  const normalized: PaperQuestionRaw = { n, section, type: qType, img, ans };
+  if (chapter) normalized.chapter = chapter;
+  if (numericTolerance !== undefined) normalized.numericTolerance = numericTolerance;
+  if (isDropped) normalized.isDropped = true;
+  return normalized;
+}
+
+export function extractRawQuestions(
+  raw: unknown,
+  partHint?: PaperPart
+): PaperQuestionRaw[] {
+  const out: PaperQuestionRaw[] = [];
+  const pushList = (list: unknown[], fallbackSection?: string) => {
+    for (let i = 0; i < list.length; i++) {
+      const q = normalizeRawQuestion(list[i], out.length, fallbackSection);
+      if (q) out.push(q);
+    }
+  };
+
+  if (Array.isArray(raw)) {
+    pushList(raw);
+    return out;
+  }
+
+  if (!isPlainRecord(raw)) return out;
+
+  const directKeys = [
+    "questions",
+    "items",
+    "qs",
+    "question_list",
+    "questionList",
+    "data",
+    "paper",
+    "results",
+    ...(partHint && partHint !== "meta" ? [partHint] : []),
+  ];
+
+  for (const key of directKeys) {
+    const val = raw[key];
+    if (Array.isArray(val)) {
+      pushList(val);
+      if (out.length > 0) return out;
+    }
+  }
+
+  // Nested container objects (e.g. { data: { questions: [...] } } or { sections: { A: [...], B: [...] } })
+  for (const key of ["sections", "data", "paper"]) {
+    const container = raw[key];
+    if (!isPlainRecord(container)) continue;
+
+    if (Array.isArray(container.questions)) {
+      pushList(container.questions);
+      if (out.length > 0) return out;
+    }
+    if (Array.isArray(container.items)) {
+      pushList(container.items);
+      if (out.length > 0) return out;
+    }
+
+    for (const [subKey, subVal] of Object.entries(container)) {
+      if (Array.isArray(subVal)) {
+        pushList(subVal, subKey);
+      }
+    }
+    if (out.length > 0) return out;
+  }
+
+  // Numbered question map (e.g. { "1": {...}, "2": {...} } or { "q1": {...} })
+  const numberedEntries = Object.entries(raw).filter(
+    ([k, v]) => /^(q_?)?\d+$/i.test(k) && isPlainRecord(v) && hasQuestionLikeField(v)
+  );
+  if (numberedEntries.length > 0) {
+    numberedEntries.sort((a, b) => {
+      const na = Number(a[0].replace(/^q_?/i, ""));
+      const nb = Number(b[0].replace(/^q_?/i, ""));
+      return na - nb;
+    });
+    for (let i = 0; i < numberedEntries.length; i++) {
+      const [k, v] = numberedEntries[i];
+      const rec = v as Record<string, unknown>;
+      const fallbackN = Number(k.replace(/^q_?/i, ""));
+      const q = normalizeRawQuestion(
+        rec.n === undefined && Number.isFinite(fallbackN)
+          ? { ...rec, n: fallbackN }
+          : rec,
+        i
+      );
+      if (q) out.push(q);
+    }
+  }
+
+  return out;
+}
+
+export function normalizeSubjectFileRaw(
+  raw: unknown,
+  partHint?: PaperPart
+): PaperSubjectFileRaw {
+  const rawSubject =
+    isPlainRecord(raw) && typeof raw.subject === "string"
+      ? raw.subject
+      : isPlainRecord(raw) && typeof raw.name === "string"
+      ? raw.name
+      : partHint && partHint !== "meta"
+      ? partHint
+      : undefined;
 
   return {
-    subject: normalizeSubjectName(raw.subject),
+    subject: normalizeSubjectName(rawSubject),
+    questions: extractRawQuestions(raw, partHint),
+  };
+}
+
+export function inspectSafeTopLevelKeys(raw: unknown): string[] {
+  if (Array.isArray(raw)) return ["<array>"];
+  if (!isPlainRecord(raw)) return [`<${typeof raw}>`];
+  return Object.keys(raw).slice(0, 12);
+}
+
+export function stripAnswersFromSubject(
+  raw: unknown,
+  partHint?: PaperPart
+): PaperSubjectFilePublic {
+  const normalized = normalizeSubjectFileRaw(raw, partHint);
+  const safeQuestions: PaperQuestionPublic[] = normalized.questions.map((q) => {
+    const pub: PaperQuestionPublic = {
+      n: q.n,
+      section: q.section,
+      type: q.type,
+      img: q.img,
+    };
+    if (typeof q.chapter === "string" && q.chapter.trim()) {
+      pub.chapter = q.chapter.trim();
+    }
+    return pub;
+  });
+
+  return {
+    subject: normalized.subject,
     questions: safeQuestions,
   };
 }
@@ -414,9 +664,10 @@ export function scorePaperResponses(
   const results: ScoredQuestionResult[] = [];
 
   for (const subjFile of subjects) {
-    const subj = normalizeSubjectName(subjFile.subject);
+    const normalizedFile = normalizeSubjectFileRaw(subjFile);
+    const subj = normalizedFile.subject;
     const bucket = subjectSummary[subj];
-    const qs = Array.isArray(subjFile.questions) ? subjFile.questions : [];
+    const qs = normalizedFile.questions;
 
     for (const q of qs) {
       const rule = getMarkingForType(meta, q.type);

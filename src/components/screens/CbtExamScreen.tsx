@@ -142,9 +142,14 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   }, [isGatedMode, gatedQuestions, questions, config.exam, config.year, config.shift]);
 
   const safeBookmarkedIds = Array.isArray(bookmarkedIds) ? bookmarkedIds : [];
+  const metaQuestionCount =
+    gatedMeta?.questionCount ||
+    gatedMeta?.toAttempt ||
+    gatedMeta?.totalPrinted ||
+    0;
   const expectedPaletteCount =
-    isGatedMode && config.subject === "All" && gatedMeta?.questionCount
-      ? Math.max(gatedMeta.questionCount, safeQuestions.length)
+    isGatedMode && config.subject === "All" && metaQuestionCount > 0
+      ? Math.max(metaQuestionCount, safeQuestions.length)
       : safeQuestions.length;
 
   const [currentIndex, setCurrentIndex] = useState(0);

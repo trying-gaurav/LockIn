@@ -261,7 +261,7 @@ export function resolveGatedImageUrl(
     return trimmed;
   }
   if (!paperId) return trimmed;
-  const cleaned = trimmed.replace(/^\/+/, "").replace(/^images?\//i, "");
+  const cleaned = trimmed.replace(/^\/+/, "");
   return `/api/paper-image?id=${encodeURIComponent(paperId)}&file=${encodeURIComponent(
     cleaned
   )}`;
@@ -311,9 +311,18 @@ function buildAuthHeaders(auth?: GatedAuthHeadersInput): Record<string, string> 
 
 async function parseErrorResponse(res: Response): Promise<GatedPaperError> {
   let code = "";
+  let topLevelKeys: string[] = [];
   try {
-    const json = (await res.json()) as { error?: string };
+    const json = (await res.json()) as {
+      error?: string;
+      topLevelKeys?: unknown;
+    };
     code = String(json?.error || "");
+    if (Array.isArray(json?.topLevelKeys)) {
+      topLevelKeys = json.topLevelKeys
+        .filter((k): k is string => typeof k === "string" && k.length <= 40)
+        .slice(0, 12);
+    }
   } catch {
     // Non-JSON response
   }
@@ -325,10 +334,14 @@ async function parseErrorResponse(res: Response): Promise<GatedPaperError> {
     );
   }
   if (res.status === 404 || code === "not_available" || code === "empty_subject") {
+    const keyHint =
+      code === "empty_subject" && topLevelKeys.length > 0
+        ? ` (keys: ${topLevelKeys.join(", ")})`
+        : "";
     return new GatedPaperError(
       "not_available",
       code === "empty_subject"
-        ? "No questions were found in this subject file in R2."
+        ? `No questions were found in this subject file in R2.${keyHint}`
         : "This paper is not available yet.",
       404
     );
