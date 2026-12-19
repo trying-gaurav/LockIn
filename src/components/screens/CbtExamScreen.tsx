@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -103,6 +103,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const [sectionBLockNotice, setSectionBLockNotice] = useState<string | null>(
     null
   );
+  const autoPromptedAllDoneRef = useRef(false);
+  const autoPromptTimerRef = useRef<number | null>(null);
 
   const currentQuestion = safeQuestions[currentIndex];
 
@@ -173,6 +175,43 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     });
     return counts;
   }, [safeQuestions, responses]);
+
+  const totalAnsweredCount =
+    paletteCounts.answered + paletteCounts.answeredMarked;
+  const allQuestionsAnswered =
+    safeQuestions.length > 0 && totalAnsweredCount >= safeQuestions.length;
+
+  useEffect(() => {
+    if (!allQuestionsAnswered) {
+      autoPromptedAllDoneRef.current = false;
+      if (autoPromptTimerRef.current !== null) {
+        window.clearTimeout(autoPromptTimerRef.current);
+        autoPromptTimerRef.current = null;
+      }
+      return;
+    }
+
+    // Only auto-prompt on mock tests; avoid interrupting mid-typing on numerical inputs
+    if (
+      config.mode === "mock" &&
+      !autoPromptedAllDoneRef.current &&
+      currentQuestion?.kind !== "numeric"
+    ) {
+      autoPromptedAllDoneRef.current = true;
+      autoPromptTimerRef.current = window.setTimeout(() => {
+        autoPromptTimerRef.current = null;
+        setShowSubmitModal(true);
+      }, 420);
+    }
+  }, [allQuestionsAnswered, config.mode, currentQuestion?.kind]);
+
+  useEffect(() => {
+    return () => {
+      if (autoPromptTimerRef.current !== null) {
+        window.clearTimeout(autoPromptTimerRef.current);
+      }
+    };
+  }, []);
 
   // Real NTA Section B Numerical Limit (max 5 numericals per subject in 2021-2024 pattern)
   // Kept strictly above early returns so hook execution order is always identical
@@ -282,11 +321,37 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
   const handleSaveAndNext = () => {
     updateCurrentResponse({ markedForReview: false });
+    if (
+      currentIndex === safeQuestions.length - 1 &&
+      config.mode === "mock" &&
+      allQuestionsAnswered
+    ) {
+      if (autoPromptTimerRef.current !== null) {
+        window.clearTimeout(autoPromptTimerRef.current);
+        autoPromptTimerRef.current = null;
+      }
+      autoPromptedAllDoneRef.current = true;
+      setShowSubmitModal(true);
+      return;
+    }
     goNext();
   };
 
   const handleMarkAndNext = () => {
     updateCurrentResponse({ markedForReview: true });
+    if (
+      currentIndex === safeQuestions.length - 1 &&
+      config.mode === "mock" &&
+      allQuestionsAnswered
+    ) {
+      if (autoPromptTimerRef.current !== null) {
+        window.clearTimeout(autoPromptTimerRef.current);
+        autoPromptTimerRef.current = null;
+      }
+      autoPromptedAllDoneRef.current = true;
+      setShowSubmitModal(true);
+      return;
+    }
     goNext();
   };
 
@@ -820,15 +885,27 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               transition={PIECE_MOTION.responsive}
               className="w-full max-w-md rounded-[26px] glass-panel-strong p-6 shadow-2xl"
             >
-              <div className="flex items-center gap-2.5 text-[#FFC21A]">
-                <AlertTriangle className="w-5 h-5" />
+              <div
+                className={`flex items-center gap-2.5 ${
+                  allQuestionsAnswered ? "text-[#00C4A7]" : "text-[#FFC21A]"
+                }`}
+              >
+                {allQuestionsAnswered ? (
+                  <CheckCircle2 className="w-5 h-5" />
+                ) : (
+                  <AlertTriangle className="w-5 h-5" />
+                )}
                 <h3 className="font-display text-xl font-bold text-[#141414] dark:text-[#F4F3EF]">
-                  Submit {config.exam} Test?
+                  {allQuestionsAnswered
+                    ? `All Questions Done — Submit ${config.exam}?`
+                    : `Submit ${config.exam} Test?`}
                 </h3>
               </div>
 
               <p className="mt-2 text-sm text-[#141414]/70 dark:text-[#F4F3EF]/70">
-                Review your response summary before locking in your score.
+                {allQuestionsAnswered
+                  ? "Every question in this mock has been answered. Submit now to lock in your score and view your report."
+                  : "Review your response summary before locking in your score."}
               </p>
 
               <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs font-semibold">

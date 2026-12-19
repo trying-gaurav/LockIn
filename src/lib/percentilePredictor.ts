@@ -14,7 +14,12 @@ export interface ShiftPercentileEntry {
 
 export interface PercentileDataset {
   _note?: string;
-  [year: string]: Record<string, ShiftPercentileEntry> | string | undefined;
+  default?: ShiftPercentileEntry;
+  [year: string]:
+    | Record<string, ShiftPercentileEntry>
+    | ShiftPercentileEntry
+    | string
+    | undefined;
 }
 
 export interface PercentilePrediction {
@@ -283,16 +288,21 @@ export function lookupShiftPercentileData(
   year: number,
   shift: string
 ): ShiftPercentileEntry | null {
-  if (!dataset) return null;
+  if (!dataset || String(year) === "default") return null;
   const yearBucket = dataset[String(year)];
-  if (!yearBucket || typeof yearBucket !== "object" || Array.isArray(yearBucket)) {
+  if (
+    !yearBucket ||
+    typeof yearBucket !== "object" ||
+    Array.isArray(yearBucket) ||
+    "points" in yearBucket
+  ) {
     return null;
   }
 
   const key = resolveShiftKey(shift);
   if (!key) return null;
 
-  const entry = yearBucket[key];
+  const entry = (yearBucket as Record<string, ShiftPercentileEntry>)[key];
   if (
     !entry ||
     typeof entry !== "object" ||
@@ -303,6 +313,33 @@ export function lookupShiftPercentileData(
   }
 
   return entry;
+}
+
+/**
+ * Looks up exact shift data first, falling back to dataset.default placeholder
+ * baseline when available so every JEE Main mock report shows the estimator.
+ */
+export function lookupShiftOrFallbackPercentileData(
+  dataset: PercentileDataset | null,
+  year: number,
+  shift: string
+): { entry: ShiftPercentileEntry; isExactShift: boolean } | null {
+  const exact = lookupShiftPercentileData(dataset, year, shift);
+  if (exact) {
+    return { entry: exact, isExactShift: true };
+  }
+
+  const fallback = dataset?.default;
+  if (
+    fallback &&
+    typeof fallback === "object" &&
+    Array.isArray(fallback.points) &&
+    fallback.points.length >= 2
+  ) {
+    return { entry: fallback, isExactShift: false };
+  }
+
+  return null;
 }
 
 /**

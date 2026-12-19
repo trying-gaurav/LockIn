@@ -6,9 +6,8 @@ import {
   ShiftPercentileEntry,
   evaluatePchipPoint,
   loadPercentileData,
-  lookupShiftPercentileData,
+  lookupShiftOrFallbackPercentileData,
   predictPercentile,
-  resolveShiftKey,
 } from "../../lib/percentilePredictor";
 import { PIECE_MOTION } from "../swiftpieces/motion";
 
@@ -37,24 +36,24 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
   maxMarks,
   reducedMotion = false,
 }) => {
-  const [shiftEntry, setShiftEntry] = useState<ShiftPercentileEntry | null>(null);
+  const [lookupResult, setLookupResult] = useState<{
+    entry: ShiftPercentileEntry;
+    isExactShift: boolean;
+  } | null>(null);
 
-  const isEligible = useMemo(() => {
-    if (exam !== "JEE Main" || mode !== "mock") return false;
-    return resolveShiftKey(shift) !== null;
-  }, [exam, mode, shift]);
+  const isEligible = exam === "JEE Main" && mode === "mock";
 
   useEffect(() => {
     if (!isEligible) {
-      setShiftEntry(null);
+      setLookupResult(null);
       return;
     }
 
     let cancelled = false;
     loadPercentileData().then((dataset) => {
       if (cancelled) return;
-      const found = lookupShiftPercentileData(dataset, year, shift);
-      setShiftEntry(found);
+      const found = lookupShiftOrFallbackPercentileData(dataset, year, shift);
+      setLookupResult(found);
     });
 
     return () => {
@@ -62,10 +61,20 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
     };
   }, [isEligible, year, shift]);
 
+  const shiftEntry = lookupResult?.entry ?? null;
+  const isExactShift = lookupResult?.isExactShift ?? false;
+
+  // Normalize shorter bank mocks (e.g. 30 Qs / 120 marks) onto the 300-mark anchor scale
+  const isScaled = maxMarks > 0 && maxMarks !== 300;
+  const effectiveMarks = useMemo(() => {
+    if (!isScaled) return marks;
+    return Math.round((marks / maxMarks) * 300);
+  }, [marks, maxMarks, isScaled]);
+
   const prediction = useMemo(() => {
     if (!shiftEntry) return null;
-    return predictPercentile(marks, shiftEntry.points);
-  }, [shiftEntry, marks]);
+    return predictPercentile(effectiveMarks, shiftEntry.points);
+  }, [shiftEntry, effectiveMarks]);
 
   const chart = useMemo(() => {
     if (!shiftEntry || !prediction) return null;
@@ -102,10 +111,10 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
       "Z",
     ].join(" ");
 
-    const dotX = toSvgX(marks);
-    const dotY = toSvgY(evaluatePchipPoint(marks, pts));
-    const bandX1 = toSvgX(marks - 8);
-    const bandX2 = toSvgX(marks + 8);
+    const dotX = toSvgX(effectiveMarks);
+    const dotY = toSvgY(evaluatePchipPoint(effectiveMarks, pts));
+    const bandX1 = toSvgX(effectiveMarks - 8);
+    const bandX2 = toSvgX(effectiveMarks + 8);
     const midX = Math.round((minX + maxX) / 2);
 
     return {
@@ -120,7 +129,7 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
       maxX,
       baselineY: PAD.top + PLOT_H,
     };
-  }, [shiftEntry, prediction, marks]);
+  }, [shiftEntry, prediction, effectiveMarks]);
 
   if (!isEligible || !shiftEntry || !prediction || !chart) {
     return null;
@@ -168,9 +177,12 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/8 font-mono-num font-semibold text-[#141414] dark:text-[#F4F3EF]">
               {marks} / {maxMarks} marks
+              {isScaled ? ` (≈ ${effectiveMarks}/300)` : ""}
             </span>
             <span className="text-[#141414]/65 dark:text-[#F4F3EF]/65 font-medium">
-              Based on {shiftEntry.label}
+              {isExactShift
+                ? `Based on ${shiftEntry.label}`
+                : `Based on placeholder curve · No shift data yet for ${year} (${shift})`}
             </span>
           </div>
 
