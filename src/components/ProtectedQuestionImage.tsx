@@ -37,25 +37,54 @@ function getCurrentFirebaseUser(): Promise<User | null> {
   }
 }
 
-function getStoredAuthToken(): string {
+function readStorageToken(keys: string[]): string {
   try {
-    const keys = [
-      "lockin_auth_token",
-      "authToken",
-      "firebase_id_token",
-      "idToken",
-    ];
     for (const key of keys) {
       const val =
         window.sessionStorage?.getItem(key) ||
         window.localStorage?.getItem(key) ||
         "";
-      if (val.trim()) return val.trim();
+      if (val.trim()) return val.trim().replace(/^Bearer\s+/i, "");
     }
   } catch {
     // Ignore storage access errors
   }
   return "";
+}
+
+function getSessionToken(): string {
+  const token = readStorageToken([
+    "lockin_session_token",
+    "lockin_session",
+    "sessionToken",
+    "session_token",
+    "auth_session_token",
+    "lockin_auth_token",
+    "authToken",
+  ]);
+  if (token) return token;
+
+  try {
+    for (const store of [window.sessionStorage, window.localStorage]) {
+      if (!store) continue;
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i) || "";
+        if (/session/i.test(k) && /token|auth|lockin/i.test(k)) {
+          const v = (store.getItem(k) || "").trim();
+          if (v && !v.startsWith("{")) {
+            return v.replace(/^Bearer\s+/i, "");
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore storage scan errors
+  }
+  return "";
+}
+
+function getStoredFirebaseToken(): string {
+  return readStorageToken(["firebase_id_token", "idToken", "firebaseIdToken"]);
 }
 
 export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
@@ -89,25 +118,32 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
 
       try {
         const headers: Record<string, string> = {};
+
+        const sessionToken = getSessionToken();
+        if (sessionToken) {
+          headers.Authorization = `Bearer ${sessionToken}`;
+        }
+
         const user = await getCurrentFirebaseUser();
-        let token = "";
-
+        let firebaseToken = "";
         if (user) {
-          token = await user.getIdToken();
+          firebaseToken = await user.getIdToken();
         }
-        if (!token) {
-          token = getStoredAuthToken();
+        if (!firebaseToken) {
+          firebaseToken = getStoredFirebaseToken();
         }
 
-        if (token) {
-          headers.Authorization = `Bearer ${token}`;
-          headers["X-Firebase-Id-Token"] = token;
+        if (firebaseToken) {
+          headers["X-Firebase-Id-Token"] = firebaseToken;
+          if (!headers.Authorization) {
+            headers.Authorization = `Bearer ${firebaseToken}`;
+          }
         }
 
         const res = await fetch(src, {
           method: "GET",
           headers,
-          credentials: "same-origin",
+          credentials: "include",
           cache: "no-store",
         });
 
