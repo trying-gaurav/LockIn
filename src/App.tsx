@@ -912,13 +912,16 @@ export default function App() {
     }
   };
 
+  const firebaseAuthWaitedRef = useRef<string | null>(null);
+
   const getGatedAuthHeaders = useCallback(async (): Promise<GatedAuthHeadersInput> => {
     let tokenToUse = authToken;
     if (!tokenToUse && user) {
       tokenToUse = await issueBackendSession(user);
     }
     let currentUser = auth.currentUser;
-    if (!currentUser && user) {
+    if (!currentUser && user && firebaseAuthWaitedRef.current !== user.uid) {
+      firebaseAuthWaitedRef.current = user.uid;
       currentUser = await new Promise<FirebaseUser | null>((resolve) => {
         let settled = false;
         const timer = window.setTimeout(() => {

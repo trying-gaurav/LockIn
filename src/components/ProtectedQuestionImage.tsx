@@ -37,6 +37,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
     needsAuthFetch ? "" : src
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!needsAuthFetch) {
@@ -47,6 +48,8 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
 
     let cancelled = false;
     let objectUrl = "";
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
 
     const loadImage = async () => {
       setErrorMessage(null);
@@ -69,6 +72,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           headers,
           credentials: "same-origin",
           cache: "default",
+          signal: controller.signal,
         });
 
         if (!res.ok) {
@@ -97,12 +101,16 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           return;
         }
         setResolvedSrc(objectUrl);
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setErrorMessage(
-            "Unable to load question image (network error)."
-          );
+          if (err instanceof Error && err.name === "AbortError") {
+            setErrorMessage("Question image timed out. Please retry.");
+          } else {
+            setErrorMessage("Unable to load question image (network error).");
+          }
         }
+      } finally {
+        window.clearTimeout(timer);
       }
     };
 
@@ -110,11 +118,13 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
       if (objectUrl) {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [src, needsAuthFetch, getAuthHeaders]);
+  }, [src, needsAuthFetch, getAuthHeaders, retryCount]);
 
   return (
     <div
@@ -137,8 +147,17 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           className={`w-full ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
         />
       ) : errorMessage ? (
-        <div className="w-full h-44 rounded-lg bg-slate-100 text-slate-600 text-sm flex items-center justify-center px-4 text-center">
-          {errorMessage}
+        <div className="w-full h-44 rounded-lg bg-slate-100 text-slate-600 text-sm flex flex-col items-center justify-center gap-2.5 px-4 text-center">
+          <span>{errorMessage}</span>
+          {needsAuthFetch && (
+            <button
+              type="button"
+              onClick={() => setRetryCount((n) => n + 1)}
+              className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+            >
+              Retry Image
+            </button>
+          )}
         </div>
       ) : (
         <div

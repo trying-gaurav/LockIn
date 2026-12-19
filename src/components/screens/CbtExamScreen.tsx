@@ -357,16 +357,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     );
   }
 
-  if (isGatedMode && (gatedLoadingPhy || safeQuestions.length === 0)) {
+  if (isGatedMode && gatedLoadingPhy) {
+    const loadingLabel =
+      config.subject === "All" ? "Physics" : config.subject;
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 xl:col-span-9 glass-panel-strong rounded-[26px] p-6 sm:p-8 space-y-5 animate-pulse">
-          <div className="flex items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
+        <div className="lg:col-span-8 xl:col-span-9 glass-panel-strong rounded-[26px] p-6 sm:p-8 space-y-5">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10 animate-pulse">
             <div className="h-7 w-40 rounded-lg bg-black/10 dark:bg-white/10" />
             <div className="h-6 w-28 rounded-lg bg-black/10 dark:bg-white/10" />
           </div>
-          <div className="h-64 sm:h-80 w-full rounded-2xl bg-black/8 dark:bg-white/8" />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+          <div className="h-64 sm:h-80 w-full rounded-2xl bg-black/8 dark:bg-white/8 animate-pulse" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 animate-pulse">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
@@ -374,9 +376,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               />
             ))}
           </div>
-          <p className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
-            Loading Physics questions securely…
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+              Loading {loadingLabel} questions securely…
+            </p>
+            <button
+              type="button"
+              onClick={onExit}
+              className="px-3.5 py-1.5 rounded-lg bg-black/8 dark:bg-white/10 text-xs font-semibold text-[#141414] dark:text-[#F4F3EF] hover:bg-black/12 dark:hover:bg-white/15 cursor-pointer"
+            >
+              Cancel & Go Back
+            </button>
+          </div>
         </div>
         <div className="hidden lg:block lg:col-span-4 xl:col-span-3 glass-panel-strong rounded-[26px] p-5 space-y-4 animate-pulse">
           <div className="h-5 w-32 rounded bg-black/10 dark:bg-white/10" />
@@ -398,14 +409,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   if (!currentQuestion) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <p className="text-base font-semibold">No questions available.</p>
-        <button
-          type="button"
-          onClick={onExit}
-          className="mt-4 px-4 py-2 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold"
-        >
-          Back to Config
-        </button>
+        <div className="glass-panel-strong rounded-[26px] p-8 space-y-3">
+          <p className="text-base font-bold text-[#141414] dark:text-[#F4F3EF]">
+            {gatedError || "No questions available for this paper yet."}
+          </p>
+          <button
+            type="button"
+            onClick={onExit}
+            className="mt-2 px-5 py-2.5 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold cursor-pointer"
+          >
+            Back to Paper Setup
+          </button>
+        </div>
       </div>
     );
   }

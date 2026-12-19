@@ -74,5 +74,8 @@ export async function onRequestGet(context: PaperContext): Promise<Response> {
 
   // Strip all answer keys before sending questions to the browser
   const sanitized = stripAnswersFromSubject(rawSubject);
+  if (sanitized.questions.length === 0) {
+    return jsonResponse({ error: "empty_subject" }, 404);
+  }
   return privateJsonResponse(sanitized, 200);
 }

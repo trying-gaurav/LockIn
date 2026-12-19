@@ -165,7 +165,11 @@ export async function loadPublicManifest(
 }
 
 function normStr(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, " ");
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/\b0+(\d)/g, "$1")
+    .replace(/\s+/g, " ");
 }
 
 /**
@@ -320,10 +324,12 @@ async function parseErrorResponse(res: Response): Promise<GatedPaperError> {
       403
     );
   }
-  if (res.status === 404 || code === "not_available") {
+  if (res.status === 404 || code === "not_available" || code === "empty_subject") {
     return new GatedPaperError(
       "not_available",
-      "This paper is not available yet.",
+      code === "empty_subject"
+        ? "No questions were found in this subject file in R2."
+        : "This paper is not available yet.",
       404
     );
   }
@@ -358,18 +364,43 @@ async function parseErrorResponse(res: Response): Promise<GatedPaperError> {
 export async function fetchGatedPaperPart<T>(
   paperId: string,
   part: "meta" | "phy" | "chem" | "math",
-  auth?: GatedAuthHeadersInput
+  auth?: GatedAuthHeadersInput,
+  timeoutMs = 25000
 ): Promise<T> {
   const url = `/api/paper?id=${encodeURIComponent(paperId)}&part=${encodeURIComponent(part)}`;
-  const res = await fetch(url, {
-    method: "GET",
-    headers: buildAuthHeaders(auth),
-    credentials: "same-origin",
-  });
-  if (!res.ok) {
-    throw await parseErrorResponse(res);
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: buildAuthHeaders(auth),
+      credentials: "same-origin",
+      cache: "default",
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const err = await parseErrorResponse(res);
+      console.warn(`[paper] GET ${part} failed (${res.status}):`, err.code);
+      throw err;
+    }
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof GatedPaperError) throw err;
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new GatedPaperError(
+        "network_error",
+        "Paper loading timed out. Please check your connection and try again.",
+        504
+      );
+    }
+    throw new GatedPaperError(
+      "network_error",
+      "Unable to reach paper server. Please try again.",
+      500
+    );
+  } finally {
+    globalThis.clearTimeout(timer);
   }
-  return (await res.json()) as T;
 }
 
 /**
