@@ -1,9 +1,7 @@
 import {
   PaperEdgeEnv,
   PaperMeta,
-  R2ObjectLike,
   buildR2Key,
-  enforceOptionalRateLimit,
   isValidPaperId,
   verifyPaidPassAccess,
 } from "../../shared/paperGate";
@@ -14,25 +12,55 @@ interface PaperImageContext {
   env: PaperEdgeEnv;
 }
 
-const IMAGE_FILE_REGEX = /^[a-zA-Z0-9._-]{1,120}\.(webp|png|jpe?g|gif|avif)$/i;
+const IMAGE_FILE_REGEX =
+  /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,120}\.(webp|png|jpe?g|gif|svg)$/i;
 
-function getContentTypeFromFile(fileName: string, r2Type?: string): string {
-  if (r2Type && r2Type.startsWith("image/")) return r2Type;
-  const lower = fileName.toLowerCase();
+function sanitizeImageFileParam(raw: string): string | null {
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+  if (
+    cleaned.startsWith("/") ||
+    cleaned.includes("..") ||
+    cleaned.includes("\\") ||
+    cleaned.includes("//")
+  ) {
+    return null;
+  }
+  if (!IMAGE_FILE_REGEX.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function detectImageContentType(file: string): string {
+  const lower = file.toLowerCase();
+  if (lower.endsWith(".webp")) return "image/webp";
   if (lower.endsWith(".png")) return "image/png";
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
   if (lower.endsWith(".gif")) return "image/gif";
-  if (lower.endsWith(".avif")) return "image/avif";
-  return "image/webp";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  return "application/octet-stream";
+}
+
+function buildCandidateImageKeys(paperId: string, file: string): string[] {
+  const keys = [`${paperId}/${file}`];
+  const lower = file.toLowerCase();
+  if (!lower.startsWith("images/")) {
+    keys.push(`${paperId}/images/${file}`);
+  }
+  if (!lower.startsWith("img/")) {
+    keys.push(`${paperId}/img/${file}`);
+  }
+  return keys;
 }
 
 export async function onRequestGet(context: PaperImageContext): Promise<Response> {
   const url = new URL(context.request.url);
   const id = (url.searchParams.get("id") || "").trim();
-  const rawFile = (url.searchParams.get("file") || "").trim();
-  const fileName = rawFile.replace(/^\/+/, "").replace(/^images?\//i, "");
+  const rawFile = url.searchParams.get("file") || "";
+  const file = sanitizeImageFileParam(rawFile);
 
-  if (!isValidPaperId(id) || !IMAGE_FILE_REGEX.test(fileName)) {
+  if (!isValidPaperId(id) || !file) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
@@ -53,51 +81,42 @@ export async function onRequestGet(context: PaperImageContext): Promise<Response
     return jsonResponse({ error: "not_available" }, 404);
   }
 
-  const isFree = Boolean(meta?.free);
-
-  if (!isFree) {
+  if (!meta?.free) {
     const access = await verifyPaidPassAccess(context.request, context.env);
     if (!access.allowed) {
       return jsonResponse({ error: "pass_required" }, 403);
     }
-
-    const rateLimitRes = await enforceOptionalRateLimit(context.env, access.userId);
-    if (rateLimitRes) return rateLimitRes;
   }
 
-  const candidateKeys = [
-    `${id}/image/${fileName}`,
-    `${id}/images/${fileName}`,
-  ];
+  const candidates = buildCandidateImageKeys(id, file);
+  let foundObj: Awaited<ReturnType<typeof bucket.get>> = null;
 
-  let imgObj: R2ObjectLike | null = null;
-  for (const key of candidateKeys) {
-    imgObj = await bucket.get(key).catch(() => null);
-    if (imgObj) break;
+  for (const key of candidates) {
+    const obj = await bucket.get(key).catch(() => null);
+    if (obj) {
+      foundObj = obj;
+      break;
+    }
   }
 
-  if (!imgObj || !imgObj.body) {
+  if (!foundObj) {
     return jsonResponse({ error: "not_available" }, 404);
   }
 
-  const r2Meta = imgObj as R2ObjectLike & {
-    httpMetadata?: { contentType?: string };
-  };
-  const contentType = getContentTypeFromFile(
-    fileName,
-    r2Meta.httpMetadata?.contentType
-  );
+  const body = foundObj.body;
+  if (!body) {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
 
-  return new Response(imgObj.body, {
+  return new Response(body, {
     status: 200,
     headers: {
-      "Content-Type": contentType,
-      "Cache-Control": isFree ? "public, max-age=3600" : "private, max-age=3600",
+      "Content-Type": detectImageContentType(file),
+      "Cache-Control": "private, max-age=3600",
       "CDN-Cache-Control": "no-store",
       "Cloudflare-CDN-Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
       Vary: "Authorization, X-Firebase-Id-Token",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
-

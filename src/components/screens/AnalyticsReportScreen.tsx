@@ -22,6 +22,7 @@ import { PIECE_MOTION } from "../swiftpieces/motion";
 import { EstimatedPercentileCard } from "./EstimatedPercentileCard";
 import { ProtectedQuestionImage } from "../ProtectedQuestionImage";
 import {
+  GatedAuthHeadersInput,
   GatedQuestionPublic,
   GatedScoredPaperPayload,
   buildGatedQuestionKey,
@@ -40,6 +41,7 @@ interface AnalyticsReportScreenProps {
   gatedScoreResult?: GatedScoredPaperPayload | null;
   gatedQuestions?: GatedQuestionPublic[];
   userWatermark?: string;
+  getAuthHeaders?: () => Promise<GatedAuthHeadersInput>;
 }
 
 export function evaluateQuestion(
@@ -118,6 +120,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
   gatedScoreResult = null,
   gatedQuestions = [],
   userWatermark = "",
+  getAuthHeaders,
 }) => {
   const [chartMode, setChartMode] = useState<"accuracy" | "subject">(
     "accuracy"
@@ -618,6 +621,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                     alt={`Question ${idx + 1} (${q.subject})`}
                     watermarkText={userWatermark}
                     maxHeightClassName="max-h-72"
+                    getAuthHeaders={getAuthHeaders}
                   />
                 ) : (
                   <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">

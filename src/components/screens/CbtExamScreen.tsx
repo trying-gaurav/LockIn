@@ -27,6 +27,7 @@ import { FlipCard } from "../swiftpieces/FlipCard";
 import { PIECE_MOTION } from "../swiftpieces/motion";
 import { ProtectedQuestionImage } from "../ProtectedQuestionImage";
 import {
+  GatedAuthHeadersInput,
   GatedPaperMeta,
   GatedQuestionPublic,
 } from "../../data/gatedPapers";
@@ -49,6 +50,7 @@ interface CbtExamScreenProps {
   gatedError?: string | null;
   userWatermark?: string;
   isSubmittingGated?: boolean;
+  getAuthHeaders?: () => Promise<GatedAuthHeadersInput>;
 }
 
 function formatClock(totalSec: number): string {
@@ -90,19 +92,30 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   gatedError = null,
   userWatermark = "",
   isSubmittingGated = false,
+  getAuthHeaders,
 }) => {
   const isGatedMode = config.paperSource === "r2-gated";
 
   // Map gated public questions into uniform JeeQuestion view objects in memory only
   const safeQuestions = useMemo<JeeQuestion[]>(() => {
     if (isGatedMode) {
-      return (Array.isArray(gatedQuestions) ? gatedQuestions : []).map((gq) => ({
+      return (Array.isArray(gatedQuestions) ? gatedQuestions : []).map((gq) => {
+        const rawSec = String(gq.section || "").trim().toLowerCase();
+        const fallbackLabel =
+          rawSec === "phy" || rawSec === "physics"
+            ? "Physics"
+            : rawSec === "chem" || rawSec === "chemistry"
+            ? "Chemistry"
+            : rawSec === "math" || rawSec === "maths" || rawSec === "mathematics"
+            ? "Mathematics"
+            : `Section ${gq.section}`;
+        return {
         id: gq.id,
         exam: config.exam,
         year: config.year,
         shift: config.shift,
         subject: gq.subject,
-        chapter: gq.chapter || `Section ${gq.section}`,
+        chapter: gq.chapter || fallbackLabel,
         kind:
           gq.type === "num"
             ? "numeric"
@@ -122,7 +135,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         formulaHintTitle: "",
         formulaHint: "",
         solution: "",
-      }));
+      };
+      });
     }
     return Array.isArray(questions) ? questions : [];
   }, [isGatedMode, gatedQuestions, questions, config.exam, config.year, config.shift]);
@@ -237,6 +251,12 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     for (let offset = 1; offset <= 3; offset++) {
       const nextQ = safeQuestions[currentIndex + offset];
       if (!nextQ?.imageUrl) continue;
+      if (
+        nextQ.imageUrl.startsWith("/api/paper-image") ||
+        nextQ.imageUrl.includes("/api/paper-image?")
+      ) {
+        continue;
+      }
       const img = new Image();
       img.src = nextQ.imageUrl;
       if (typeof img.decode === "function") {
@@ -724,6 +744,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     src={currentQuestion.imageUrl}
                     alt={`Question ${currentIndex + 1} (${currentQuestion.subject})`}
                     watermarkText={userWatermark}
+                    getAuthHeaders={getAuthHeaders}
                   />
                 ) : (
                   <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">

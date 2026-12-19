@@ -37,8 +37,7 @@ export interface PaperQuestionRaw {
   section: string;
   type: PaperQuestionType;
   img: string;
-  imgs?: string[];
-  ans: string | number;
+  ans: string;
   chapter?: string;
   numericTolerance?: number;
   isDropped?: boolean;
@@ -53,11 +52,9 @@ export interface PaperQuestionPublic {
 }
 
 export interface PaperSubjectFileRaw {
-  subject?: "Physics" | "Chemistry" | "Mathematics" | string;
-  questions?: PaperQuestionRaw[];
+  subject: "Physics" | "Chemistry" | "Mathematics";
+  questions: PaperQuestionRaw[];
 }
-
-export type PaperSubjectFileInput = PaperSubjectFileRaw | PaperQuestionRaw[];
 
 export interface PaperSubjectFilePublic {
   subject: "Physics" | "Chemistry" | "Mathematics";
@@ -146,46 +143,26 @@ export function normalizeSubjectName(
   return "Mathematics";
 }
 
-function extractSubjectAndQuestions(raw: PaperSubjectFileInput): {
-  subject: "Physics" | "Chemistry" | "Mathematics";
-  questions: PaperQuestionRaw[];
-} {
-  if (Array.isArray(raw)) {
-    const firstSection = raw[0]?.section;
-    return {
-      subject: normalizeSubjectName(firstSection),
-      questions: raw,
-    };
-  }
-
-  const questions = Array.isArray(raw?.questions) ? raw.questions : [];
-  const rawSubject = raw?.subject ?? questions[0]?.section;
-  return {
-    subject: normalizeSubjectName(rawSubject),
-    questions,
-  };
-}
-
 export function stripAnswersFromSubject(
-  raw: PaperSubjectFileInput
+  raw: PaperSubjectFileRaw
 ): PaperSubjectFilePublic {
-  const { subject, questions } = extractSubjectAndQuestions(raw);
-
-  const safeQuestions: PaperQuestionPublic[] = questions.map((q) => {
-    const pub: PaperQuestionPublic = {
-      n: q.n,
-      section: q.section,
-      type: q.type,
-      img: q.img,
-    };
-    if (typeof q.chapter === "string" && q.chapter.trim()) {
-      pub.chapter = q.chapter.trim();
-    }
-    return pub;
-  });
+  const safeQuestions: PaperQuestionPublic[] = Array.isArray(raw.questions)
+    ? raw.questions.map((q) => {
+        const pub: PaperQuestionPublic = {
+          n: q.n,
+          section: q.section,
+          type: q.type,
+          img: q.img,
+        };
+        if (typeof q.chapter === "string" && q.chapter.trim()) {
+          pub.chapter = q.chapter.trim();
+        }
+        return pub;
+      })
+    : [];
 
   return {
-    subject,
+    subject: normalizeSubjectName(raw.subject),
     questions: safeQuestions,
   };
 }
@@ -419,7 +396,7 @@ export function buildQuestionKey(subject: string, n: number): string {
 export function scorePaperResponses(
   id: string,
   meta: PaperMeta,
-  subjects: PaperSubjectFileInput[],
+  subjects: PaperSubjectFileRaw[],
   responses: Record<string, IncomingAnswerItem | string | undefined>
 ): ScoredPaperPayload {
   let correctCount = 0;
@@ -437,8 +414,9 @@ export function scorePaperResponses(
   const results: ScoredQuestionResult[] = [];
 
   for (const subjFile of subjects) {
-    const { subject: subj, questions: qs } = extractSubjectAndQuestions(subjFile);
+    const subj = normalizeSubjectName(subjFile.subject);
     const bucket = subjectSummary[subj];
+    const qs = Array.isArray(subjFile.questions) ? subjFile.questions : [];
 
     for (const q of qs) {
       const rule = getMarkingForType(meta, q.type);

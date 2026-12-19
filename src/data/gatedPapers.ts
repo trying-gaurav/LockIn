@@ -243,23 +243,30 @@ export function parseClientMarkingRule(
   return { correct, wrong: wrongRaw > 0 ? -wrongRaw : wrongRaw };
 }
 
-export function buildGatedQuestionImageUrl(
-  paperId: string,
+export function resolveGatedImageUrl(
+  paperId: string | undefined,
   rawImg: string
 ): string {
   const trimmed = String(rawImg || "").trim();
   if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/api/")) {
+  if (
+    /^data:image\//i.test(trimmed) ||
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith("/api/")
+  ) {
     return trimmed;
   }
-  const clean = trimmed.replace(/^\/+/, "").replace(/^images?\//i, "");
-  return `/api/paper-image?id=${encodeURIComponent(paperId)}&file=${encodeURIComponent(clean)}`;
+  if (!paperId) return trimmed;
+  const cleaned = trimmed.replace(/^\/+/, "").replace(/^images?\//i, "");
+  return `/api/paper-image?id=${encodeURIComponent(paperId)}&file=${encodeURIComponent(
+    cleaned
+  )}`;
 }
 
 export function mapSubjectPayloadToQuestions(
   meta: GatedPaperMeta,
   payload: GatedSubjectPayload,
-  paperId = "main/2026/02-apr-s1"
+  paperId?: string
 ): GatedQuestionPublic[] {
   const canonicalSubject = normalizeGatedSubjectName(payload.subject);
   const mcqRule = parseClientMarkingRule(meta.marking?.mcq, 4, -1);
@@ -279,7 +286,7 @@ export function mapSubjectPayloadToQuestions(
       subject: canonicalSubject,
       section: q.section,
       type: q.type,
-      img: buildGatedQuestionImageUrl(paperId, q.img),
+      img: resolveGatedImageUrl(paperId, q.img),
       chapter: q.chapter,
       marksCorrect: rule.correct,
       marksWrong: rule.wrong,
