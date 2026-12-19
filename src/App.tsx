@@ -21,6 +21,7 @@ import { HomeScreen } from "./components/screens/HomeScreen";
 import { MockConfigScreen } from "./components/screens/MockConfigScreen";
 import { ModeHubScreen } from "./components/screens/ModeHubScreen";
 import { PrepTrackingScreen } from "./components/screens/PrepTrackingScreen";
+import { PricingScreen } from "./components/screens/PricingScreen";
 import { PyqPracticeScreen } from "./components/screens/PyqPracticeScreen";
 import { PyqSubjectScreen } from "./components/screens/PyqSubjectScreen";
 import {
@@ -86,6 +87,7 @@ type ScreenView =
   | "report"
   | "syllabus"
   | "notebook"
+  | "pricing"
   | "about";
 
 const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
@@ -99,6 +101,7 @@ const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
   "pyq",
   "syllabus",
   "notebook",
+  "pricing",
   "about",
 ]);
 
@@ -1147,6 +1150,7 @@ export default function App() {
     if (screen === "clock") return "clock";
     if (screen === "notebook") return "notebook";
     if (screen === "syllabus") return "syllabus";
+    if (screen === "pricing") return "pricing";
     if (screen === "about") return "about";
     return "home";
   }, [screen]);
@@ -1157,6 +1161,7 @@ export default function App() {
     else if (section === "clock") navigateTo("clock");
     else if (section === "notebook") navigateTo("notebook");
     else if (section === "syllabus") navigateTo("syllabus");
+    else if (section === "pricing") navigateTo("pricing");
     else if (section === "about") navigateTo("about");
   };
 
@@ -1433,6 +1438,24 @@ export default function App() {
               />
             )}
 
+            {screen === "pricing" && (
+              <PricingScreen
+                isSubscribed={access.hasPaidPlan}
+                subscribedPlanName={subscribedPlanName}
+                activePlanTier={access.activePlanTier}
+                planExpiry={access.activePlanExpiry}
+                nowTick={nowTick}
+                trialHoursLeft={access.trialHoursLeft}
+                isTrialLocked={access.isLocked}
+                isAdmin={access.isAdmin}
+                onSelectPlan={(planId) => {
+                  if (!access.isAdmin) openPaywall(planId);
+                }}
+                onBack={() => navigateTo("home")}
+                reducedMotion={reducedMotion}
+              />
+            )}
+
             {screen === "about" && (
               <AboutScreen
                 onBack={() => navigateTo("home")}
@@ -1468,6 +1491,16 @@ export default function App() {
             </span>
             <button
               type="button"
+              onClick={() => navigateTo("pricing")}
+              className="font-semibold hover:underline cursor-pointer"
+            >
+              Pricing
+            </button>
+            <span aria-hidden="true" className="mx-2 opacity-40">
+              ·
+            </span>
+            <button
+              type="button"
               onClick={() => navigateTo("about")}
               className="font-semibold hover:underline cursor-pointer"
             >
@@ -1490,6 +1523,7 @@ export default function App() {
             onOpenClock={() => navigateTo("clock")}
             onOpenSyllabus={() => navigateTo("syllabus")}
             onOpenNotebook={() => navigateTo("notebook")}
+            onOpenPricing={() => navigateTo("pricing")}
             onOpenAbout={() => navigateTo("about")}
             bookmarkCount={totalNotebookCount}
             reducedMotion={reducedMotion}

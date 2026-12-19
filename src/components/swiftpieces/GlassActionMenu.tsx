@@ -4,6 +4,7 @@ import {
   Activity,
   Bookmark,
   BookOpen,
+  Crown,
   Eye,
   Info,
   Layers,
@@ -23,6 +24,7 @@ interface GlassActionMenuProps {
   onOpenClock: () => void;
   onOpenSyllabus: () => void;
   onOpenNotebook: () => void;
+  onOpenPricing: () => void;
   onOpenAbout: () => void;
   bookmarkCount: number;
   reducedMotion?: boolean;
@@ -37,6 +39,7 @@ export const GlassActionMenu: React.FC<GlassActionMenuProps> = ({
   onOpenClock,
   onOpenSyllabus,
   onOpenNotebook,
+  onOpenPricing,
   onOpenAbout,
   bookmarkCount,
   reducedMotion = false,
@@ -78,6 +81,15 @@ export const GlassActionMenu: React.FC<GlassActionMenuProps> = ({
       onClick: () => {
         setOpen(false);
         onOpenNotebook();
+      },
+    },
+    {
+      id: "pricing",
+      label: "Pricing & Passes",
+      icon: Crown,
+      onClick: () => {
+        setOpen(false);
+        onOpenPricing();
       },
     },
     {
