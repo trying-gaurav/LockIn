@@ -1481,7 +1481,7 @@ export default function App() {
           >
             <span>Feedback, bug reports or answer key support: </span>
             <a
-              href="mailto:ZeroTukka@gmail.com?subject=Lockln(x)%20Feedback"
+              href="mailto:ZeroTukka@gmail.com?subject=LockkIn(x)%20Feedback"
               className="font-semibold text-[#2E8BFF] hover:underline"
             >
               ZeroTukka@gmail.com
@@ -1504,7 +1504,7 @@ export default function App() {
               onClick={() => navigateTo("about")}
               className="font-semibold hover:underline cursor-pointer"
             >
-              About Lockln(x)
+              About LockkIn(x)
             </button>
           </footer>
         )}

@@ -94,7 +94,7 @@ export const GlassActionMenu: React.FC<GlassActionMenuProps> = ({
     },
     {
       id: "about",
-      label: "About Lockln(x)",
+      label: "About LockkIn(x)",
       icon: Info,
       onClick: () => {
         setOpen(false);

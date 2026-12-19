@@ -22,7 +22,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   override componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error("Lockln(x) ErrorBoundary caught:", error, info.componentStack);
+    console.error("LockkIn(x) ErrorBoundary caught:", error, info.componentStack);
   }
 
   override render(): React.ReactNode {
@@ -31,7 +31,7 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen bg-[#000000] text-[#F4F3EF] flex items-center justify-center p-6">
           <div className="max-w-md w-full rounded-[26px] bg-[#080808] border border-white/12 p-7 space-y-4 shadow-2xl">
             <div className="text-xs font-bold uppercase tracking-wider text-[#2E8BFF]">
-              Lockln(x) Recovery
+              LockkIn(x) Recovery
             </div>
             <h1 className="font-display text-2xl font-bold">
               Something went wrong
@@ -44,7 +44,7 @@ export class ErrorBoundary extends React.Component<
               onClick={() => window.location.reload()}
               className="px-5 py-2.5 rounded-xl bg-[#2E8BFF] text-white text-xs font-semibold cursor-pointer"
             >
-              Reload Lockln(x)
+              Reload LockkIn(x)
             </button>
           </div>
         </div>

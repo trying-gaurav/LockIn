@@ -585,7 +585,7 @@ export const PrepTrackingScreen: React.FC<PrepTrackingScreenProps> = ({
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <span className="text-xs font-semibold tracking-wider text-[#2E8BFF]">
-              Report-Synced Analytics · Lockln(x)
+              Report-Synced Analytics · LockkIn(x)
             </span>
             {isPreviewingSample && (
               <span className="px-2 py-0.5 rounded-full bg-[#FFC21A]/20 text-[#9A6E00] dark:text-[#FFC21A] text-[10px] font-bold">

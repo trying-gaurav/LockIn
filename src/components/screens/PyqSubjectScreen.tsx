@@ -145,7 +145,7 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
   useEffect(() => {
     if (!archiveLoaded) return;
     console.table(distribution.tableRows);
-    console.info("[Lockln(x) Question Bank Totals (2010–2026 Main + Adv)]", {
+    console.info("[LockkIn(x) Question Bank Totals (2010–2026 Main + Adv)]", {
       Physics: distribution.bySubject.Physics.total,
       Chemistry: distribution.bySubject.Chemistry.total,
       Mathematics: distribution.bySubject.Mathematics.total,
@@ -153,7 +153,7 @@ export const PyqSubjectScreen: React.FC<PyqSubjectScreenProps> = ({
     });
     if (distribution.unmatched.length > 0) {
       console.warn(
-        "[Lockln(x) Questions with missing or unmatched chapter]",
+        "[LockkIn(x) Questions with missing or unmatched chapter]",
         distribution.unmatched
       );
     }

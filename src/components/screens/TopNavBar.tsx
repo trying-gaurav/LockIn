@@ -65,7 +65,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
               onNavigate("home");
             }
           }}
-          aria-label="Lockln(x) — replay intro animation"
+          aria-label="LockkIn(x) — replay intro animation"
           whileTap={reducedMotion ? undefined : { scale: 0.95 }}
           transition={PIECE_MOTION.tight}
           className="text-xl sm:text-[22px] text-[#141414] dark:text-[#F4F3EF] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E8BFF] rounded-md"

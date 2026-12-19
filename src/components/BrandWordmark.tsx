@@ -20,12 +20,12 @@ export const BrandWordmark: React.FC<BrandWordmarkProps> = ({
   return (
     <span
       className={`inline-flex items-baseline select-none ${className}`}
-      aria-label="Lockln(x)"
+      aria-label="LockkIn(x)"
     >
       <span
         className={`font-display font-extrabold tracking-[-0.03em] ${lockInkClass}`}
       >
-        Lock
+        Lockk
       </span>
       <span
         className={`font-cursive-ln font-bold tracking-[0.01em] ml-[0.04em] text-[1.18em] leading-none ${lockInkClass}`}

@@ -550,7 +550,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT || 3000);
   app.listen(port, "0.0.0.0", () => {
-    console.log(`Lockln(x) server listening on http://localhost:${port}`);
+    console.log(`LockkIn(x) server listening on http://localhost:${port}`);
   });
 }
 

@@ -350,7 +350,7 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
         onRequireAuth();
         return;
       }
-      setErrorMsg("Please Sign In first to activate your Lockln(x) pass.");
+      setErrorMsg("Please Sign In first to activate your LockkIn(x) pass.");
       return;
     }
 
@@ -436,7 +436,7 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
         key: orderJson.keyId,
         amount: orderJson.amount,
         currency: orderJson.currency || "INR",
-        name: "Lockln(x)",
+        name: "LockkIn(x)",
         description: `${planToBuy.name} (${planToBuy.period})`,
         order_id: orderJson.orderId,
         prefill: {

@@ -156,7 +156,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
 
           <div className="max-w-2xl">
             <p className="text-xs font-semibold tracking-wider text-[#2E8BFF] mb-3">
-              About Lockln(x) · JEE Main &amp; Advanced CBT Platform
+              About LockkIn(x) · JEE Main &amp; Advanced CBT Platform
             </p>
 
             <h1
@@ -170,7 +170,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             </h1>
 
             <p className="mt-5 text-sm sm:text-base text-[#141414]/80 dark:text-[#F4F3EF]/85 leading-relaxed max-w-xl">
-              Lockln(x) is a focused JEE Main (AIEEE) and JEE Advanced
+              LockkIn(x) is a focused JEE Main (AIEEE) and JEE Advanced
               computer-based testing archive spanning 2010–2026. Designed around
               the philosophy of Zero Tukka, every shift mock, chapter drill,
               marking scheme, and solution is structured to help serious
@@ -343,7 +343,7 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
               </a>
 
               <a
-                href="mailto:ZeroTukka@gmail.com?subject=Lockln(x)%20Feedback"
+                href="mailto:ZeroTukka@gmail.com?subject=LockkIn(x)%20Feedback"
                 className="h-11 px-5 rounded-xl bg-[#F7F6F2] dark:bg-[#000000] border border-black/14 dark:border-white/16 text-[#141414] dark:text-[#F4F3EF] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 hover:border-black/32 dark:hover:border-white/38 transition-colors whitespace-nowrap shrink-0"
               >
                 <Mail className="w-4 h-4 text-[#2E8BFF]" />

@@ -197,7 +197,7 @@ export const CompactScrubStepper: React.FC<CompactScrubStepperProps> = ({
                     ? PIECE_MOTION.tight
                     : PIECE_MOTION.liquidSplit
                 }
-                className="w-8 h-8 rounded-full glass-panel flex items-center justify-center text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/60 cursor-pointer touch-manipulation"
+                className="w-8 h-8 rounded-full glass-panel flex items-center justify-center text-[#141414] dark:text-[#F4F3EF] hover:border-[#DC4A4A]/65 cursor-pointer touch-manipulation"
               >
                 <Minus className="w-3.5 h-3.5 stroke-[2.4]" />
               </motion.button>
@@ -218,7 +218,7 @@ export const CompactScrubStepper: React.FC<CompactScrubStepperProps> = ({
           }}
           transition={isScrubbing ? { duration: 0.04 } : PIECE_MOTION.elastic}
           title={`Drag horizontally to scrub ${label.toLowerCase()}`}
-          className="relative z-10 h-10 min-w-[60px] px-3 rounded-full glass-panel-strong flex items-center justify-center cursor-ew-resize select-none overflow-hidden shadow-sm"
+          className="relative z-10 h-10 min-w-[60px] px-3 rounded-full bg-[#DC4A4A]/14 dark:bg-[#DC4A4A]/18 border border-[#DC4A4A]/45 dark:border-[#E05252]/45 flex items-center justify-center cursor-ew-resize select-none overflow-hidden shadow-sm"
         >
           <div className="relative h-6 min-w-[2.4ch] overflow-hidden flex items-center justify-center">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -236,7 +236,7 @@ export const CompactScrubStepper: React.FC<CompactScrubStepperProps> = ({
                     : { y: direction * -14, opacity: 0, filter: "blur(2px)" }
                 }
                 transition={PIECE_MOTION.responsive}
-                className="font-mono-num text-lg font-bold text-[#141414] dark:text-[#F4F3EF]"
+                className="font-mono-num text-lg font-bold text-[#C23636] dark:text-[#F07171]"
               >
                 {String(value).padStart(2, "0")}
               </motion.span>
@@ -257,7 +257,7 @@ export const CompactScrubStepper: React.FC<CompactScrubStepperProps> = ({
                     transform: `translateX(${baseX + shift - 7}px)`,
                     height: idx % 2 === 0 ? 5 : 3,
                   }}
-                  className="absolute bottom-0 w-[1.5px] rounded-full bg-[#2E8BFF]/70"
+                  className="absolute bottom-0 w-[1.5px] rounded-full bg-[#DC4A4A]/75"
                 />
               );
             })}
@@ -297,7 +297,7 @@ export const CompactScrubStepper: React.FC<CompactScrubStepperProps> = ({
                     ? PIECE_MOTION.tight
                     : PIECE_MOTION.liquidSplit
                 }
-                className="w-8 h-8 rounded-full glass-panel flex items-center justify-center text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/60 cursor-pointer touch-manipulation"
+                className="w-8 h-8 rounded-full glass-panel flex items-center justify-center text-[#141414] dark:text-[#F4F3EF] hover:border-[#DC4A4A]/65 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
               </motion.button>

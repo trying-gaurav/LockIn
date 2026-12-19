@@ -9,7 +9,7 @@ interface IntroOverlayProps {
 const SMOOTH_EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
- * Ultra-smooth GPU-composited (#000000 OLED) Lockln(x) brand intro overlay.
+ * Ultra-smooth GPU-composited (#000000 OLED) LockkIn(x) brand intro overlay.
  * Uses transform & opacity only so frames stay locked at 60/120fps.
  */
 export const IntroOverlay: React.FC<IntroOverlayProps> = ({
@@ -118,9 +118,9 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
       <div
         className="relative inline-flex items-baseline justify-center whitespace-nowrap"
         style={{ fontSize: "clamp(2.3rem, 9vw, 4.7rem)" }}
-        aria-label="Lockln(x)"
+        aria-label="LockkIn(x)"
       >
-        {/* "Lock" — Poppins ExtraBold White */}
+        {/* "Lockk" — Poppins ExtraBold White */}
         <motion.span
           initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -20 }}
           animate={active ? { opacity: 1, x: 0 } : { opacity: 0, x: -20 }}
@@ -137,7 +137,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
           }}
           className="text-white"
         >
-          Lock
+          Lockk
         </motion.span>
 
         {/* "ln" — Handwritten Script White */}

@@ -320,7 +320,7 @@ export const PricingScreen: React.FC<PricingScreenProps> = ({
       {/* Included in Every Pass */}
       <div className="glass-panel rounded-2xl p-5 sm:p-6">
         <h3 className="font-display text-base font-bold text-[#141414] dark:text-[#F4F3EF] mb-4">
-          Included in every Lockln(x) pass
+          Included in every LockkIn(x) pass
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {INCLUDED_HIGHLIGHTS.map((item) => {
