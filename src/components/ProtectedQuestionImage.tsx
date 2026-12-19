@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getAuth } from "firebase/auth";
+import { getAuth, onAuthStateChanged, User } from "firebase/auth";
 
 interface ProtectedQuestionImageProps {
   src: string;
@@ -7,6 +7,55 @@ interface ProtectedQuestionImageProps {
   watermarkText?: string;
   className?: string;
   maxHeightClassName?: string;
+}
+
+function getCurrentFirebaseUser(): Promise<User | null> {
+  try {
+    const auth = getAuth();
+    if (auth.currentUser) {
+      return Promise.resolve(auth.currentUser);
+    }
+    return new Promise((resolve) => {
+      const unsub = onAuthStateChanged(
+        auth,
+        (user) => {
+          unsub();
+          resolve(user);
+        },
+        () => {
+          unsub();
+          resolve(null);
+        }
+      );
+      setTimeout(() => {
+        unsub();
+        resolve(auth.currentUser || null);
+      }, 2500);
+    });
+  } catch {
+    return Promise.resolve(null);
+  }
+}
+
+function getStoredAuthToken(): string {
+  try {
+    const keys = [
+      "lockin_auth_token",
+      "authToken",
+      "firebase_id_token",
+      "idToken",
+    ];
+    for (const key of keys) {
+      const val =
+        window.sessionStorage?.getItem(key) ||
+        window.localStorage?.getItem(key) ||
+        "";
+      if (val.trim()) return val.trim();
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return "";
 }
 
 export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
@@ -39,19 +88,19 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
 
       try {
         const headers: Record<string, string> = {};
-        let currentUser = null;
-        try {
-          currentUser = getAuth().currentUser;
-        } catch {
-          currentUser = null;
+        const user = await getCurrentFirebaseUser();
+        let token = "";
+
+        if (user) {
+          token = await user.getIdToken();
+        }
+        if (!token) {
+          token = getStoredAuthToken();
         }
 
-        if (currentUser) {
-          const idToken = await currentUser.getIdToken();
-          if (idToken) {
-            headers.Authorization = `Bearer ${idToken}`;
-            headers["X-Firebase-Id-Token"] = idToken;
-          }
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+          headers["X-Firebase-Id-Token"] = token;
         }
 
         const res = await fetch(src, {
