@@ -66,7 +66,8 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   maxHeightClassName = "max-h-[420px]",
 }) => {
   const safeWatermark = (watermarkText || "").trim();
-  const isProxiedApiImage = src.startsWith("/api/paper-image");
+  const isProxiedApiImage =
+    src.startsWith("/api/paper-image") || src.includes("/api/paper-image?");
   const [resolvedSrc, setResolvedSrc] = useState<string>(
     isProxiedApiImage ? "" : src
   );
