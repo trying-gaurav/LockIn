@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { auth } from "../lib/firebase";
 
 interface ProtectedQuestionImageProps {
   src: string;
@@ -8,11 +9,6 @@ interface ProtectedQuestionImageProps {
   maxHeightClassName?: string;
 }
 
-/**
- * Renders a question image with basic client-side anti-copy guards:
- * non-selectable, non-draggable, right-click blocked, and a subtle tiled
- * user name/ID watermark overlay that stays readable without obstructing math.
- */
 export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   src,
   alt,
@@ -25,10 +21,12 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   const [resolvedSrc, setResolvedSrc] = useState<string>(
     isProxiedApiImage ? "" : src
   );
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!isProxiedApiImage) {
       setResolvedSrc(src);
+      setFailed(false);
       return;
     }
 
@@ -36,16 +34,32 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
     let objectUrl = "";
 
     const loadAuthenticatedImage = async () => {
+      setFailed(false);
+      setResolvedSrc("");
+
       try {
+        const headers: Record<string, string> = {};
+        const currentUser = auth?.currentUser;
+        if (currentUser) {
+          const idToken = await currentUser.getIdToken();
+          if (idToken) {
+            headers.Authorization = `Bearer ${idToken}`;
+            headers["X-Firebase-Id-Token"] = idToken;
+          }
+        }
+
         const res = await fetch(src, {
           method: "GET",
+          headers,
           credentials: "same-origin",
           cache: "no-store",
         });
+
         if (!res.ok) {
-          if (!cancelled) setResolvedSrc("");
+          if (!cancelled) setFailed(true);
           return;
         }
+
         const blob = await res.blob();
         objectUrl = URL.createObjectURL(blob);
         if (!cancelled) {
@@ -54,11 +68,10 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           URL.revokeObjectURL(objectUrl);
         }
       } catch {
-        if (!cancelled) setResolvedSrc("");
+        if (!cancelled) setFailed(true);
       }
     };
 
-    setResolvedSrc("");
     loadAuthenticatedImage();
 
     return () => {
@@ -89,6 +102,10 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           onDragStart={(e) => e.preventDefault()}
           className={`w-full ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
         />
+      ) : failed ? (
+        <div className="w-full h-44 rounded-lg bg-slate-100 text-slate-600 text-sm flex items-center justify-center">
+          Unable to load question image (auth/access denied).
+        </div>
       ) : (
         <div
           className={`w-full ${maxHeightClassName} h-44 rounded-lg bg-slate-100 animate-pulse`}
