@@ -134,6 +134,15 @@ export function getMarkingForType(
   return parseMarkingRule(meta.marking?.mcq, 4, -1);
 }
 
+export function normalizeSubjectName(
+  raw: string | undefined
+): "Physics" | "Chemistry" | "Mathematics" {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "phy" || s === "physics") return "Physics";
+  if (s === "chem" || s === "chemistry") return "Chemistry";
+  return "Mathematics";
+}
+
 export function stripAnswersFromSubject(
   raw: PaperSubjectFileRaw
 ): PaperSubjectFilePublic {
@@ -153,7 +162,7 @@ export function stripAnswersFromSubject(
     : [];
 
   return {
-    subject: raw.subject,
+    subject: normalizeSubjectName(raw.subject),
     questions: safeQuestions,
   };
 }
@@ -374,10 +383,11 @@ function normalizeMultiAnswer(val: string): string {
 }
 
 export function buildQuestionKey(subject: string, n: number): string {
+  const canonical = normalizeSubjectName(subject);
   const prefix =
-    subject === "Physics"
+    canonical === "Physics"
       ? "phy"
-      : subject === "Chemistry"
+      : canonical === "Chemistry"
       ? "chem"
       : "math";
   return `${prefix}-${n}`;
@@ -404,7 +414,7 @@ export function scorePaperResponses(
   const results: ScoredQuestionResult[] = [];
 
   for (const subjFile of subjects) {
-    const subj = subjFile.subject;
+    const subj = normalizeSubjectName(subjFile.subject);
     const bucket = subjectSummary[subj];
     const qs = Array.isArray(subjFile.questions) ? subjFile.questions : [];
 

@@ -212,11 +212,19 @@ export function matchManifestPaper(
   return null;
 }
 
-export function buildGatedQuestionKey(subject: SubjectName, n: number): string {
+export function normalizeGatedSubjectName(subject: string): SubjectName {
+  const s = String(subject || "").trim().toLowerCase();
+  if (s === "phy" || s === "physics") return "Physics";
+  if (s === "chem" || s === "chemistry") return "Chemistry";
+  return "Mathematics";
+}
+
+export function buildGatedQuestionKey(subject: string, n: number): string {
+  const canonical = normalizeGatedSubjectName(subject);
   const prefix =
-    subject === "Physics"
+    canonical === "Physics"
       ? "phy"
-      : subject === "Chemistry"
+      : canonical === "Chemistry"
       ? "chem"
       : "math";
   return `${prefix}-${n}`;
@@ -239,6 +247,7 @@ export function mapSubjectPayloadToQuestions(
   meta: GatedPaperMeta,
   payload: GatedSubjectPayload
 ): GatedQuestionPublic[] {
+  const canonicalSubject = normalizeGatedSubjectName(payload.subject);
   const mcqRule = parseClientMarkingRule(meta.marking?.mcq, 4, -1);
   const numRule = parseClientMarkingRule(meta.marking?.num, 4, -1);
   const multiRule = parseClientMarkingRule(
@@ -251,9 +260,9 @@ export function mapSubjectPayloadToQuestions(
     const rule =
       q.type === "num" ? numRule : q.type === "multi" ? multiRule : mcqRule;
     return {
-      id: buildGatedQuestionKey(payload.subject, q.n),
+      id: buildGatedQuestionKey(canonicalSubject, q.n),
       n: q.n,
-      subject: payload.subject,
+      subject: canonicalSubject,
       section: q.section,
       type: q.type,
       img: q.img,
