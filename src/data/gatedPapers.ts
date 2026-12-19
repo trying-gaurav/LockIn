@@ -1,3 +1,248 @@
+import { ExamType, QuestionResponse, SubjectName } from "./jeeTypes";
+
+export interface PublicManifestPaper {
+  id: string;
+  exam: ExamType;
+  year: number;
+  date: string;
+  shift: string;
+  free: boolean;
+  available: boolean;
+}
+
+export interface GatedPaperMeta {
+  exam: ExamType;
+  year: number;
+  date: string;
+  shift: string;
+  totalPrinted: number;
+  toAttempt: number;
+  marking: {
+    mcq: string;
+    num: string;
+    multi?: string;
+  };
+  sections: string[];
+  questionCount: number;
+  free: boolean;
+  isSample?: boolean;
+  title?: string;
+}
+
+export type GatedQuestionType = "mcq" | "num" | "multi";
+
+export interface GatedQuestionPublic {
+  /** Keyed as "<prefix>-<n>" (e.g. "phy-1", "chem-3", "math-5") */
+  id: string;
+  n: number;
+  subject: SubjectName;
+  section: string;
+  type: GatedQuestionType;
+  img: string;
+  chapter?: string;
+  marksCorrect: number;
+  marksWrong: number;
+}
+
+export interface GatedSubjectPayload {
+  subject: SubjectName;
+  questions: Array<{
+    n: number;
+    section: string;
+    type: GatedQuestionType;
+    img: string;
+    chapter?: string;
+  }>;
+}
+
+export interface GatedScoredQuestionResult {
+  n: number;
+  subject: SubjectName;
+  section: string;
+  type: GatedQuestionType;
+  chapter?: string;
+  status: "correct" | "incorrect" | "unattempted";
+  marks: number;
+  maxMarks: number;
+  userAnswer: string;
+  correctAnswer: string;
+  isBonus?: boolean;
+}
+
+export interface GatedScoredPaperPayload {
+  id: string;
+  exam: ExamType;
+  year: number;
+  date: string;
+  shift: string;
+  totalQuestions: number;
+  correctCount: number;
+  incorrectCount: number;
+  unattemptedCount: number;
+  totalScore: number;
+  maxScore: number;
+  accuracyPercent: number;
+  subjectSummary: Record<
+    SubjectName,
+    { count: number; correct: number; score: number; max: number }
+  >;
+  results: GatedScoredQuestionResult[];
+}
+
+export type GatedPaperErrorCode =
+  | "pass_required"
+  | "not_available"
+  | "invalid_request"
+  | "rate_limited"
+  | "storage_unconfigured"
+  | "network_error";
+
+export class GatedPaperError extends Error {
+  code: GatedPaperErrorCode;
+  status: number;
+  constructor(code: GatedPaperErrorCode, message: string, status: number) {
+    super(message);
+    this.name = "GatedPaperError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface GatedAuthHeadersInput {
+  authToken?: string | null;
+  firebaseIdToken?: string | null;
+}
+
+let manifestCache: PublicManifestPaper[] | null = null;
+let manifestPromise: Promise<PublicManifestPaper[]> | null = null;
+
+/**
+ * Loads `/manifest.json` once and caches it in memory.
+ * Contains ONLY titles & availability flags — zero questions or answers.
+ */
+export async function loadPublicManifest(
+  forceRefresh = false
+): Promise<PublicManifestPaper[]> {
+  if (manifestCache && !forceRefresh) return manifestCache;
+  if (manifestPromise && !forceRefresh) return manifestPromise;
+
+  manifestPromise = fetch("/manifest.json", { cache: "no-cache" })
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const data = (await res.json()) as { papers?: unknown };
+      if (!Array.isArray(data?.papers)) return [];
+      const valid: PublicManifestPaper[] = [];
+      for (const raw of data.papers) {
+        if (!raw || typeof raw !== "object") continue;
+        const p = raw as Partial<PublicManifestPaper>;
+        if (
+          typeof p.id === "string" &&
+          (p.exam === "JEE Main" || p.exam === "JEE Advanced") &&
+          typeof p.year === "number" &&
+          typeof p.date === "string" &&
+          typeof p.shift === "string"
+        ) {
+          valid.push({
+            id: p.id.trim(),
+            exam: p.exam,
+            year: p.year,
+            date: p.date.trim(),
+            shift: p.shift.trim(),
+            free: Boolean(p.free),
+            available: Boolean(p.available),
+          });
+        }
+      }
+      manifestCache = valid;
+      return valid;
+    })
+    .catch(() => [])
+    .finally(() => {
+      manifestPromise = null;
+    });
+
+  return manifestPromise;
+}
+
+function normStr(s: string): string {
+  return s.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Matches an exam/year/shift selection from ShiftSlotPicker against `/manifest.json`.
+ */
+export function matchManifestPaper(
+  manifest: PublicManifestPaper[],
+  exam: ExamType,
+  year: number,
+  shiftCode: string,
+  dateLabel?: string,
+  shiftLabel?: string
+): PublicManifestPaper | null {
+  const codeNorm = normStr(shiftCode);
+  const dateNorm = normStr(dateLabel || "").replace(String(year), "").trim();
+  const shiftNorm = normStr(shiftLabel || "");
+
+  for (const entry of manifest) {
+    if (entry.exam !== exam || entry.year !== year) continue;
+    const entryDate = normStr(entry.date);
+    const entryShift = normStr(entry.shift);
+
+    // Exact JEE Advanced match ("Paper 1" / "Paper 2")
+    if (exam === "JEE Advanced") {
+      if (
+        codeNorm === entryShift ||
+        shiftNorm.startsWith(entryShift) ||
+        codeNorm.includes(entryShift)
+      ) {
+        return entry;
+      }
+    }
+
+    // Exact JEE Main date + shift match (e.g. "22 Jan · Shift 1" vs date "22 Jan", shift "Shift 1")
+    const combined = `${entryDate} ${entryShift}`;
+    if (
+      (dateNorm === entryDate && shiftNorm === entryShift) ||
+      (codeNorm.includes(entryDate) && codeNorm.includes(entryShift)) ||
+      codeNorm === combined
+    ) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+export function normalizeGatedSubjectName(subject: string): SubjectName {
+  const s = String(subject || "").trim().toLowerCase();
+  if (s === "phy" || s === "physics") return "Physics";
+  if (s === "chem" || s === "chemistry") return "Chemistry";
+  return "Mathematics";
+}
+
+export function buildGatedQuestionKey(subject: string, n: number): string {
+  const canonical = normalizeGatedSubjectName(subject);
+  const prefix =
+    canonical === "Physics"
+      ? "phy"
+      : canonical === "Chemistry"
+      ? "chem"
+      : "math";
+  return `${prefix}-${n}`;
+}
+
+export function parseClientMarkingRule(
+  rule: string | undefined,
+  fallbackCorrect = 4,
+  fallbackWrong = -1
+): { correct: number; wrong: number } {
+  if (!rule) return { correct: fallbackCorrect, wrong: fallbackWrong };
+  const match = rule.trim().match(/^\+?(\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+  if (!match) return { correct: fallbackCorrect, wrong: fallbackWrong };
+  const correct = Number(match[1]);
+  const wrongRaw = Number(match[2]);
+  return { correct, wrong: wrongRaw > 0 ? -wrongRaw : wrongRaw };
+}
+
 export function buildGatedQuestionImageUrl(
   paperId: string,
   rawImg: string
@@ -40,4 +285,133 @@ export function mapSubjectPayloadToQuestions(
       marksWrong: rule.wrong,
     };
   });
+}
+
+function buildAuthHeaders(auth?: GatedAuthHeadersInput): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (auth?.authToken) {
+    headers.Authorization = `Bearer ${auth.authToken}`;
+  }
+  if (auth?.firebaseIdToken) {
+    headers["X-Firebase-Id-Token"] = auth.firebaseIdToken;
+  }
+  return headers;
+}
+
+async function parseErrorResponse(res: Response): Promise<GatedPaperError> {
+  let code = "";
+  try {
+    const json = (await res.json()) as { error?: string };
+    code = String(json?.error || "");
+  } catch {
+    // Non-JSON response
+  }
+  if (res.status === 403 || code === "pass_required") {
+    return new GatedPaperError(
+      "pass_required",
+      "An active pass is required to open this paper.",
+      403
+    );
+  }
+  if (res.status === 404 || code === "not_available") {
+    return new GatedPaperError(
+      "not_available",
+      "This paper is not available yet.",
+      404
+    );
+  }
+  if (res.status === 429 || code === "rate_limited") {
+    return new GatedPaperError(
+      "rate_limited",
+      "Daily paper download limit reached. Please try again tomorrow.",
+      429
+    );
+  }
+  if (res.status === 503 || code === "storage_unconfigured") {
+    return new GatedPaperError(
+      "storage_unconfigured",
+      "Paper storage is not configured yet.",
+      503
+    );
+  }
+  if (res.status === 400) {
+    return new GatedPaperError("invalid_request", "Invalid paper request.", 400);
+  }
+  return new GatedPaperError(
+    "network_error",
+    "Unable to load paper right now. Please try again.",
+    res.status || 500
+  );
+}
+
+/**
+ * Fetches one part (`meta`, `phy`, `chem`, or `math`) from `/api/paper`.
+ * NEVER stored in `localStorage` — kept strictly in React memory for the session.
+ */
+export async function fetchGatedPaperPart<T>(
+  paperId: string,
+  part: "meta" | "phy" | "chem" | "math",
+  auth?: GatedAuthHeadersInput
+): Promise<T> {
+  const url = `/api/paper?id=${encodeURIComponent(paperId)}&part=${encodeURIComponent(part)}`;
+  const res = await fetch(url, {
+    method: "GET",
+    headers: buildAuthHeaders(auth),
+    credentials: "same-origin",
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+  return (await res.json()) as T;
+}
+
+/**
+ * Converts UI QuestionResponse map into server-scoring payload for `POST /api/paper/score`.
+ */
+export function buildScorePayloadResponses(
+  questions: GatedQuestionPublic[],
+  responses: Record<string, QuestionResponse>
+): Record<string, { selected?: string[]; value?: string }> {
+  const out: Record<string, { selected?: string[]; value?: string }> = {};
+  for (const q of questions) {
+    const resp = responses[q.id];
+    if (!resp) continue;
+    if (q.type === "num") {
+      const val = resp.numericValue.trim();
+      if (val) out[q.id] = { value: val };
+    } else if (resp.selectedIndices.length > 0) {
+      const letters = Array.from(new Set(resp.selectedIndices))
+        .sort((a, b) => a - b)
+        .map((i) => String.fromCharCode(65 + i));
+      out[q.id] = { selected: letters };
+    }
+  }
+  return out;
+}
+
+/**
+ * Submits student responses for server-authoritative grading against private R2 answer keys.
+ */
+export async function scoreGatedPaper(
+  paperId: string,
+  questions: GatedQuestionPublic[],
+  responses: Record<string, QuestionResponse>,
+  auth?: GatedAuthHeadersInput
+): Promise<GatedScoredPaperPayload> {
+  const res = await fetch("/api/paper/score", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...buildAuthHeaders(auth),
+    },
+    credentials: "same-origin",
+    body: JSON.stringify({
+      id: paperId,
+      responses: buildScorePayloadResponses(questions, responses),
+    }),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+  return (await res.json()) as GatedScoredPaperPayload;
 }
