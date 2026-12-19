@@ -266,6 +266,8 @@ interface WalletStackModalProps {
   trialHoursExpired: number;
   user: StudentProfile | null;
   authToken: string | null;
+  currentPlanTier?: PlanTierId | null;
+  initialPlanId?: PlanTierId | null;
   onEnsureSession?: (profile: StudentProfile) => Promise<string | null>;
   onRequireAuth?: () => void;
   canDismiss?: boolean;
@@ -279,6 +281,8 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
   trialHoursExpired,
   user,
   authToken,
+  currentPlanTier = null,
+  initialPlanId = null,
   onEnsureSession,
   onRequireAuth,
   canDismiss = true,
@@ -295,11 +299,16 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
     if (!isOpen) return;
     setErrorMsg(null);
     setStatus("idle");
-    setExpandedPlanId(null);
+    setExpandedPlanId(initialPlanId ?? null);
+    if (initialPlanId) {
+      setSelectedPlanId(initialPlanId);
+    } else if (currentPlanTier && currentPlanTier !== "free_trial") {
+      setSelectedPlanId(currentPlanTier);
+    }
     setHoveredPlanId(null);
     // Warm up Razorpay Checkout SDK immediately when paywall opens
     void loadRazorpayScript();
-  }, [isOpen]);
+  }, [isOpen, initialPlanId, currentPlanTier]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -697,14 +706,21 @@ export const WalletStackModal: React.FC<WalletStackModalProps> = ({
                                 <div className="min-w-0">
                                   <div className="font-display text-sm sm:text-[15px] font-bold leading-tight truncate flex items-center gap-1.5">
                                     <span>{plan.name}</span>
-                                    {isSelected && (
+                                    {currentPlanTier === plan.id ? (
+                                      <span
+                                        style={{ backgroundColor: plan.badgeBg }}
+                                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+                                      >
+                                        Active
+                                      </span>
+                                    ) : isSelected ? (
                                       <span
                                         style={{ backgroundColor: plan.badgeBg }}
                                         className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
                                       >
                                         Selected
                                       </span>
-                                    )}
+                                    ) : null}
                                   </div>
                                   <div
                                     style={{ color: plan.cardMuted }}

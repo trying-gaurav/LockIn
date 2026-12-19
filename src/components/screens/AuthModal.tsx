@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { auth, googleProvider } from "../../firebase";
 import { StudentProfile, TargetExamPref } from "../../data/jeeTypes";
-import { isAdminEmail, normalizeEmail } from "../../data/storageRepo";
+import {
+  getSubscriptionCountdown,
+  isAdminEmail,
+  normalizeEmail,
+} from "../../data/storageRepo";
 import { BrandWordmark } from "../BrandWordmark";
 import { PIECE_MOTION } from "../swiftpieces/motion";
 
@@ -34,6 +38,8 @@ interface AuthModalProps {
   onSignOut: () => Promise<void> | void;
   isSubscribed: boolean;
   subscribedPlanName: string | null;
+  planExpiry?: number | null;
+  nowTick?: number;
   trialHoursLeft: number;
   isTrialLocked: boolean;
   onOpenPaywall: () => void;
@@ -83,6 +89,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSignOut,
   isSubscribed,
   subscribedPlanName,
+  planExpiry = null,
+  nowTick,
   trialHoursLeft,
   isTrialLocked,
   onOpenPaywall,
@@ -239,52 +247,65 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 {/* Hide all trial/subscription/upgrade UI for admin */}
-                {!userIsAdmin && (
-                  <div className="p-4 rounded-2xl bg-black/5 dark:bg-white/6 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
-                        Access Status
-                      </span>
-                      <span className="font-mono-num text-xs font-bold">
-                        {isSubscribed ? (
-                          <span className="text-[#00C4A7]">
-                            {subscribedPlanName ?? "Active Pass"}
-                            {user.planExpiry
-                              ? ` · until ${new Date(
-                                  user.planExpiry
-                                ).toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                })}`
-                              : ""}
-                          </span>
-                        ) : isTrialLocked ? (
-                          <span className="text-[#FF2A1F]">
-                            24h Trial Expired
-                          </span>
-                        ) : (
-                          <span className="text-[#FFC21A]">
-                            {trialHoursLeft.toFixed(1)}h left in 24h trial
-                          </span>
-                        )}
-                      </span>
-                    </div>
+                {!userIsAdmin && (() => {
+                  const countdown = getSubscriptionCountdown(
+                    planExpiry ?? user.planExpiry,
+                    nowTick ?? Date.now()
+                  );
+                  return (
+                    <div className="p-4 rounded-2xl bg-black/5 dark:bg-white/6 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                          Access Status
+                        </span>
+                        <span className="font-mono-num text-xs font-bold text-right">
+                          {isSubscribed ? (
+                            <span className="text-[#00C4A7]">
+                              {subscribedPlanName ?? "Active Pass"}
+                              {countdown && !countdown.expired
+                                ? ` · ${countdown.shortLabel}`
+                                : ""}
+                            </span>
+                          ) : isTrialLocked ? (
+                            <span className="text-[#FF2A1F]">
+                              24h Trial Expired
+                            </span>
+                          ) : (
+                            <span className="text-[#FFC21A]">
+                              {trialHoursLeft.toFixed(1)}h left in 24h trial
+                            </span>
+                          )}
+                        </span>
+                      </div>
 
-                    {!isSubscribed && (
+                      {isSubscribed && countdown && !countdown.expired && (
+                        <div className="text-[11px] text-[#141414]/55 dark:text-[#F4F3EF]/55 text-right">
+                          Valid till {countdown.validTillLabel}
+                        </div>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => {
                           onClose();
                           onOpenPaywall();
                         }}
-                        className="w-full py-2.5 rounded-xl bg-[#2E8BFF] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                        className={`w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90 ${
+                          isSubscribed
+                            ? "bg-black/8 dark:bg-white/12 text-[#141414] dark:text-[#F4F3EF]"
+                            : "bg-[#2E8BFF] text-white"
+                        }`}
                       >
                         <Crown className="w-3.5 h-3.5" />
-                        <span>Upgrade Pass (Plans from ₹34)</span>
+                        <span>
+                          {isSubscribed
+                            ? "View Pricing & All Passes"
+                            : "Upgrade Pass (Plans from ₹34)"}
+                        </span>
                       </button>
-                    )}
-                  </div>
-                )}
+                    </div>
+                  );
+                })()}
 
                 <button
                   type="button"

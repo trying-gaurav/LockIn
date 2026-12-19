@@ -467,7 +467,13 @@ export default function App() {
     "signin"
   );
   const [showPaywallModal, setShowPaywallModal] = useState(false);
+  const [paywallInitialPlanId, setPaywallInitialPlanId] = useState<PlanTierId | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const openPaywall = useCallback((planId?: PlanTierId) => {
+    setPaywallInitialPlanId(planId ?? null);
+    setShowPaywallModal(true);
+  }, []);
 
   const openAuthModal = (mode: "signin" | "signup" = "signin") => {
     setAuthModalMode(mode);
@@ -481,11 +487,44 @@ export default function App() {
     }, 3200);
   }, []);
 
-  // Trial clock tick
+  // Trial & subscription clock tick — rolls over precisely at 12:00:00 AM local midnight and on tab focus
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNowTick(Date.now()), 30000);
-    return () => window.clearInterval(id);
+    let midnightTimeoutId = 0;
+    const scheduleNextMidnight = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        0,
+        50
+      ).getTime();
+      const delay = Math.max(1000, nextMidnight - now.getTime());
+      midnightTimeoutId = window.setTimeout(() => {
+        setNowTick(Date.now());
+        scheduleNextMidnight();
+      }, delay);
+    };
+
+    scheduleNextMidnight();
+    const intervalId = window.setInterval(() => setNowTick(Date.now()), 30000);
+    const onVisibleOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        setNowTick(Date.now());
+      }
+    };
+    window.addEventListener("focus", onVisibleOrFocus);
+    document.addEventListener("visibilitychange", onVisibleOrFocus);
+
+    return () => {
+      window.clearTimeout(midnightTimeoutId);
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onVisibleOrFocus);
+      document.removeEventListener("visibilitychange", onVisibleOrFocus);
+    };
   }, []);
 
   // Evaluate access status (Admin bypass for zerotukka@gmail.com + 24h trial)
@@ -1233,12 +1272,14 @@ export default function App() {
                 bookmarkCount={totalNotebookCount}
                 isSubscribed={access.hasPaidPlan}
                 subscribedPlanName={subscribedPlanName}
-                planExpiry={planExpiry}
+                activePlanTier={access.activePlanTier}
+                planExpiry={access.activePlanExpiry}
+                nowTick={nowTick}
                 trialHoursLeft={access.trialHoursLeft}
                 isTrialLocked={access.isLocked}
                 isAdmin={access.isAdmin}
-                onOpenPaywall={() => {
-                  if (!access.isAdmin) setShowPaywallModal(true);
+                onOpenPaywall={(planId) => {
+                  if (!access.isAdmin) openPaywall(planId);
                 }}
                 onOpenTracking={() => navigateTo("tracking")}
                 reducedMotion={reducedMotion}
@@ -1465,10 +1506,12 @@ export default function App() {
           onSignOut={handleSignOut}
           isSubscribed={access.hasPaidPlan}
           subscribedPlanName={subscribedPlanName}
+          planExpiry={access.activePlanExpiry}
+          nowTick={nowTick}
           trialHoursLeft={access.trialHoursLeft}
           isTrialLocked={access.isLocked}
           onOpenPaywall={() => {
-            if (!access.isAdmin) setShowPaywallModal(true);
+            if (!access.isAdmin) openPaywall();
           }}
           reducedMotion={reducedMotion}
         />
@@ -1477,11 +1520,16 @@ export default function App() {
         {!access.isAdmin && (
           <WalletStackModal
             isOpen={showPaywallModal}
-            onClose={() => setShowPaywallModal(false)}
+            onClose={() => {
+              setShowPaywallModal(false);
+              setPaywallInitialPlanId(null);
+            }}
             onSubscribe={handleSubscribe}
             trialHoursExpired={access.trialHoursElapsed}
             user={user}
             authToken={authToken}
+            currentPlanTier={access.hasPaidPlan ? access.activePlanTier : null}
+            initialPlanId={paywallInitialPlanId}
             onEnsureSession={issueBackendSession}
             onRequireAuth={() => {
               showToast("Please sign in first to pay via Razorpay");
