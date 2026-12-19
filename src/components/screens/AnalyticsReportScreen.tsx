@@ -19,6 +19,7 @@ import { FlipCard } from "../swiftpieces/FlipCard";
 import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
 import { RingBreakdown, RingSlice } from "../swiftpieces/RingBreakdown";
 import { PIECE_MOTION } from "../swiftpieces/motion";
+import { EstimatedPercentileCard } from "./EstimatedPercentileCard";
 
 interface AnalyticsReportScreenProps {
   config: TestConfig;
@@ -389,6 +390,17 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Estimated Percentile Predictor (JEE Main real-shift mocks only) */}
+      <EstimatedPercentileCard
+        exam={config.exam}
+        mode={config.mode}
+        year={config.year}
+        shift={config.shift}
+        marks={stats.totalScore}
+        maxMarks={stats.maxScore}
+        reducedMotion={reducedMotion}
+      />
 
       {/* Question-by-Question Review */}
       <div className="space-y-4">
