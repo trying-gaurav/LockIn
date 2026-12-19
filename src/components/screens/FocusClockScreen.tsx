@@ -63,6 +63,8 @@ const MATRIX_GLYPHS: Record<string, string[]> = {
   ":": ["00000", "00100", "00100", "00000", "00100", "00100", "00000"],
 };
 
+const TIMER_ALARM_SRC = "/assets/aistudio/fahh_ab794077.mp3";
+
 function playChime() {
   try {
     const AudioCtx =
@@ -177,6 +179,59 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
   const [nowDate, setNowDate] = useState(() => new Date());
   const [loggedFeedback, setLoggedFeedback] = useState<string | null>(null);
   const completedLockRef = useRef(false);
+  const alarmAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Preload uploaded alarm sound for instant playback on timer finish
+  useEffect(() => {
+    const audio = new Audio(TIMER_ALARM_SRC);
+    audio.preload = "auto";
+    audio.volume = 1;
+    alarmAudioRef.current = audio;
+    return () => {
+      audio.pause();
+      alarmAudioRef.current = null;
+    };
+  }, []);
+
+  // Unlock browser autoplay policy when the user clicks Start/Resume
+  const unlockAlarmAudio = useCallback(() => {
+    const audio = alarmAudioRef.current;
+    if (!audio) return;
+    const wasMuted = audio.muted;
+    audio.muted = true;
+    audio.currentTime = 0;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = wasMuted;
+        })
+        .catch(() => {
+          audio.muted = wasMuted;
+        });
+    } else {
+      audio.muted = wasMuted;
+    }
+  }, []);
+
+  const playAlarm = useCallback(() => {
+    try {
+      const audio = alarmAudioRef.current ?? new Audio(TIMER_ALARM_SRC);
+      audio.muted = false;
+      audio.volume = 1;
+      audio.currentTime = 0;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          playChime();
+        });
+      }
+    } catch {
+      playChime();
+    }
+  }, []);
 
   const customTotalSec = useMemo(
     () =>
@@ -268,7 +323,7 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
           if (prev <= 1) {
             if (!completedLockRef.current) {
               completedLockRef.current = true;
-              if (soundEnabled) playChime();
+              if (soundEnabled) playAlarm();
 
               if (mode === "pomodoro") {
                 if (pomoPhase === "focus") {
@@ -315,6 +370,7 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
     totalTargetSec,
     sessionLabel,
     onLogStudySession,
+    playAlarm,
   ]);
 
   const handleReset = () => {
@@ -847,7 +903,13 @@ export const FocusClockScreen: React.FC<FocusClockScreenProps> = ({
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <motion.button
               type="button"
-              onClick={() => setRunning((r) => !r)}
+              onClick={() => {
+                if (!running) {
+                  completedLockRef.current = false;
+                  if (soundEnabled) unlockAlarmAudio();
+                }
+                setRunning((prev) => !prev);
+              }}
               whileTap={reducedMotion ? undefined : { scale: 0.95 }}
               transition={PIECE_MOTION.tight}
               className={`px-6 py-3 rounded-2xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
