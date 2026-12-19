@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 interface ProtectedQuestionImageProps {
   src: string;
@@ -21,6 +21,53 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   maxHeightClassName = "max-h-[420px]",
 }) => {
   const safeWatermark = (watermarkText || "").trim();
+  const isProxiedApiImage = src.startsWith("/api/paper-image");
+  const [resolvedSrc, setResolvedSrc] = useState<string>(
+    isProxiedApiImage ? "" : src
+  );
+
+  useEffect(() => {
+    if (!isProxiedApiImage) {
+      setResolvedSrc(src);
+      return;
+    }
+
+    let cancelled = false;
+    let objectUrl = "";
+
+    const loadAuthenticatedImage = async () => {
+      try {
+        const res = await fetch(src, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          if (!cancelled) setResolvedSrc("");
+          return;
+        }
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (!cancelled) {
+          setResolvedSrc(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      } catch {
+        if (!cancelled) setResolvedSrc("");
+      }
+    };
+
+    setResolvedSrc("");
+    loadAuthenticatedImage();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [src, isProxiedApiImage]);
 
   return (
     <div
@@ -33,14 +80,20 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
         WebkitTouchCallout: "none",
       }}
     >
-      <img
-        src={src}
-        alt={alt}
-        draggable={false}
-        onContextMenu={(e) => e.preventDefault()}
-        onDragStart={(e) => e.preventDefault()}
-        className={`w-full ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
-      />
+      {resolvedSrc ? (
+        <img
+          src={resolvedSrc}
+          alt={alt}
+          draggable={false}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
+          className={`w-full ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
+        />
+      ) : (
+        <div
+          className={`w-full ${maxHeightClassName} h-44 rounded-lg bg-slate-100 animate-pulse`}
+        />
+      )}
 
       {safeWatermark && (
         <div
