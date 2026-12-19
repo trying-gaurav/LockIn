@@ -1,3 +1,14 @@
+{
+  "papers": [
+    {
+      "id": "main/2025/22-jan-s1",
+      "exam": "JEE Main",
+      "year": 2025,
+      "date": "22 Jan",
+      "shift": "Shift 1",
+      "free": true,
+      "available": true
+    },
     {
       "id": "main/2026/02-apr-s1",
       "exam": "JEE Main",
@@ -7,3 +18,5 @@
       "free": false,
       "available": true
     }
+  ]
+}
