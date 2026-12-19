@@ -1,0 +1,22 @@
+{
+  "exam": "JEE Main",
+  "year": 2025,
+  "date": "22 Jan",
+  "shift": "Shift 1",
+  "totalPrinted": 6,
+  "toAttempt": 6,
+  "marking": {
+    "mcq": "+4/-1",
+    "num": "+4/-1",
+    "multi": "+4/-2"
+  },
+  "sections": [
+    "Section A (MCQ)",
+    "Section B (Numerical)",
+    "Multi-Correct"
+  ],
+  "questionCount": 6,
+  "free": true,
+  "isSample": true,
+  "title": "SAMPLE · JEE Main 2025 (22 Jan · Shift 1)"
+}

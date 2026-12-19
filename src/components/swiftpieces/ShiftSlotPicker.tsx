@@ -49,6 +49,7 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
             {groupSlots.map((slot) => {
               const active = slot.code === selectedCode;
+              const isAvailable = slot.available === true;
               return (
                 <motion.button
                   key={slot.code}
@@ -58,29 +59,61 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                   transition={PIECE_MOTION.tight}
                   className={`relative rounded-xl px-3 py-2.5 text-left border transition-colors cursor-pointer touch-manipulation overflow-hidden ${
                     active
-                      ? "border-[#2E8BFF] text-white"
-                      : "border-black/8 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/45"
+                      ? isAvailable
+                        ? "border-[#2E8BFF] text-white"
+                        : "border-black/25 dark:border-white/25 text-[#141414] dark:text-[#F4F3EF]"
+                      : isAvailable
+                      ? "border-[#00C4A7]/35 bg-[#00C4A7]/[0.06] dark:bg-[#00C4A7]/[0.08] text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55"
+                      : "border-black/8 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.025] text-[#141414]/60 dark:text-[#F4F3EF]/55 hover:border-black/20 dark:hover:border-white/20"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="shift-slot-pill"
                       transition={PIECE_MOTION.responsive}
-                      className="absolute inset-0 bg-[#2E8BFF] rounded-xl shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
+                      className={`absolute inset-0 rounded-xl ${
+                        isAvailable
+                          ? "bg-[#2E8BFF] shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
+                          : "bg-black/10 dark:bg-white/12"
+                      }`}
                     />
                   )}
                   <div className="relative z-10 flex flex-col">
-                    <span className="font-mono-num text-xs font-bold leading-tight truncate">
-                      {slot.dateLabel}
-                    </span>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-mono-num text-xs font-bold leading-tight truncate flex items-center gap-1.5">
+                        {isAvailable && (
+                          <span
+                            aria-label="Paper available"
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              active ? "bg-[#00E5BE]" : "bg-[#00C4A7]"
+                            }`}
+                          />
+                        )}
+                        <span className="truncate">{slot.dateLabel}</span>
+                      </span>
+                      {isAvailable && slot.free && (
+                        <span
+                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-[#00C4A7]/18 text-[#00A88F] dark:text-[#00C4A7]"
+                          }`}
+                        >
+                          Free
+                        </span>
+                      )}
+                    </div>
                     <span
                       className={`text-[11px] mt-0.5 truncate ${
-                        active
+                        active && isAvailable
                           ? "text-white/90 font-semibold"
-                          : "text-[#141414]/60 dark:text-[#F4F3EF]/60"
+                          : isAvailable
+                          ? "text-[#141414]/70 dark:text-[#F4F3EF]/70 font-medium"
+                          : "text-[#141414]/45 dark:text-[#F4F3EF]/40"
                       }`}
                     >
                       {slot.shiftLabel}
+                      {!isAvailable ? " · Coming soon" : ""}
                     </span>
                   </div>
                 </motion.button>

@@ -51,6 +51,17 @@ import {
 import { buildPaperId } from "./data/jeeData";
 import { getExamPatternSpec, loadShiftPaper } from "./data/paperEngine";
 import {
+  GatedAuthHeadersInput,
+  GatedPaperError,
+  GatedPaperMeta,
+  GatedQuestionPublic,
+  GatedScoredPaperPayload,
+  GatedSubjectPayload,
+  fetchGatedPaperPart,
+  mapSubjectPayloadToQuestions,
+  scoreGatedPaper,
+} from "./data/gatedPapers";
+import {
   DailyActivityRecord,
   ExamType,
   JeeQuestion,
@@ -348,12 +359,28 @@ export default function App() {
   >({});
   const [sessionTimeSpent, setSessionTimeSpent] = useState<number>(0);
 
+  // Memory-only gated R2 paper state (never written to localStorage or Firestore)
+  const [gatedMeta, setGatedMeta] = useState<GatedPaperMeta | null>(null);
+  const [gatedQuestions, setGatedQuestions] = useState<GatedQuestionPublic[]>([]);
+  const [gatedLoadingPhy, setGatedLoadingPhy] = useState(false);
+  const [gatedLoadingSubjects, setGatedLoadingSubjects] = useState<SubjectName[]>([]);
+  const [gatedError, setGatedError] = useState<string | null>(null);
+  const [gatedScoreResult, setGatedScoreResult] =
+    useState<GatedScoredPaperPayload | null>(null);
+  const [isSubmittingGated, setIsSubmittingGated] = useState(false);
+  const [upgradeModalInfo, setUpgradeModalInfo] = useState<{
+    paperTitle: string;
+  } | null>(null);
+  const gatedLoadIdRef = useRef(0);
+
   const screenRef = useRef<ScreenView>(screen);
   screenRef.current = screen;
   const activeConfigRef = useRef<TestConfig | null>(activeConfig);
   activeConfigRef.current = activeConfig;
   const sessionQuestionsRef = useRef<JeeQuestion[]>(sessionQuestions);
   sessionQuestionsRef.current = sessionQuestions;
+  const gatedQuestionsRef = useRef<GatedQuestionPublic[]>(gatedQuestions);
+  gatedQuestionsRef.current = gatedQuestions;
 
   const navigateTo = useCallback(
     (
@@ -435,7 +462,10 @@ export default function App() {
 
       if (
         (requestedScreen === "cbt" || requestedScreen === "report") &&
-        (!activeConfigRef.current || sessionQuestionsRef.current.length === 0)
+        (!activeConfigRef.current ||
+          (sessionQuestionsRef.current.length === 0 &&
+            gatedQuestionsRef.current.length === 0 &&
+            activeConfigRef.current.paperSource !== "r2-gated"))
       ) {
         const fallbackScreen: ScreenView =
           activeConfigRef.current?.mode === "mock"
@@ -882,10 +912,158 @@ export default function App() {
     }
   };
 
+  const getGatedAuthHeaders = useCallback(async (): Promise<GatedAuthHeadersInput> => {
+    let tokenToUse = authToken;
+    if (!tokenToUse && user) {
+      tokenToUse = await issueBackendSession(user);
+    }
+    let firebaseIdToken: string | null = null;
+    if (auth.currentUser) {
+      try {
+        firebaseIdToken = await auth.currentUser.getIdToken();
+      } catch {
+        firebaseIdToken = null;
+      }
+    }
+    return { authToken: tokenToUse, firebaseIdToken };
+  }, [authToken, user, issueBackendSession]);
+
   const handleStartTest = async (
     config: TestConfig,
     returnTarget?: "mock-config" | "pyq-subject" | "pyq"
   ) => {
+    // Gated R2 paper path: fetch meta first (free papers open without login/pass)
+    if (config.paperSource === "r2-gated" && config.gatedPaperId) {
+      const paperId = config.gatedPaperId;
+      const runId = ++gatedLoadIdRef.current;
+      const authHeaders = await getGatedAuthHeaders();
+
+      let meta: GatedPaperMeta;
+      try {
+        meta = await fetchGatedPaperPart<GatedPaperMeta>(paperId, "meta", authHeaders);
+      } catch (err) {
+        if (err instanceof GatedPaperError && err.code === "pass_required") {
+          setUpgradeModalInfo({
+            paperTitle: `${config.exam} ${config.year} (${config.shift})`,
+          });
+          return;
+        }
+        showToast(
+          err instanceof Error
+            ? err.message
+            : "This paper is not available right now."
+        );
+        return;
+      }
+
+      if (gatedLoadIdRef.current !== runId) return;
+
+      const pattern = getExamPatternSpec(config.exam, config.year);
+      const targetSubjects: Array<{ part: "phy" | "chem" | "math"; subject: SubjectName }> =
+        config.subject === "Physics"
+          ? [{ part: "phy", subject: "Physics" }]
+          : config.subject === "Chemistry"
+          ? [{ part: "chem", subject: "Chemistry" }]
+          : config.subject === "Mathematics"
+          ? [{ part: "math", subject: "Mathematics" }]
+          : [
+              { part: "phy", subject: "Physics" },
+              { part: "chem", subject: "Chemistry" },
+              { part: "math", subject: "Mathematics" },
+            ];
+
+      setGatedMeta(meta);
+      setGatedQuestions([]);
+      setGatedScoreResult(null);
+      setGatedError(null);
+      setGatedLoadingPhy(true);
+      setGatedLoadingSubjects(targetSubjects.slice(1).map((t) => t.subject));
+      setSessionQuestions([]);
+      setSessionResponses({});
+      setSessionTimeSpent(0);
+      setActiveConfig({
+        ...config,
+        numericalLimitPerSubject:
+          config.numericalLimitPerSubject !== undefined
+            ? config.numericalLimitPerSubject
+            : pattern.numericalLimitPerSubject,
+        paperSource: "r2-gated",
+        gatedPaperId: paperId,
+        totalPrinted: meta.totalPrinted,
+        markingLabel: meta.marking.mcq,
+      });
+      setReportReturnScreen(returnTarget ?? "mock-config");
+      navigateTo("cbt");
+
+      const loadedByPart: Partial<Record<"phy" | "chem" | "math", GatedQuestionPublic[]>> = {};
+      const flushOrdered = () => {
+        const merged: GatedQuestionPublic[] = [];
+        for (const t of targetSubjects) {
+          if (loadedByPart[t.part]) {
+            merged.push(...loadedByPart[t.part]!);
+          }
+        }
+        setGatedQuestions(merged);
+      };
+
+      // Load primary subject (`phy` for full mock) FIRST
+      const first = targetSubjects[0];
+      try {
+        const firstPayload = await fetchGatedPaperPart<GatedSubjectPayload>(
+          paperId,
+          first.part,
+          authHeaders
+        );
+        if (gatedLoadIdRef.current !== runId) return;
+        loadedByPart[first.part] = mapSubjectPayloadToQuestions(meta, firstPayload);
+        flushOrdered();
+        setGatedLoadingPhy(false);
+      } catch (err) {
+        if (gatedLoadIdRef.current !== runId) return;
+        setGatedLoadingPhy(false);
+        setGatedLoadingSubjects([]);
+        if (err instanceof GatedPaperError && err.code === "pass_required") {
+          setUpgradeModalInfo({
+            paperTitle: `${config.exam} ${config.year} (${config.shift})`,
+          });
+          navigateTo(returnTarget ?? "mock-config");
+          return;
+        }
+        setGatedError(
+          err instanceof Error ? err.message : "Failed to load paper questions."
+        );
+        return;
+      }
+
+      // Load remaining subjects (`chem` and `math`) in background
+      const rest = targetSubjects.slice(1);
+      if (rest.length > 0) {
+        await Promise.allSettled(
+          rest.map(async (item) => {
+            try {
+              const payload = await fetchGatedPaperPart<GatedSubjectPayload>(
+                paperId,
+                item.part,
+                authHeaders
+              );
+              if (gatedLoadIdRef.current !== runId) return;
+              loadedByPart[item.part] = mapSubjectPayloadToQuestions(meta, payload);
+              flushOrdered();
+            } catch {
+              // Ignore secondary load errors cleanly
+            } finally {
+              if (gatedLoadIdRef.current === runId) {
+                setGatedLoadingSubjects((prev) =>
+                  prev.filter((s) => s !== item.subject)
+                );
+              }
+            }
+          })
+        );
+      }
+      return;
+    }
+
     if (!ensureExamAccess()) return;
     const loaded = await loadShiftPaper(
       config.exam,
@@ -896,6 +1074,10 @@ export default function App() {
       config.yearFilter
     );
     const pattern = getExamPatternSpec(config.exam, config.year);
+    setGatedMeta(null);
+    setGatedQuestions([]);
+    setGatedScoreResult(null);
+    setGatedError(null);
     setActiveConfig({
       ...config,
       numericalLimitPerSubject:
@@ -1102,8 +1284,93 @@ export default function App() {
   );
 
   const handleSubmitCbt = useCallback(
-    (responses: Record<string, QuestionResponse>, timeSpentSeconds: number) => {
+    async (responses: Record<string, QuestionResponse>, timeSpentSeconds: number) => {
       if (!activeConfig) return;
+
+      if (activeConfig.paperSource === "r2-gated" && activeConfig.gatedPaperId) {
+        setIsSubmittingGated(true);
+        try {
+          const authHeaders = await getGatedAuthHeaders();
+          const scored = await scoreGatedPaper(
+            activeConfig.gatedPaperId,
+            gatedQuestions,
+            responses,
+            authHeaders
+          );
+          setSessionResponses(responses);
+          setSessionTimeSpent(timeSpentSeconds);
+          setGatedScoreResult(scored);
+
+          const paperId = buildPaperId(
+            activeConfig.exam,
+            activeConfig.year,
+            activeConfig.shift
+          );
+          const record: TestAttemptRecord = {
+            id: `attempt-${Date.now()}`,
+            paperId,
+            timestamp: Date.now(),
+            exam: activeConfig.exam,
+            year: activeConfig.year,
+            shift: activeConfig.shift,
+            subject: activeConfig.subject,
+            timed: activeConfig.timed,
+            durationMinutes: activeConfig.durationMinutes,
+            timeSpentSeconds,
+            totalQuestions: scored.totalQuestions,
+            correctCount: scored.correctCount,
+            incorrectCount: scored.incorrectCount,
+            unattemptedCount: scored.unattemptedCount,
+            score: scored.totalScore,
+            maxScore: scored.maxScore,
+            accuracyPercent: scored.accuracyPercent,
+            subjectSummary: scored.subjectSummary,
+          };
+
+          const attempted = scored.correctCount + scored.incorrectCount;
+          setRecentAttempts((prev) => {
+            const next = upsertMockAttemptByPaper(prev, record);
+            localStorage.setItem(STORAGE_KEYS.attempts, JSON.stringify(next));
+            return next;
+          });
+          setDailyActivity((prev) => {
+            const next = upsertDailyActivity(prev, {
+              questionsSolved: attempted,
+              minutesStudied: Math.max(1, Math.round(timeSpentSeconds / 60)),
+              testsCompleted: 1,
+            });
+            localStorage.setItem(STORAGE_KEYS.dailyActivity, JSON.stringify(next));
+            return next;
+          });
+
+          if (auth.currentUser) {
+            const uid = auth.currentUser.uid;
+            void saveMockAttemptOverwrite(uid, record).catch((err) =>
+              console.warn("Mock attempt Firestore overwrite error:", err)
+            );
+            void recordDailyActivityFirestore(uid, {
+              questionsSolved: attempted,
+              minutesStudied: Math.max(1, Math.round(timeSpentSeconds / 60)),
+              testsCompleted: 1,
+            }).catch((err) =>
+              console.warn("Daily activity Firestore error:", err)
+            );
+          }
+
+          navigateTo("report");
+        } catch (err) {
+          showToast(
+            err instanceof Error
+              ? err.message
+              : "Could not grade test right now. Please try again."
+          );
+        } finally {
+          setIsSubmittingGated(false);
+        }
+        return;
+      }
+
+      setGatedScoreResult(null);
       logAttemptAndOpenReport(
         activeConfig,
         sessionQuestions,
@@ -1111,7 +1378,15 @@ export default function App() {
         timeSpentSeconds
       );
     },
-    [activeConfig, sessionQuestions, logAttemptAndOpenReport]
+    [
+      activeConfig,
+      gatedQuestions,
+      getGatedAuthHeaders,
+      navigateTo,
+      showToast,
+      sessionQuestions,
+      logAttemptAndOpenReport,
+    ]
   );
 
   const handleFinishUntimedPyqReport = useCallback(
@@ -1369,13 +1644,25 @@ export default function App() {
                 bookmarkedIds={bookmarkedIds}
                 onToggleBookmark={handleToggleBookmark}
                 onSubmitTest={handleSubmitCbt}
-                onExit={() =>
+                onExit={() => {
+                  gatedLoadIdRef.current += 1;
                   navigateTo(
                     reportReturnScreen ||
                       (activeConfig.mode === "mock" ? "mock-config" : "pyq-subject")
-                  )
-                }
+                  );
+                }}
                 reducedMotion={reducedMotion}
+                gatedMeta={gatedMeta}
+                gatedQuestions={gatedQuestions}
+                gatedLoadingPhy={gatedLoadingPhy}
+                gatedLoadingSubjects={gatedLoadingSubjects}
+                gatedError={gatedError}
+                userWatermark={
+                  user
+                    ? `${user.name} · ${user.uid.slice(0, 8)}`
+                    : "LockkIn(x) Free Preview"
+                }
+                isSubmittingGated={isSubmittingGated}
               />
             )}
 
@@ -1388,7 +1675,7 @@ export default function App() {
                 bookmarkedIds={bookmarkedIds}
                 onToggleBookmark={handleToggleBookmark}
                 onRetake={() => {
-                  if (activeConfig.timed) {
+                  if (activeConfig.timed || activeConfig.paperSource === "r2-gated") {
                     handleStartTest(activeConfig, reportReturnScreen);
                   } else {
                     navigateTo("pyq");
@@ -1405,6 +1692,13 @@ export default function App() {
                   )
                 }
                 reducedMotion={reducedMotion}
+                gatedScoreResult={gatedScoreResult}
+                gatedQuestions={gatedQuestions}
+                userWatermark={
+                  user
+                    ? `${user.name} · ${user.uid.slice(0, 8)}`
+                    : "LockkIn(x) Free Preview"
+                }
               />
             )}
 
@@ -1538,6 +1832,61 @@ export default function App() {
             reducedMotion={reducedMotion}
           />
         )}
+
+        {/* Upgrade modal shown when a paid R2 paper returns 403 pass_required */}
+        <AnimatePresence>
+          {upgradeModalInfo && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md"
+              role="dialog"
+              aria-modal="true"
+            >
+              <motion.div
+                initial={
+                  reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }
+                }
+                animate={{ opacity: 1, scale: 1 }}
+                exit={
+                  reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }
+                }
+                transition={PIECE_MOTION.responsive}
+                className="w-full max-w-md rounded-[26px] glass-panel-strong p-6 shadow-2xl space-y-4"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2E8BFF]">
+                    Active Pass Required
+                  </p>
+                  <h3 className="font-display text-xl font-bold text-[#141414] dark:text-[#F4F3EF]">
+                    Unlock {upgradeModalInfo.paperTitle}
+                  </h3>
+                  <p className="text-sm text-[#141414]/70 dark:text-[#F4F3EF]/70 leading-relaxed">
+                    Any active paid pass (starting at the 30-day plan) unlocks every
+                    JEE Main & Advanced paper from 2010 to 2026.
+                  </p>
+                </div>
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setUpgradeModalInfo(null)}
+                    className="px-4 py-2.5 rounded-xl glass-panel text-xs font-semibold cursor-pointer"
+                  >
+                    Not Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUpgradeModalInfo(null);
+                      openPaywall();
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-[#2E8BFF] text-white text-xs font-bold shadow-[0_8px_22px_rgba(46,139,255,0.3)] hover:brightness-105 cursor-pointer"
+                  >
+                    View Passes & Upgrade
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
 
         {/* Action Feedback Toast */}
         <AnimatePresence>

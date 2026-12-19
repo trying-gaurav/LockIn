@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
   Clock,
-  FileJson,
   Infinity as InfinityIcon,
+  Lock,
   Play,
 } from "lucide-react";
 import {
@@ -12,14 +12,14 @@ import {
   getShiftOptionsForExamYear,
 } from "../../data/jeeData";
 import {
-  fetchPaperManifest,
-  getCustomShiftPaper,
-  getExamPatternSpec,
-  getPaperSlug,
-} from "../../data/paperEngine";
+  PublicManifestPaper,
+  loadPublicManifest,
+  matchManifestPaper,
+} from "../../data/gatedPapers";
+import { getExamPatternSpec } from "../../data/paperEngine";
 import {
   ExamType,
-  PaperManifestEntry,
+  ShiftOption,
   SubjectFilter,
   TestConfig,
 } from "../../data/jeeTypes";
@@ -28,7 +28,6 @@ import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
 import { ScrubStepper } from "../swiftpieces/ScrubStepper";
 import { ShiftSlotPicker } from "../swiftpieces/ShiftSlotPicker";
 import { PIECE_MOTION } from "../swiftpieces/motion";
-import { PaperVerifierModal } from "./PaperVerifierModal";
 
 interface MockConfigScreenProps {
   exam: ExamType;
@@ -52,93 +51,133 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   onStartTest,
   reducedMotion = false,
 }) => {
-  const [year, setYear] = useState<number>(2026);
-  const shiftOptions = useMemo(
+  const [year, setYear] = useState<number>(2025);
+  const [manifest, setManifest] = useState<PublicManifestPaper[]>([]);
+  const [manifestLoaded, setManifestLoaded] = useState(false);
+  const didAutoFocusRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    loadPublicManifest().then((items) => {
+      if (!active) return;
+      setManifest(items);
+      setManifestLoaded(true);
+
+      // Focus the first available shift for this exam on initial load if present
+      if (!didAutoFocusRef.current) {
+        didAutoFocusRef.current = true;
+        const firstAvail = items.find((p) => p.exam === exam && p.available);
+        if (firstAvail) {
+          setYear(firstAvail.year);
+          const opts = getShiftOptionsForExamYear(exam, firstAvail.year);
+          const matched = opts.find((o) =>
+            matchManifestPaper([firstAvail], exam, firstAvail.year, o.code, o.dateLabel, o.shiftLabel)
+          );
+          if (matched) {
+            setShift(matched.code);
+          }
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [exam]);
+
+  const rawShiftOptions = useMemo(
     () => getShiftOptionsForExamYear(exam, year),
     [exam, year]
   );
-  const [shift, setShift] = useState<string>(shiftOptions[0]?.code ?? "Jan Shift 1");
+
+  const shiftOptions: ShiftOption[] = useMemo(() => {
+    return rawShiftOptions.map((opt) => {
+      const matched = matchManifestPaper(
+        manifest,
+        exam,
+        year,
+        opt.code,
+        opt.dateLabel,
+        opt.shiftLabel
+      );
+      return {
+        ...opt,
+        available: Boolean(matched?.available),
+        free: Boolean(matched?.free),
+        paperIdOverride: matched?.id,
+      };
+    });
+  }, [rawShiftOptions, manifest, exam, year]);
+
+  const [shift, setShift] = useState<string>(rawShiftOptions[0]?.code ?? "Shift 1");
   const [subject, setSubject] = useState<SubjectFilter>("All");
   const [timed, setTimed] = useState<boolean>(true);
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
-  const [manifest, setManifest] = useState<PaperManifestEntry[]>([]);
-  const [showVerifier, setShowVerifier] = useState(false);
-  const [customRefreshTick, setCustomRefreshTick] = useState(0);
 
+  // Keep selected shift valid when year changes
   useEffect(() => {
-    fetchPaperManifest().then(setManifest);
-  }, []);
+    if (!shiftOptions.some((o) => o.code === shift)) {
+      const firstAvail = shiftOptions.find((o) => o.available);
+      setShift(firstAvail?.code ?? shiftOptions[0]?.code ?? "Shift 1");
+    }
+  }, [shiftOptions, shift]);
 
   const selectedShiftOption = useMemo(
     () => shiftOptions.find((o) => o.code === shift) ?? shiftOptions[0],
     [shiftOptions, shift]
   );
 
+  const isSelectedAvailable = Boolean(
+    selectedShiftOption?.available && selectedShiftOption?.paperIdOverride
+  );
+  const isSelectedFree = Boolean(selectedShiftOption?.free);
+
   const patternSpec = useMemo(
     () => getExamPatternSpec(exam, year),
     [exam, year]
   );
 
-  const paperStatus = useMemo(() => {
-    void customRefreshTick;
-    const slug = getPaperSlug(exam, year, shift);
-    const custom = getCustomShiftPaper(exam, year, shift);
-    if (custom && custom.length > 0) {
-      return {
-        type: "custom" as const,
-        label: `Verified Imported JSON (${custom.length} Qs)`,
-        slug,
-      };
-    }
-    const inManifest = manifest.find((m) => m.slug === slug);
-    if (inManifest) {
-      return {
-        type: "official" as const,
-        label: `Official Paper JSON Ready (${inManifest.questionCount} Qs)`,
-        slug,
-      };
-    }
-    return {
-      type: "sample" as const,
-      label: `Sample Bank Active · /papers/${slug}`,
-      slug,
-    };
-  }, [exam, year, shift, manifest, customRefreshTick]);
-
   const handleYearChange = (newYearStr: string) => {
     const y = Number(newYearStr);
     setYear(y);
-    const nextOptions = getShiftOptionsForExamYear(exam, y);
-    if (!nextOptions.some((o) => o.code === shift)) {
-      setShift(nextOptions[0]?.code ?? "Shift 1");
-    }
+    const nextRaw = getShiftOptionsForExamYear(exam, y);
+    const firstMatch = nextRaw.find((o) =>
+      matchManifestPaper(manifest, exam, y, o.code, o.dateLabel, o.shiftLabel)?.available
+    );
+    setShift(firstMatch?.code ?? nextRaw[0]?.code ?? "Shift 1");
   };
 
   const yearItems: DepthCarouselItem[] = useMemo(
     () =>
       JEE_YEARS.map((y, idx) => {
         const opts = getShiftOptionsForExamYear(exam, y);
+        const availCount = opts.filter(
+          (o) =>
+            matchManifestPaper(manifest, exam, y, o.code, o.dateLabel, o.shiftLabel)
+              ?.available
+        ).length;
         const spec = getExamPatternSpec(exam, y);
         return {
           id: String(y),
           eyebrow: exam === "JEE Advanced" ? "IIT ADVANCED" : "NTA / JEE MAIN",
-          topRightLabel: `${opts.length} ${
-            exam === "JEE Advanced" ? "PAPERS" : "SHIFTS"
-          }`,
+          topRightLabel:
+            availCount > 0
+              ? `${availCount} LIVE`
+              : `${opts.length} ${exam === "JEE Advanced" ? "PAPERS" : "SHIFTS"}`,
           title: String(y),
           subtitle:
-            exam === "JEE Advanced"
-              ? "Paper 1 & Paper 2"
-              : `${spec.totalAttempt} Attempt · ${
-                  spec.hasChoiceInNumerical ? "90 Printed" : "Compulsory"
-                }`,
+            availCount > 0
+              ? `${availCount} ready · ${spec.totalAttempt} Q pattern`
+              : exam === "JEE Advanced"
+              ? "Paper 1 & Paper 2 · Coming soon"
+              : `${spec.totalAttempt} Attempt · Coming soon`,
           accentColor: CAROUSEL_COLORS[idx % CAROUSEL_COLORS.length],
         };
       }),
-    [exam]
+    [exam, manifest]
   );
 
   const handleLaunch = () => {
+    if (!isSelectedAvailable || !selectedShiftOption?.paperIdOverride) return;
     onStartTest({
       exam,
       mode: "mock",
@@ -148,8 +187,12 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       timed,
       durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
       numericalLimitPerSubject: patternSpec.numericalLimitPerSubject,
+      paperSource: "r2-gated",
+      gatedPaperId: selectedShiftOption.paperIdOverride,
     });
   };
+
+  const availableInYearCount = shiftOptions.filter((o) => o.available).length;
 
   return (
     <motion.section
@@ -169,8 +212,8 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 
       <div className="mb-7">
         <p className="text-xs font-semibold tracking-wider text-[#2E8BFF] mb-1.5">
-          Year-Wise Question Paper · Date-Wise Shifts ({shiftOptions.length}{" "}
-          {exam === "JEE Advanced" ? "Papers" : "Shifts"})
+          Year-Wise Question Paper · Date-Wise Shifts ({availableInYearCount}{" "}
+          {availableInYearCount === 1 ? "paper" : "papers"} live in {year})
         </p>
         <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]">
           {exam} Mock Paper Setup
@@ -195,14 +238,14 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                   ? `Select ${year} Paper`
                   : `Select ${year} Exam Date & Shift`}
               </div>
-              <button
-                type="button"
-                onClick={() => setShowVerifier(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-panel text-xs font-semibold text-[#2E8BFF] hover:border-[#2E8BFF]/40 transition cursor-pointer"
-              >
-                <FileJson className="w-3.5 h-3.5" />
-                <span>Import / Verify Official Paper JSON</span>
-              </button>
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#00C4A7]" />
+                  <span>Available</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>Muted = Coming soon</span>
+              </div>
             </div>
 
             <ShiftSlotPicker
@@ -212,21 +255,31 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
               reducedMotion={reducedMotion}
             />
 
-            {/* Official 2010-2026 Pattern & Lazy JSON Source Strip */}
+            {/* Official Pattern & Availability Status Strip */}
             <div className="rounded-2xl p-3.5 bg-black/4 dark:bg-white/5 border border-black/8 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div>
                 <div className="font-semibold text-[#141414] dark:text-[#F4F3EF]">
                   {year} Exam Pattern: {patternSpec.label}
                 </div>
                 <div className="mt-0.5 font-mono-num text-[11px] text-[#141414]/60 dark:text-[#F4F3EF]/60 flex items-center gap-1.5">
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      paperStatus.type === "sample"
-                        ? "text-[#FFC21A]"
-                        : "text-[#00C4A7]"
-                    }`}
-                  />
-                  <span>{paperStatus.label}</span>
+                  {!manifestLoaded ? (
+                    <span>Checking paper availability…</span>
+                  ) : isSelectedAvailable ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                      <span>
+                        Paper available ·{" "}
+                        {isSelectedFree
+                          ? "Free preview paper"
+                          : "Included with active paid pass"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5 shrink-0 text-[#141414]/45 dark:text-[#F4F3EF]/45" />
+                      <span>Coming soon — this shift has not been uploaded yet.</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -338,7 +391,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
         <div className="glass-panel-strong rounded-[26px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              Ready to Launch
+              {isSelectedAvailable ? "Ready to Launch" : "Paper Coming Soon"}
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
               {exam} · {year} ({selectedShiftOption?.dateLabel ?? shift}{" "}
@@ -355,28 +408,35 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 
           <motion.button
             type="button"
+            disabled={!isSelectedAvailable}
             onClick={handleLaunch}
-            whileHover={reducedMotion ? undefined : { scale: 1.02 }}
-            whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+            whileHover={
+              reducedMotion || !isSelectedAvailable ? undefined : { scale: 1.02 }
+            }
+            whileTap={
+              reducedMotion || !isSelectedAvailable ? undefined : { scale: 0.96 }
+            }
             transition={PIECE_MOTION.tight}
-            className="px-6 py-3.5 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 transition cursor-pointer whitespace-nowrap shrink-0"
+            className={`px-6 py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 ${
+              isSelectedAvailable
+                ? "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
+                : "bg-black/10 dark:bg-white/10 text-[#141414]/45 dark:text-[#F4F3EF]/40 cursor-not-allowed"
+            }`}
           >
-            <Play className="w-4 h-4 fill-current" />
-            <span>Start CBT Exam</span>
+            {isSelectedAvailable ? (
+              <>
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start CBT Exam</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-4 h-4" />
+                <span>Coming soon</span>
+              </>
+            )}
           </motion.button>
         </div>
       </div>
-
-      <PaperVerifierModal
-        isOpen={showVerifier}
-        onClose={() => setShowVerifier(false)}
-        exam={exam}
-        year={year}
-        shift={shift}
-        onSaved={() => setCustomRefreshTick((t) => t + 1)}
-        onLaunchVerified={handleLaunch}
-        reducedMotion={reducedMotion}
-      />
     </motion.section>
   );
 };

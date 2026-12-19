@@ -1,4 +1,5 @@
 {
+  "storagePolicy": "No exam papers, question images, or answer keys may be stored in Firestore. All paper content resides exclusively in private Cloudflare R2 (bucket: lockin-papers, binding: PAPERS) behind /api/paper and /api/paper/score.",
   "entities": {
     "UserProfile": {
       "title": "UserProfile",

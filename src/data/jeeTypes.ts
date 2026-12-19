@@ -79,6 +79,9 @@ export interface ShiftOption {
   sessionLabel: string;
   shiftLabel: string;
   slugOverride?: string;
+  available?: boolean;
+  free?: boolean;
+  paperIdOverride?: string;
 }
 
 export type PaletteStatus =
@@ -106,7 +109,10 @@ export interface TestConfig {
   timed: boolean;
   durationMinutes: number; // 1 to 180
   numericalLimitPerSubject?: number | null;
-  paperSource?: "official-json" | "sample-bank" | "custom-verified";
+  paperSource?: "official-json" | "sample-bank" | "custom-verified" | "r2-gated";
+  gatedPaperId?: string;
+  totalPrinted?: number;
+  markingLabel?: string;
 }
 
 export interface TestAttemptRecord {

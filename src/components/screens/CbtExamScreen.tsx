@@ -25,6 +25,11 @@ import {
 } from "../../data/jeeTypes";
 import { FlipCard } from "../swiftpieces/FlipCard";
 import { PIECE_MOTION } from "../swiftpieces/motion";
+import { ProtectedQuestionImage } from "../ProtectedQuestionImage";
+import {
+  GatedPaperMeta,
+  GatedQuestionPublic,
+} from "../../data/gatedPapers";
 
 interface CbtExamScreenProps {
   config: TestConfig;
@@ -37,6 +42,13 @@ interface CbtExamScreenProps {
   ) => void;
   onExit: () => void;
   reducedMotion?: boolean;
+  gatedMeta?: GatedPaperMeta | null;
+  gatedQuestions?: GatedQuestionPublic[];
+  gatedLoadingPhy?: boolean;
+  gatedLoadingSubjects?: SubjectName[];
+  gatedError?: string | null;
+  userWatermark?: string;
+  isSubmittingGated?: boolean;
 }
 
 function formatClock(totalSec: number): string {
@@ -71,12 +83,55 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   onSubmitTest,
   onExit,
   reducedMotion = false,
+  gatedMeta = null,
+  gatedQuestions = [],
+  gatedLoadingPhy = false,
+  gatedLoadingSubjects = [],
+  gatedError = null,
+  userWatermark = "",
+  isSubmittingGated = false,
 }) => {
-  const safeQuestions = useMemo(
-    () => (Array.isArray(questions) ? questions : []),
-    [questions]
-  );
+  const isGatedMode = config.paperSource === "r2-gated";
+
+  // Map gated public questions into uniform JeeQuestion view objects in memory only
+  const safeQuestions = useMemo<JeeQuestion[]>(() => {
+    if (isGatedMode) {
+      return (Array.isArray(gatedQuestions) ? gatedQuestions : []).map((gq) => ({
+        id: gq.id,
+        exam: config.exam,
+        year: config.year,
+        shift: config.shift,
+        subject: gq.subject,
+        chapter: gq.chapter || `Section ${gq.section}`,
+        kind:
+          gq.type === "num"
+            ? "numeric"
+            : gq.type === "multi"
+            ? "multi"
+            : "single",
+        section: gq.section === "B" ? "B" : "A",
+        difficulty: "Moderate",
+        marksCorrect: gq.marksCorrect,
+        marksWrong: gq.marksWrong,
+        imageUrl: gq.img,
+        prompt: "",
+        options:
+          gq.type === "num"
+            ? undefined
+            : ["Option A", "Option B", "Option C", "Option D"],
+        formulaHintTitle: "",
+        formulaHint: "",
+        solution: "",
+      }));
+    }
+    return Array.isArray(questions) ? questions : [];
+  }, [isGatedMode, gatedQuestions, questions, config.exam, config.year, config.shift]);
+
   const safeBookmarkedIds = Array.isArray(bookmarkedIds) ? bookmarkedIds : [];
+  const expectedPaletteCount =
+    isGatedMode && config.subject === "All" && gatedMeta?.questionCount
+      ? Math.max(gatedMeta.questionCount, safeQuestions.length)
+      : safeQuestions.length;
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [responses, setResponses] = useState<Record<string, QuestionResponse>>(
@@ -176,10 +231,28 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     return counts;
   }, [safeQuestions, responses]);
 
+  // Prefetch decode of ONLY the next 3 question images in memory (never other papers)
+  useEffect(() => {
+    if (!isGatedMode || safeQuestions.length === 0) return;
+    for (let offset = 1; offset <= 3; offset++) {
+      const nextQ = safeQuestions[currentIndex + offset];
+      if (!nextQ?.imageUrl) continue;
+      const img = new Image();
+      img.src = nextQ.imageUrl;
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => undefined);
+      }
+    }
+  }, [isGatedMode, safeQuestions, currentIndex]);
+
   const totalAnsweredCount =
     paletteCounts.answered + paletteCounts.answeredMarked;
+  const isStillLoadingSubjects =
+    isGatedMode && (gatedLoadingPhy || gatedLoadingSubjects.length > 0);
   const allQuestionsAnswered =
-    safeQuestions.length > 0 && totalAnsweredCount >= safeQuestions.length;
+    !isStillLoadingSubjects &&
+    expectedPaletteCount > 0 &&
+    totalAnsweredCount >= expectedPaletteCount;
 
   useEffect(() => {
     if (!allQuestionsAnswered) {
@@ -244,6 +317,63 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       totalAttemptedInSubj,
     };
   }, [safeQuestions, currentSubject, currentQuestionId, responses]);
+
+  if (isGatedMode && gatedError && safeQuestions.length === 0) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+        <div className="glass-panel-strong rounded-[26px] p-8 space-y-3">
+          <p className="text-base font-bold text-[#141414] dark:text-[#F4F3EF]">
+            {gatedError}
+          </p>
+          <button
+            type="button"
+            onClick={onExit}
+            className="mt-2 px-5 py-2.5 rounded-xl bg-[#2E8BFF] text-white text-sm font-semibold cursor-pointer"
+          >
+            Back to Paper Setup
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isGatedMode && (gatedLoadingPhy || safeQuestions.length === 0)) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 xl:col-span-9 glass-panel-strong rounded-[26px] p-6 sm:p-8 space-y-5 animate-pulse">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
+            <div className="h-7 w-40 rounded-lg bg-black/10 dark:bg-white/10" />
+            <div className="h-6 w-28 rounded-lg bg-black/10 dark:bg-white/10" />
+          </div>
+          <div className="h-64 sm:h-80 w-full rounded-2xl bg-black/8 dark:bg-white/8" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-12 rounded-xl bg-black/8 dark:bg-white/10"
+              />
+            ))}
+          </div>
+          <p className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+            Loading Physics questions securely…
+          </p>
+        </div>
+        <div className="hidden lg:block lg:col-span-4 xl:col-span-3 glass-panel-strong rounded-[26px] p-5 space-y-4 animate-pulse">
+          <div className="h-5 w-32 rounded bg-black/10 dark:bg-white/10" />
+          <div className="grid grid-cols-5 gap-2">
+            {Array.from({
+              length: Math.max(6, Math.min(25, expectedPaletteCount || 6)),
+            }).map((_, i) => (
+              <div
+                key={i}
+                className="h-10 rounded-xl bg-black/8 dark:bg-white/10"
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentQuestion) {
     return (
@@ -404,22 +534,26 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 {config.subject === "All"
                   ? "Physics · Chemistry · Mathematics"
                   : config.subject}{" "}
-                · {safeQuestions.length} Questions
+                · {expectedPaletteCount} Questions
               </span>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                  config.paperSource === "official-json" ||
-                  config.paperSource === "custom-verified"
-                    ? "bg-[#00C4A7]/18 text-[#00C4A7]"
-                    : "bg-black/8 dark:bg-white/10 text-[#141414]/65 dark:text-[#F4F3EF]/65"
-                }`}
-              >
-                {config.paperSource === "official-json"
-                  ? "Official Shift JSON"
-                  : config.paperSource === "custom-verified"
-                  ? "Verified Imported JSON"
-                  : "Sample Archive Bank"}
-              </span>
+              {isGatedMode ? (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#00C4A7]/18 text-[#00C4A7]">
+                  {gatedMeta?.free ? "Free Preview" : "Official Paper"}
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#00C4A7]/18 text-[#00C4A7]">
+                  {config.paperSource === "official-json"
+                    ? "Official Shift JSON"
+                    : config.paperSource === "custom-verified"
+                    ? "Verified Imported JSON"
+                    : "Practice Bank"}
+                </span>
+              )}
+              {isGatedMode && gatedLoadingSubjects.length > 0 && (
+                <span className="text-[11px] font-semibold text-[#2E8BFF]">
+                  Loading {gatedLoadingSubjects.join(" & ")}…
+                </span>
+              )}
             </div>
           </div>
 
@@ -519,7 +653,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono-num text-sm font-bold px-3 py-1 rounded-lg bg-[#2E8BFF]/15 text-[#2E8BFF]">
-                    Question {currentIndex + 1} of {safeQuestions.length}
+                    Question {currentIndex + 1} of {expectedPaletteCount}
                   </span>
                   {currentQuestion.section && (
                     <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]">
@@ -535,13 +669,13 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     {currentQuestion.kind === "single"
                       ? "Single Choice MCQ"
                       : currentQuestion.kind === "multi"
-                      ? "Multiple Correct (JEE Adv)"
+                      ? "Multiple Correct (Select all that apply)"
                       : "Numerical Value"}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {!config.timed && (
+                  {!config.timed && !isGatedMode && (
                     <button
                       type="button"
                       onClick={() => setShowHintCard((v) => !v)}
@@ -576,21 +710,30 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 </div>
               </div>
 
-              {/* Question Statement */}
-              <p className="text-base sm:text-lg font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed">
-                {currentQuestion.prompt}
-              </p>
-
-              {/* Optional Official Diagram / Figure */}
-              {currentQuestion.imageUrl && (
-                <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">
-                  <img
-                    src={currentQuestion.imageUrl}
-                    alt={`Figure for Question ${currentIndex + 1}`}
-                    className="max-h-64 w-auto object-contain rounded-lg"
-                  />
-                </div>
+              {/* Question Statement (text mode) */}
+              {!isGatedMode && currentQuestion.prompt && (
+                <p className="text-base sm:text-lg font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed">
+                  {currentQuestion.prompt}
+                </p>
               )}
+
+              {/* Question Image (watermarked & protected in gated R2 mode) */}
+              {currentQuestion.imageUrl &&
+                (isGatedMode ? (
+                  <ProtectedQuestionImage
+                    src={currentQuestion.imageUrl}
+                    alt={`Question ${currentIndex + 1} (${currentQuestion.subject})`}
+                    watermarkText={userWatermark}
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">
+                    <img
+                      src={currentQuestion.imageUrl}
+                      alt={`Figure for Question ${currentIndex + 1}`}
+                      className="max-h-64 w-auto object-contain rounded-lg"
+                    />
+                  </div>
+                ))}
 
               {/* Optional Untimed Formula Hint FlipCard */}
               {showHintCard && !config.timed && (
@@ -698,6 +841,35 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     >
                       Clear
                     </button>
+                  </div>
+                </div>
+              ) : isGatedMode ? (
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                    {currentQuestion.kind === "multi"
+                      ? "Select one or more options:"
+                      : "Select your answer:"}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {["A", "B", "C", "D"].map((letter, idx) => {
+                      const selected = currentResp.selectedIndices.includes(idx);
+                      return (
+                        <motion.button
+                          key={letter}
+                          type="button"
+                          onClick={() => toggleOption(idx)}
+                          whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+                          transition={PIECE_MOTION.tight}
+                          className={`h-12 rounded-2xl border font-mono-num text-base font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                            selected
+                              ? "bg-[#2E8BFF] border-[#2E8BFF] text-white shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
+                              : "bg-white/65 dark:bg-white/6 border-black/12 dark:border-white/15 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55"
+                          }`}
+                        >
+                          <span>{letter}</span>
+                        </motion.button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
@@ -854,6 +1026,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 </button>
               );
             })}
+            {expectedPaletteCount > safeQuestions.length &&
+              Array.from({
+                length: expectedPaletteCount - safeQuestions.length,
+              }).map((_, extraIdx) => (
+                <div
+                  key={`pending-${extraIdx}`}
+                  aria-label="Loading question"
+                  className="h-10 rounded-xl bg-black/5 dark:bg-white/6 border border-dashed border-black/15 dark:border-white/15 animate-pulse flex items-center justify-center font-mono-num text-[11px] text-[#141414]/35 dark:text-[#F4F3EF]/35"
+                >
+                  {safeQuestions.length + extraIdx + 1}
+                </div>
+              ))}
           </div>
 
           <button
@@ -945,14 +1129,19 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={isSubmittingGated}
                   onClick={() => {
                     setShowSubmitModal(false);
                     onSubmitTest(responses, elapsedSeconds);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-[#00C4A7] text-[#141414] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#00C4A7] text-[#141414] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirm & View Report</span>
+                  <span>
+                    {isSubmittingGated
+                      ? "Grading…"
+                      : "Confirm & View Report"}
+                  </span>
                 </button>
               </div>
             </motion.div>

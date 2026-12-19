@@ -20,6 +20,12 @@ import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
 import { RingBreakdown, RingSlice } from "../swiftpieces/RingBreakdown";
 import { PIECE_MOTION } from "../swiftpieces/motion";
 import { EstimatedPercentileCard } from "./EstimatedPercentileCard";
+import { ProtectedQuestionImage } from "../ProtectedQuestionImage";
+import {
+  GatedQuestionPublic,
+  GatedScoredPaperPayload,
+  buildGatedQuestionKey,
+} from "../../data/gatedPapers";
 
 interface AnalyticsReportScreenProps {
   config: TestConfig;
@@ -31,6 +37,9 @@ interface AnalyticsReportScreenProps {
   onRetake: () => void;
   onBackHome: () => void;
   reducedMotion?: boolean;
+  gatedScoreResult?: GatedScoredPaperPayload | null;
+  gatedQuestions?: GatedQuestionPublic[];
+  userWatermark?: string;
 }
 
 export function evaluateQuestion(
@@ -106,6 +115,9 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
   onRetake,
   onBackHome,
   reducedMotion = false,
+  gatedScoreResult = null,
+  gatedQuestions = [],
+  userWatermark = "",
 }) => {
   const [chartMode, setChartMode] = useState<"accuracy" | "subject">(
     "accuracy"
@@ -120,8 +132,64 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
   );
   const safeResponses = responses ?? {};
   const safeBookmarkedIds = Array.isArray(bookmarkedIds) ? bookmarkedIds : [];
+  const isGatedReport = Boolean(gatedScoreResult);
 
   const stats = useMemo(() => {
+    if (gatedScoreResult) {
+      const imageByKey = new Map<string, string>();
+      (Array.isArray(gatedQuestions) ? gatedQuestions : []).forEach((gq) => {
+        imageByKey.set(gq.id, gq.img);
+      });
+
+      const evaluated = gatedScoreResult.results.map((r) => {
+        const id = buildGatedQuestionKey(r.subject, r.n);
+        const q: JeeQuestion = {
+          id,
+          exam: gatedScoreResult.exam,
+          year: gatedScoreResult.year,
+          shift: gatedScoreResult.shift,
+          subject: r.subject,
+          chapter: r.chapter || `Section ${r.section}`,
+          kind:
+            r.type === "num"
+              ? "numeric"
+              : r.type === "multi"
+              ? "multi"
+              : "single",
+          section: r.section === "B" ? "B" : "A",
+          difficulty: "Moderate",
+          marksCorrect: r.maxMarks,
+          marksWrong: r.status === "incorrect" ? r.marks : -1,
+          imageUrl: imageByKey.get(id),
+          prompt: "",
+          formulaHintTitle: "",
+          formulaHint: "",
+          solution: "",
+        };
+        return {
+          question: q,
+          response: safeResponses[id],
+          status: r.status,
+          marks: r.marks,
+          isPartial: false,
+          isBonus: Boolean(r.isBonus),
+          serverUserAnswer: r.userAnswer,
+          serverCorrectAnswer: r.correctAnswer,
+        };
+      });
+
+      return {
+        correct: gatedScoreResult.correctCount,
+        incorrect: gatedScoreResult.incorrectCount,
+        unattempted: gatedScoreResult.unattemptedCount,
+        totalScore: gatedScoreResult.totalScore,
+        maxScore: gatedScoreResult.maxScore,
+        accuracyPercent: gatedScoreResult.accuracyPercent,
+        subjectStats: gatedScoreResult.subjectSummary,
+        evaluated,
+      };
+    }
+
     let correct = 0;
     let incorrect = 0;
     let unattempted = 0;
@@ -154,7 +222,13 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
         if (res.status === "correct") bucket.correct++;
       }
 
-      return { question: q, response: resp, ...res };
+      return {
+        question: q,
+        response: resp,
+        ...res,
+        serverUserAnswer: undefined as string | undefined,
+        serverCorrectAnswer: undefined as string | undefined,
+      };
     });
 
     const attempted = correct + incorrect;
@@ -171,7 +245,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
       subjectStats,
       evaluated,
     };
-  }, [safeQuestions, safeResponses]);
+  }, [gatedScoreResult, gatedQuestions, safeQuestions, safeResponses]);
 
   const accuracySlices: RingSlice[] = [
     {
@@ -412,7 +486,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           <div className="flex items-center gap-1.5 p-1 rounded-xl glass-panel">
             {(
               [
-                { id: "all", label: `All (${safeQuestions.length})` },
+                { id: "all", label: `All (${stats.evaluated.length})` },
                 { id: "correct", label: `Correct (${stats.correct})` },
                 { id: "incorrect", label: `Incorrect (${stats.incorrect})` },
                 {
@@ -438,8 +512,41 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
         </div>
 
         {filteredReview.map(
-          ({ question: q, response, status, marks, isPartial, isBonus }, idx) => {
+          (
+            {
+              question: q,
+              response,
+              status,
+              marks,
+              isPartial,
+              isBonus,
+              serverUserAnswer,
+              serverCorrectAnswer,
+            },
+            idx
+          ) => {
           const isBookmarked = safeBookmarkedIds.includes(q.id);
+          const displayUserAnswer =
+            serverUserAnswer !== undefined
+              ? serverUserAnswer === "Unattempted"
+                ? "—"
+                : serverUserAnswer
+              : q.kind === "numeric"
+              ? response?.numericValue.trim() || "—"
+              : response?.selectedIndices.length
+              ? response.selectedIndices
+                  .map((i) => String.fromCharCode(65 + i))
+                  .join(", ")
+              : "—";
+          const displayCorrectAnswer =
+            serverCorrectAnswer !== undefined
+              ? serverCorrectAnswer
+              : q.kind === "numeric"
+              ? q.correctNumeric
+              : q.correctIndices
+                  ?.map((i) => String.fromCharCode(65 + i))
+                  .join(", ");
+
           return (
             <div
               key={q.id}
@@ -498,20 +605,30 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                 </button>
               </div>
 
-              <p className="text-sm sm:text-base font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed">
-                {q.prompt}
-              </p>
-
-              {q.imageUrl && (
-                <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">
-                  <img
-                    src={q.imageUrl}
-                    alt={`Diagram for ${q.subject} Q${idx + 1}`}
-                    loading="lazy"
-                    className="max-h-64 w-auto object-contain rounded-lg"
-                  />
-                </div>
+              {!isGatedReport && q.prompt && (
+                <p className="text-sm sm:text-base font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed">
+                  {q.prompt}
+                </p>
               )}
+
+              {q.imageUrl &&
+                (isGatedReport ? (
+                  <ProtectedQuestionImage
+                    src={q.imageUrl}
+                    alt={`Question ${idx + 1} (${q.subject})`}
+                    watermarkText={userWatermark}
+                    maxHeightClassName="max-h-72"
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">
+                    <img
+                      src={q.imageUrl}
+                      alt={`Diagram for ${q.subject} Q${idx + 1}`}
+                      loading="lazy"
+                      className="max-h-64 w-auto object-contain rounded-lg"
+                    />
+                  </div>
+                ))}
 
               {/* Highlighted & Generously Spaced Answer Comparison */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-1">
@@ -536,13 +653,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                         : "text-[#141414]/60 dark:text-[#F4F3EF]/60"
                     }`}
                   >
-                    {q.kind === "numeric"
-                      ? response?.numericValue.trim() || "—"
-                      : response?.selectedIndices.length
-                      ? response.selectedIndices
-                          .map((i) => String.fromCharCode(65 + i))
-                          .join(", ")
-                      : "—"}
+                    {displayUserAnswer}
                   </span>
                 </div>
 
@@ -551,40 +662,38 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                     Correct Answer
                   </span>
                   <span className="font-mono-num text-base sm:text-lg font-extrabold text-[#00C4A7]">
-                    {q.kind === "numeric"
-                      ? q.correctNumeric
-                      : q.correctIndices
-                          ?.map((i) => String.fromCharCode(65 + i))
-                          .join(", ")}
+                    {displayCorrectAnswer || "—"}
                   </span>
                 </div>
               </div>
 
-              <FlipCard
-                showHintPill={false}
-                reducedMotion={reducedMotion}
-                className="w-full h-[142px]"
-                front={
-                  <div className="w-full h-full bg-[#2E8BFF] text-white p-5 flex flex-col justify-center">
-                    <div className="text-[11px] font-bold uppercase tracking-wider opacity-80">
-                      Step-by-Step Solution (Tap to flip for Formula)
+              {!isGatedReport && q.solution && (
+                <FlipCard
+                  showHintPill={false}
+                  reducedMotion={reducedMotion}
+                  className="w-full h-[142px]"
+                  front={
+                    <div className="w-full h-full bg-[#2E8BFF] text-white p-5 flex flex-col justify-center">
+                      <div className="text-[11px] font-bold uppercase tracking-wider opacity-80">
+                        Step-by-Step Solution (Tap to flip for Formula)
+                      </div>
+                      <div className="mt-1 text-sm font-medium leading-relaxed">
+                        {q.solution}
+                      </div>
                     </div>
-                    <div className="mt-1 text-sm font-medium leading-relaxed">
-                      {q.solution}
+                  }
+                  back={
+                    <div className="w-full h-full bg-[#FFC21A] text-[#141414] p-5 flex flex-col justify-center">
+                      <div className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                        Formula Card · {q.formulaHintTitle}
+                      </div>
+                      <div className="mt-1 font-mono-num text-sm font-semibold">
+                        {q.formulaHint}
+                      </div>
                     </div>
-                  </div>
-                }
-                back={
-                  <div className="w-full h-full bg-[#FFC21A] text-[#141414] p-5 flex flex-col justify-center">
-                    <div className="text-[11px] font-bold uppercase tracking-wider opacity-75">
-                      Formula Card · {q.formulaHintTitle}
-                    </div>
-                    <div className="mt-1 font-mono-num text-sm font-semibold">
-                      {q.formulaHint}
-                    </div>
-                  </div>
-                }
-              />
+                  }
+                />
+              )}
             </div>
           );
         })}

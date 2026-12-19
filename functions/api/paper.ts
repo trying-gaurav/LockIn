@@ -1,0 +1,78 @@
+import {
+  PaperEdgeEnv,
+  PaperMeta,
+  PaperSubjectFileRaw,
+  buildR2Key,
+  enforceOptionalRateLimit,
+  isValidPaperId,
+  isValidPaperPart,
+  privateJsonResponse,
+  stripAnswersFromSubject,
+  verifyPaidPassAccess,
+} from "../../shared/paperGate";
+import { jsonResponse } from "../../shared/razorpayEdge";
+
+interface PaperContext {
+  request: Request;
+  env: PaperEdgeEnv;
+}
+
+export async function onRequestGet(context: PaperContext): Promise<Response> {
+  const url = new URL(context.request.url);
+  const id = (url.searchParams.get("id") || "").trim();
+  const part = (url.searchParams.get("part") || "").trim();
+
+  if (!isValidPaperId(id) || !isValidPaperPart(part)) {
+    return jsonResponse({ error: "invalid_request" }, 400);
+  }
+
+  const bucket = context.env.PAPERS;
+  if (!bucket || typeof bucket.get !== "function") {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+
+  // Always check meta.json first to determine existence & free flag
+  const metaObj = await bucket.get(buildR2Key(id, "meta")).catch(() => null);
+  if (!metaObj) {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+
+  let meta: PaperMeta;
+  try {
+    meta = await metaObj.json<PaperMeta>();
+  } catch {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+
+  const isFree = Boolean(meta?.free);
+
+  if (!isFree) {
+    const access = await verifyPaidPassAccess(context.request, context.env);
+    if (!access.allowed) {
+      return jsonResponse({ error: "pass_required" }, 403);
+    }
+
+    const rateLimitRes = await enforceOptionalRateLimit(context.env, access.userId);
+    if (rateLimitRes) return rateLimitRes;
+  }
+
+  if (part === "meta") {
+    return privateJsonResponse(meta, 200);
+  }
+
+  const subjectObj = await bucket.get(buildR2Key(id, part)).catch(() => null);
+  if (!subjectObj) {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+
+  let rawSubject: PaperSubjectFileRaw;
+  try {
+    rawSubject = await subjectObj.json<PaperSubjectFileRaw>();
+  } catch {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+
+  // Strip all answer keys before sending questions to the browser
+  const sanitized = stripAnswersFromSubject(rawSubject);
+  return privateJsonResponse(sanitized, 200);
+}

@@ -6,6 +6,19 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 1a. Explicit Deny: Exam papers, questions, and answer keys live exclusively in private Cloudflare R2 (env.PAPERS)
+    match /papers/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /questions/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /answerKeys/{document=**} {
+      allow read, write: if false;
+    }
+
     // 2. Hardened Global Helpers
     function incoming() {
       return request.resource.data;
