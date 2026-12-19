@@ -226,6 +226,8 @@ function extractSingleOptionValue(opt: unknown): string {
       opt.imageUrl ??
       opt.image_url ??
       opt.file ??
+      opt.path ??
+      opt.src ??
       opt.value ??
       opt.label ??
       "";
@@ -237,7 +239,22 @@ function extractSingleOptionValue(opt: unknown): string {
 
 function normalizeRawOptions(item: Record<string, unknown>): string[] | undefined {
   const listSource =
-    item.options ?? item.opts ?? item.choices ?? item.alternatives;
+    item.options ??
+    item.opts ??
+    item.choices ??
+    item.alternatives ??
+    item.option_list ??
+    item.optionList ??
+    item.option_images ??
+    item.optionImages ??
+    item.opt_images ??
+    item.optImages ??
+    item.opt_imgs ??
+    item.optionImgs ??
+    item.option_texts ??
+    item.optionTexts ??
+    item.opt_texts ??
+    item.optTexts;
 
   if (Array.isArray(listSource)) {
     const cleaned = listSource.map(extractSingleOptionValue);
@@ -246,10 +263,10 @@ function normalizeRawOptions(item: Record<string, unknown>): string[] | undefine
     }
   } else if (isPlainRecord(listSource)) {
     const keys = [
-      ["A", "a", "1", "optA", "optionA"],
-      ["B", "b", "2", "optB", "optionB"],
-      ["C", "c", "3", "optC", "optionC"],
-      ["D", "d", "4", "optD", "optionD"],
+      ["A", "a", "1", "optA", "opt_a", "optionA", "option_a", "option1", "option_1"],
+      ["B", "b", "2", "optB", "opt_b", "optionB", "option_b", "option2", "option_2"],
+      ["C", "c", "3", "optC", "opt_c", "optionC", "option_c", "option3", "option_3"],
+      ["D", "d", "4", "optD", "opt_d", "optionD", "option_d", "option4", "option_4"],
     ];
     const mapped: string[] = [];
     for (const group of keys) {
@@ -265,12 +282,12 @@ function normalizeRawOptions(item: Record<string, unknown>): string[] | undefine
     if (mapped.length > 0) return mapped;
   }
 
-  // Flat keys: optionA..optionD, optA..optD, option_a..option_d, option_1..option_4, A..D
+  // Flat keys: optionA..optionD, optA..optD, opt_a..opt_d, option_a..option_d, option_1..option_4, A..D
   const flatGroups = [
-    ["optionA", "optA", "option_a", "option_1", "option1", "A", "a"],
-    ["optionB", "optB", "option_b", "option_2", "option2", "B", "b"],
-    ["optionC", "optC", "option_c", "option_3", "option3", "C", "c"],
-    ["optionD", "optD", "option_d", "option_4", "option4", "D", "d"],
+    ["optionA", "optA", "opt_a", "option_a", "option_1", "option1", "opt1", "opt_1", "A", "a"],
+    ["optionB", "optB", "opt_b", "option_b", "option_2", "option2", "opt2", "opt_2", "B", "b"],
+    ["optionC", "optC", "opt_c", "option_c", "option_3", "option3", "opt3", "opt_3", "C", "c"],
+    ["optionD", "optD", "opt_d", "option_d", "option_4", "option4", "opt4", "opt_4", "D", "d"],
   ];
   const flat: string[] = [];
   for (const group of flatGroups) {

@@ -93,68 +93,68 @@ export async function onRequestGet(context: ManifestContext): Promise<Response> 
     return publicManifestResponse([]);
   }
 
-  // Fast path: prebuilt manifest.json at R2 root (1 Class B read)
+  const byId = new Map<string, ManifestEntry>();
+
+  // Load prebuilt manifest.json at R2 root if present
   const rootManifest = await bucket.get("manifest.json").catch(() => null);
   if (rootManifest) {
     try {
       const parsed = await rootManifest.json();
-      const entries = parseManifestEntries(parsed);
-      if (entries.length > 0) {
-        return publicManifestResponse(entries);
+      for (const entry of parseManifestEntries(parsed)) {
+        byId.set(entry.id, entry);
       }
     } catch {
-      // Fall through to auto-discovery
+      // Ignore malformed manifest.json and rely on auto-discovery
     }
   }
 
-  if (typeof bucket.list !== "function") {
-    return publicManifestResponse([]);
-  }
-
-  const metaKeys: string[] = [];
-  for (const prefix of ["main/", "advanced/"]) {
-    let cursor: string | undefined;
-    for (let page = 0; page < 10; page++) {
-      const listed = await bucket
-        .list({ prefix, cursor, limit: 1000 })
-        .catch(() => null);
-      if (!listed || !Array.isArray(listed.objects)) break;
-      for (const obj of listed.objects) {
-        if (typeof obj?.key === "string" && obj.key.endsWith("/meta.json")) {
-          const paperId = obj.key.slice(0, -"/meta.json".length);
-          if (PAPER_ID_REGEX.test(paperId)) {
-            metaKeys.push(obj.key);
+  if (typeof bucket.list === "function") {
+    const metaKeys: string[] = [];
+    for (const prefix of ["main/", "advanced/"]) {
+      let cursor: string | undefined;
+      for (let page = 0; page < 10; page++) {
+        const listed = await bucket
+          .list({ prefix, cursor, limit: 1000 })
+          .catch(() => null);
+        if (!listed || !Array.isArray(listed.objects)) break;
+        for (const obj of listed.objects) {
+          if (typeof obj?.key === "string" && obj.key.endsWith("/meta.json")) {
+            const paperId = obj.key.slice(0, -"/meta.json".length);
+            if (PAPER_ID_REGEX.test(paperId) && !byId.has(paperId)) {
+              metaKeys.push(obj.key);
+            }
           }
         }
+        if (!listed.truncated || !listed.cursor) break;
+        cursor = listed.cursor;
       }
-      if (!listed.truncated || !listed.cursor) break;
-      cursor = listed.cursor;
+    }
+
+    // Cap concurrent R2 reads so edge latency stays low
+    const batchSize = 20;
+    for (let i = 0; i < metaKeys.length; i += batchSize) {
+      const batch = metaKeys.slice(i, i + batchSize);
+      const loaded = await Promise.all(
+        batch.map(async (key) => {
+          const paperId = key.slice(0, -"/meta.json".length);
+          const obj = await bucket.get(key).catch(() => null);
+          if (!obj) return null;
+          try {
+            const meta = await obj.json<Partial<PaperMeta>>();
+            return toManifestEntry(paperId, meta);
+          } catch {
+            return null;
+          }
+        })
+      );
+      for (const entry of loaded) {
+        if (entry) byId.set(entry.id, entry);
+      }
     }
   }
 
-  // Cap concurrent R2 reads so edge latency stays low
-  const results: ManifestEntry[] = [];
-  const batchSize = 20;
-  for (let i = 0; i < metaKeys.length; i += batchSize) {
-    const batch = metaKeys.slice(i, i + batchSize);
-    const loaded = await Promise.all(
-      batch.map(async (key) => {
-        const paperId = key.slice(0, -"/meta.json".length);
-        const obj = await bucket.get(key).catch(() => null);
-        if (!obj) return null;
-        try {
-          const meta = await obj.json<Partial<PaperMeta>>();
-          return toManifestEntry(paperId, meta);
-        } catch {
-          return null;
-        }
-      })
-    );
-    for (const entry of loaded) {
-      if (entry) results.push(entry);
-    }
-  }
-
-  results.sort((a, b) => b.year - a.year || a.id.localeCompare(b.id));
+  const results = Array.from(byId.values()).sort(
+    (a, b) => b.year - a.year || a.id.localeCompare(b.id)
+  );
   return publicManifestResponse(results);
 }
