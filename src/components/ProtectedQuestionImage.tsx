@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { auth } from "../lib/firebase";
+import { getAuth } from "firebase/auth";
 
 interface ProtectedQuestionImageProps {
   src: string;
@@ -39,7 +39,13 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
 
       try {
         const headers: Record<string, string> = {};
-        const currentUser = auth?.currentUser;
+        let currentUser = null;
+        try {
+          currentUser = getAuth().currentUser;
+        } catch {
+          currentUser = null;
+        }
+
         if (currentUser) {
           const idToken = await currentUser.getIdToken();
           if (idToken) {
