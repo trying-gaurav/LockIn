@@ -558,15 +558,43 @@ function getFirestoreFieldValue(field: Record<string, unknown> | undefined): unk
   return undefined;
 }
 
+const PASS_CACHE_TTL_MS = 60_000;
+const MAX_PASS_CACHE_ENTRIES = 500;
+const positivePassCache = new Map<string, number>();
+
+async function hashPassCacheKey(uid: string, token: string): Promise<string> {
+  try {
+    const data = new TextEncoder().encode(`${uid}\n${token}`);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    const bytes = new Uint8Array(digest);
+    let hex = "";
+    for (let i = 0; i < bytes.length; i++) {
+      hex += bytes[i].toString(16).padStart(2, "0");
+    }
+    return hex;
+  } catch {
+    return `${uid}:${token.length}`;
+  }
+}
+
 /**
  * Verifies active paid pass entitlement server-side via Firestore REST API using
  * the user's own Firebase ID token (zero service account / Admin SDK needed).
+ * Positive results are briefly cached in isolate memory (60s) keyed by SHA-256
+ * of uid + token so rapid question image switches avoid redundant REST calls.
  */
 async function checkFirestoreActivePass(
   uid: string,
   firebaseIdToken: string,
   env: PaperEdgeEnv
 ): Promise<boolean> {
+  const now = Date.now();
+  const cacheKey = await hashPassCacheKey(uid, firebaseIdToken);
+  const cachedExpiry = positivePassCache.get(cacheKey);
+  if (cachedExpiry && cachedExpiry > now) {
+    return true;
+  }
+
   const projectId =
     typeof env.FIREBASE_PROJECT_ID === "string" && env.FIREBASE_PROJECT_ID.trim()
       ? env.FIREBASE_PROJECT_ID.trim()
@@ -597,13 +625,23 @@ async function checkFirestoreActivePass(
     const planTier = getFirestoreFieldValue(fields.planTier);
     const planExpiry = getFirestoreFieldValue(fields.planExpiry);
 
-    return (
+    const active =
       typeof planTier === "string" &&
       planTier !== "free_trial" &&
       typeof planExpiry === "number" &&
       Number.isFinite(planExpiry) &&
-      planExpiry > Date.now()
-    );
+      planExpiry > now;
+
+    if (active) {
+      if (positivePassCache.has(cacheKey)) positivePassCache.delete(cacheKey);
+      positivePassCache.set(cacheKey, Math.min(now + PASS_CACHE_TTL_MS, planExpiry));
+      while (positivePassCache.size > MAX_PASS_CACHE_ENTRIES) {
+        const oldest = positivePassCache.keys().next().value;
+        if (oldest === undefined) break;
+        positivePassCache.delete(oldest);
+      }
+    }
+    return active;
   } catch {
     return false;
   }

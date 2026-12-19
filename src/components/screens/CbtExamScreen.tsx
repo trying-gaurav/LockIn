@@ -25,7 +25,12 @@ import {
 } from "../../data/jeeTypes";
 import { FlipCard } from "../swiftpieces/FlipCard";
 import { PIECE_MOTION } from "../swiftpieces/motion";
-import { ProtectedQuestionImage } from "../ProtectedQuestionImage";
+import {
+  ProtectedQuestionImage,
+  clearProtectedImageCache,
+  isProtectedApiImageUrl,
+  prefetchProtectedImages,
+} from "../ProtectedQuestionImage";
 import {
   GatedAuthHeadersInput,
   GatedPaperMeta,
@@ -253,25 +258,91 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     return counts;
   }, [safeQuestions, responses]);
 
-  // Prefetch decode of ONLY the next 3 question images in memory (never other papers)
+  // Clear cached blob URLs when leaving the gated exam screen
+  useEffect(() => {
+    if (!isGatedMode) return;
+    return () => {
+      clearProtectedImageCache();
+    };
+  }, [isGatedMode]);
+
+  // Priority authenticated prefetch of nearby questions, option images, and subject tab starts
   useEffect(() => {
     if (!isGatedMode || safeQuestions.length === 0) return;
+
+    const collectQuestionImages = (q?: JeeQuestion): string[] => {
+      if (!q) return [];
+      const urls: string[] = [];
+      if (q.imageUrl) urls.push(q.imageUrl);
+      if (Array.isArray(q.options)) {
+        for (const opt of q.options) {
+          if (isImageOptionValue(opt)) urls.push(opt);
+        }
+      }
+      return urls;
+    };
+
+    const priorityUrls: string[] = [];
+    // Current question option images (if any)
+    priorityUrls.push(...collectQuestionImages(safeQuestions[currentIndex]).slice(1));
+    // Next 8 questions
+    for (let offset = 1; offset <= 8; offset++) {
+      priorityUrls.push(...collectQuestionImages(safeQuestions[currentIndex + offset]));
+    }
+    // Previous 2 questions
+    for (let offset = 1; offset <= 2; offset++) {
+      priorityUrls.push(...collectQuestionImages(safeQuestions[currentIndex - offset]));
+    }
+    // First 2 questions of each subject tab so tab switches feel instant
+    const seenBySubject: Record<string, number> = {};
+    for (const q of safeQuestions) {
+      const count = seenBySubject[q.subject] ?? 0;
+      if (count < 2) {
+        seenBySubject[q.subject] = count + 1;
+        priorityUrls.push(...collectQuestionImages(q));
+      }
+    }
+
+    const gatedPriority = priorityUrls.filter(isProtectedApiImageUrl);
+    if (gatedPriority.length > 0) {
+      prefetchProtectedImages(gatedPriority, getAuthHeaders, true);
+    }
+
+    // Legacy/non-gated image decode warmup
     for (let offset = 1; offset <= 3; offset++) {
       const nextQ = safeQuestions[currentIndex + offset];
-      if (!nextQ?.imageUrl) continue;
-      if (
-        nextQ.imageUrl.startsWith("/api/paper-image") ||
-        nextQ.imageUrl.includes("/api/paper-image?")
-      ) {
-        continue;
-      }
+      if (!nextQ?.imageUrl || isProtectedApiImageUrl(nextQ.imageUrl)) continue;
       const img = new Image();
       img.src = nextQ.imageUrl;
       if (typeof img.decode === "function") {
         img.decode().catch(() => undefined);
       }
     }
-  }, [isGatedMode, safeQuestions, currentIndex]);
+  }, [isGatedMode, safeQuestions, currentIndex, getAuthHeaders]);
+
+  // Gentle background warmup of the rest of the CURRENT paper so jumping to any palette number is instant
+  useEffect(() => {
+    if (!isGatedMode || safeQuestions.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const allUrls: string[] = [];
+      for (const q of safeQuestions) {
+        if (q.imageUrl && isProtectedApiImageUrl(q.imageUrl)) {
+          allUrls.push(q.imageUrl);
+        }
+        if (Array.isArray(q.options)) {
+          for (const opt of q.options) {
+            if (isImageOptionValue(opt) && isProtectedApiImageUrl(opt)) {
+              allUrls.push(opt);
+            }
+          }
+        }
+      }
+      if (allUrls.length > 0) {
+        prefetchProtectedImages(allUrls, getAuthHeaders, false);
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [isGatedMode, safeQuestions, getAuthHeaders]);
 
   const totalAnsweredCount =
     paletteCounts.answered + paletteCounts.answeredMarked;
@@ -682,16 +753,14 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             </div>
           </div>
 
-          {/* Question Card */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentQuestion.id}
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -10 }}
-              transition={PIECE_MOTION.responsive}
-              className="glass-panel-strong rounded-[26px] p-5 sm:p-7 space-y-6"
-            >
+          {/* Question Card (mounts immediately without exit blocking so cached images switch at 0ms) */}
+          <motion.div
+            key={currentQuestion.id}
+            initial={reducedMotion ? { opacity: 0.92 } : { opacity: 0.88, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.12, ease: "easeOut" }}
+            className="glass-panel-strong rounded-[26px] p-5 sm:p-7 space-y-6"
+          >
               {/* Question Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1048,8 +1117,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </AnimatePresence>
+          </motion.div>
         </div>
 
         {/* Right Question Navigator Palette */}

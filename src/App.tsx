@@ -913,54 +913,96 @@ export default function App() {
   };
 
   const firebaseAuthWaitedRef = useRef<string | null>(null);
+  const authHeadersCacheRef = useRef<{
+    uid: string;
+    headers: GatedAuthHeadersInput;
+    expiresAt: number;
+  } | null>(null);
+  const authHeadersInflightRef = useRef<Promise<GatedAuthHeadersInput> | null>(
+    null
+  );
 
   const getGatedAuthHeaders = useCallback(async (): Promise<GatedAuthHeadersInput> => {
-    let tokenToUse = authToken;
-    if (!tokenToUse && user) {
-      tokenToUse = await issueBackendSession(user);
+    const activeUid = user?.uid || "";
+    const now = Date.now();
+    const cached = authHeadersCacheRef.current;
+    if (
+      cached &&
+      cached.uid === activeUid &&
+      cached.expiresAt > now &&
+      (!authToken || cached.headers.authToken === authToken)
+    ) {
+      return cached.headers;
     }
-    let currentUser = auth.currentUser;
-    if (!currentUser && user && firebaseAuthWaitedRef.current !== user.uid) {
-      firebaseAuthWaitedRef.current = user.uid;
-      currentUser = await new Promise<FirebaseUser | null>((resolve) => {
-        let settled = false;
-        const timer = window.setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            unsub();
-            resolve(auth.currentUser || null);
-          }
-        }, 2500);
-        const unsub = onAuthStateChanged(
-          auth,
-          (fbUser) => {
-            if (!settled) {
-              settled = true;
-              window.clearTimeout(timer);
-              unsub();
-              resolve(fbUser);
-            }
-          },
-          () => {
-            if (!settled) {
-              settled = true;
-              window.clearTimeout(timer);
-              unsub();
-              resolve(null);
-            }
-          }
-        );
-      });
+
+    if (authHeadersInflightRef.current) {
+      return authHeadersInflightRef.current;
     }
-    let firebaseIdToken: string | null = null;
-    if (currentUser) {
-      try {
-        firebaseIdToken = await currentUser.getIdToken();
-      } catch {
-        firebaseIdToken = null;
+
+    const promise = (async (): Promise<GatedAuthHeadersInput> => {
+      let tokenToUse = authToken;
+      if (!tokenToUse && user) {
+        tokenToUse = await issueBackendSession(user);
       }
-    }
-    return { authToken: tokenToUse, firebaseIdToken };
+      let currentUser = auth.currentUser;
+      if (!currentUser && user && firebaseAuthWaitedRef.current !== user.uid) {
+        firebaseAuthWaitedRef.current = user.uid;
+        currentUser = await new Promise<FirebaseUser | null>((resolve) => {
+          let settled = false;
+          const timer = window.setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              unsub();
+              resolve(auth.currentUser || null);
+            }
+          }, 2500);
+          const unsub = onAuthStateChanged(
+            auth,
+            (fbUser) => {
+              if (!settled) {
+                settled = true;
+                window.clearTimeout(timer);
+                unsub();
+                resolve(fbUser);
+              }
+            },
+            () => {
+              if (!settled) {
+                settled = true;
+                window.clearTimeout(timer);
+                unsub();
+                resolve(null);
+              }
+            }
+          );
+        });
+      }
+      let firebaseIdToken: string | null = null;
+      if (currentUser) {
+        try {
+          firebaseIdToken = await currentUser.getIdToken(false);
+        } catch {
+          firebaseIdToken = null;
+        }
+      }
+      const headers: GatedAuthHeadersInput = {
+        authToken: tokenToUse,
+        firebaseIdToken,
+      };
+      if (tokenToUse || firebaseIdToken) {
+        authHeadersCacheRef.current = {
+          uid: activeUid,
+          headers,
+          expiresAt: Date.now() + 45_000,
+        };
+      }
+      return headers;
+    })().finally(() => {
+      authHeadersInflightRef.current = null;
+    });
+
+    authHeadersInflightRef.current = promise;
+    return promise;
   }, [authToken, user, issueBackendSession]);
 
   const handleStartTest = async (
@@ -1041,8 +1083,40 @@ export default function App() {
         setGatedQuestions(merged);
       };
 
-      // Load primary subject (`phy` for full mock) FIRST
+      // Load primary (`phy`) and secondary (`chem`, `math`) subjects in parallel
       const first = targetSubjects[0];
+      const rest = targetSubjects.slice(1);
+
+      const restPromise =
+        rest.length > 0
+          ? Promise.allSettled(
+              rest.map(async (item) => {
+                try {
+                  const payload = await fetchGatedPaperPart<GatedSubjectPayload>(
+                    paperId,
+                    item.part,
+                    authHeaders
+                  );
+                  if (gatedLoadIdRef.current !== runId) return;
+                  loadedByPart[item.part] = mapSubjectPayloadToQuestions(
+                    meta,
+                    payload,
+                    paperId
+                  );
+                  flushOrdered();
+                } catch {
+                  // Ignore secondary load errors cleanly
+                } finally {
+                  if (gatedLoadIdRef.current === runId) {
+                    setGatedLoadingSubjects((prev) =>
+                      prev.filter((s) => s !== item.subject)
+                    );
+                  }
+                }
+              })
+            )
+          : Promise.resolve();
+
       try {
         const firstPayload = await fetchGatedPaperPart<GatedSubjectPayload>(
           paperId,
@@ -1074,36 +1148,7 @@ export default function App() {
         return;
       }
 
-      // Load remaining subjects (`chem` and `math`) in background
-      const rest = targetSubjects.slice(1);
-      if (rest.length > 0) {
-        await Promise.allSettled(
-          rest.map(async (item) => {
-            try {
-              const payload = await fetchGatedPaperPart<GatedSubjectPayload>(
-                paperId,
-                item.part,
-                authHeaders
-              );
-              if (gatedLoadIdRef.current !== runId) return;
-              loadedByPart[item.part] = mapSubjectPayloadToQuestions(
-                meta,
-                payload,
-                paperId
-              );
-              flushOrdered();
-            } catch {
-              // Ignore secondary load errors cleanly
-            } finally {
-              if (gatedLoadIdRef.current === runId) {
-                setGatedLoadingSubjects((prev) =>
-                  prev.filter((s) => s !== item.subject)
-                );
-              }
-            }
-          })
-        );
-      }
+      await restPromise;
       return;
     }
 

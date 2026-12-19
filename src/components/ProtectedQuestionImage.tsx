@@ -10,8 +10,218 @@ interface ProtectedQuestionImageProps {
   getAuthHeaders?: () => Promise<GatedAuthHeadersInput>;
 }
 
-function isProtectedApiImageUrl(src: string): boolean {
+export function isProtectedApiImageUrl(src: string): boolean {
   return src.startsWith("/api/paper-image") || src.includes("/api/paper-image?");
+}
+
+const MAX_CACHE_ENTRIES = 140;
+const MAX_PREFETCH_CONCURRENCY = 4;
+const IMAGE_FETCH_TIMEOUT_MS = 20000;
+
+const imageBlobCache = new Map<string, string>();
+const inflightImageFetches = new Map<string, Promise<string>>();
+const prefetchQueue: string[] = [];
+const queuedPrefetchSet = new Set<string>();
+let activePrefetchCount = 0;
+
+function touchCacheEntry(src: string, blobUrl: string): void {
+  if (imageBlobCache.has(src)) {
+    imageBlobCache.delete(src);
+  }
+  imageBlobCache.set(src, blobUrl);
+
+  while (imageBlobCache.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = imageBlobCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestUrl = imageBlobCache.get(oldestKey);
+    imageBlobCache.delete(oldestKey);
+    if (oldestUrl && oldestUrl.startsWith("blob:")) {
+      try {
+        URL.revokeObjectURL(oldestUrl);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  }
+}
+
+export function getCachedProtectedImageUrl(src: string): string {
+  if (!src) return "";
+  if (!isProtectedApiImageUrl(src)) return src;
+  const cached = imageBlobCache.get(src);
+  if (!cached) return "";
+  // Refresh LRU recency
+  imageBlobCache.delete(src);
+  imageBlobCache.set(src, cached);
+  return cached;
+}
+
+export function clearProtectedImageCache(): void {
+  prefetchQueue.length = 0;
+  queuedPrefetchSet.clear();
+  for (const url of imageBlobCache.values()) {
+    if (url && url.startsWith("blob:")) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  }
+  imageBlobCache.clear();
+}
+
+class ImageLoadHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function fetchProtectedImageToCache(
+  src: string,
+  getAuthHeaders?: () => Promise<GatedAuthHeadersInput>,
+  priority: "high" | "low" = "high"
+): Promise<string> {
+  const cached = getCachedProtectedImageUrl(src);
+  if (cached) return Promise.resolve(cached);
+
+  const existing = inflightImageFetches.get(src);
+  if (existing) return existing;
+
+  const task = (async (): Promise<string> => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(
+      () => controller.abort(),
+      IMAGE_FETCH_TIMEOUT_MS
+    );
+
+    try {
+      const headers: Record<string, string> = {};
+      if (getAuthHeaders) {
+        const auth = await getAuthHeaders();
+        if (auth.authToken) {
+          headers.Authorization = `Bearer ${auth.authToken}`;
+        }
+        if (auth.firebaseIdToken) {
+          headers["X-Firebase-Id-Token"] = auth.firebaseIdToken;
+        }
+      }
+
+      const fetchInit: RequestInit & { priority?: "high" | "low" } = {
+        method: "GET",
+        headers,
+        credentials: "same-origin",
+        cache: "default",
+        signal: controller.signal,
+        priority,
+      };
+
+      const res = await fetch(src, fetchInit);
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 401) {
+          throw new ImageLoadHttpError(
+            res.status,
+            "Unable to load question image (auth/access denied)."
+          );
+        }
+        if (res.status === 404) {
+          throw new ImageLoadHttpError(
+            404,
+            "Question image file was not found in R2 storage."
+          );
+        }
+        throw new ImageLoadHttpError(
+          res.status,
+          `Unable to load question image (error ${res.status}).`
+        );
+      }
+
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      touchCacheEntry(src, objectUrl);
+
+      // Warm browser decode off the critical render path
+      try {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = objectUrl;
+        if (typeof img.decode === "function") {
+          img.decode().catch(() => undefined);
+        }
+      } catch {
+        // Non-fatal decode warmup failure
+      }
+
+      return objectUrl;
+    } finally {
+      window.clearTimeout(timer);
+      inflightImageFetches.delete(src);
+    }
+  })();
+
+  inflightImageFetches.set(src, task);
+  return task;
+}
+
+function pumpPrefetchQueue(
+  getAuthHeaders?: () => Promise<GatedAuthHeadersInput>
+): void {
+  while (
+    activePrefetchCount < MAX_PREFETCH_CONCURRENCY &&
+    prefetchQueue.length > 0
+  ) {
+    const nextUrl = prefetchQueue.shift();
+    if (!nextUrl) continue;
+    queuedPrefetchSet.delete(nextUrl);
+
+    if (getCachedProtectedImageUrl(nextUrl) || inflightImageFetches.has(nextUrl)) {
+      continue;
+    }
+
+    activePrefetchCount += 1;
+    void fetchProtectedImageToCache(nextUrl, getAuthHeaders, "low")
+      .catch(() => undefined)
+      .finally(() => {
+        activePrefetchCount = Math.max(0, activePrefetchCount - 1);
+        pumpPrefetchQueue(getAuthHeaders);
+      });
+  }
+}
+
+/**
+ * Queues authenticated background prefetches for upcoming/nearby R2 images.
+ * Uses bounded concurrency so active question loads always stay responsive.
+ */
+export function prefetchProtectedImages(
+  urls: string[],
+  getAuthHeaders?: () => Promise<GatedAuthHeadersInput>,
+  front = false
+): void {
+  const ordered = front ? [...urls].reverse() : urls;
+  for (const raw of ordered) {
+    const url = (raw || "").trim();
+    if (!url || !isProtectedApiImageUrl(url)) continue;
+    if (getCachedProtectedImageUrl(url) || inflightImageFetches.has(url)) continue;
+    if (queuedPrefetchSet.has(url)) {
+      if (front) {
+        const idx = prefetchQueue.indexOf(url);
+        if (idx > 0) {
+          prefetchQueue.splice(idx, 1);
+          prefetchQueue.unshift(url);
+        }
+      }
+      continue;
+    }
+    queuedPrefetchSet.add(url);
+    if (front) {
+      prefetchQueue.unshift(url);
+    } else {
+      prefetchQueue.push(url);
+    }
+  }
+  pumpPrefetchQueue(getAuthHeaders);
 }
 
 /**
@@ -19,8 +229,8 @@ function isProtectedApiImageUrl(src: string): boolean {
  * non-selectable, non-draggable, right-click blocked, and a subtle tiled
  * user name/ID watermark overlay that stays readable without obstructing math.
  *
- * When `src` points to `/api/paper-image`, fetches the image bytes using the
- * app's authenticated HMAC session token + Firebase ID token from React state.
+ * When `src` points to `/api/paper-image`, reads from the in-memory LRU blob
+ * cache synchronously (0ms switch) and deduplicates authenticated fetches.
  */
 export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   src,
@@ -33,8 +243,8 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   const safeWatermark = (watermarkText || "").trim();
   const needsAuthFetch = isProtectedApiImageUrl(src);
 
-  const [resolvedSrc, setResolvedSrc] = useState<string>(
-    needsAuthFetch ? "" : src
+  const [resolvedSrc, setResolvedSrc] = useState<string>(() =>
+    getCachedProtectedImageUrl(src)
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -46,83 +256,36 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
       return;
     }
 
-    let cancelled = false;
-    let objectUrl = "";
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 20000);
-
-    const loadImage = async () => {
+    const immediate = getCachedProtectedImageUrl(src);
+    if (immediate) {
+      setResolvedSrc(immediate);
       setErrorMessage(null);
-      setResolvedSrc("");
+      return;
+    }
 
-      try {
-        const headers: Record<string, string> = {};
-        if (getAuthHeaders) {
-          const auth = await getAuthHeaders();
-          if (auth.authToken) {
-            headers.Authorization = `Bearer ${auth.authToken}`;
-          }
-          if (auth.firebaseIdToken) {
-            headers["X-Firebase-Id-Token"] = auth.firebaseIdToken;
-          }
-        }
+    let cancelled = false;
+    setErrorMessage(null);
+    setResolvedSrc("");
 
-        const res = await fetch(src, {
-          method: "GET",
-          headers,
-          credentials: "same-origin",
-          cache: "default",
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          if (cancelled) return;
-          if (res.status === 403 || res.status === 401) {
-            setErrorMessage(
-              "Unable to load question image (auth/access denied)."
-            );
-          } else if (res.status === 404) {
-            setErrorMessage(
-              "Question image file was not found in R2 storage."
-            );
-          } else {
-            setErrorMessage(
-              `Unable to load question image (error ${res.status}).`
-            );
-          }
-          return;
-        }
-
-        const blob = await res.blob();
-        objectUrl = URL.createObjectURL(blob);
-        if (cancelled) {
-          URL.revokeObjectURL(objectUrl);
-          objectUrl = "";
-          return;
-        }
-        setResolvedSrc(objectUrl);
-      } catch (err) {
+    fetchProtectedImageToCache(src, getAuthHeaders, "high")
+      .then((blobUrl) => {
         if (!cancelled) {
-          if (err instanceof Error && err.name === "AbortError") {
-            setErrorMessage("Question image timed out. Please retry.");
-          } else {
-            setErrorMessage("Unable to load question image (network error).");
-          }
+          setResolvedSrc(blobUrl);
         }
-      } finally {
-        window.clearTimeout(timer);
-      }
-    };
-
-    void loadImage();
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ImageLoadHttpError) {
+          setErrorMessage(err.message);
+        } else if (err instanceof Error && err.name === "AbortError") {
+          setErrorMessage("Question image timed out. Please retry.");
+        } else {
+          setErrorMessage("Unable to load question image (network error).");
+        }
+      });
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
-      controller.abort();
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
   }, [src, needsAuthFetch, getAuthHeaders, retryCount]);
 
@@ -141,6 +304,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
         <img
           src={resolvedSrc}
           alt={alt}
+          decoding="async"
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
           onDragStart={(e) => e.preventDefault()}
@@ -152,7 +316,10 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           {needsAuthFetch && (
             <button
               type="button"
-              onClick={() => setRetryCount((n) => n + 1)}
+              onClick={() => {
+                imageBlobCache.delete(src);
+                setRetryCount((n) => n + 1);
+              }}
               className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
             >
               Retry Image
