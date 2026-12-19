@@ -157,6 +157,27 @@ function formatCorrectChoiceText(q: JeeQuestion): string {
     .join(", ");
 }
 
+function waitForFirebaseUser(timeoutMs = 1500): Promise<FirebaseUser | null> {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(auth.currentUser);
+    }, timeoutMs);
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      unsubscribe();
+      resolve(fbUser);
+    });
+  });
+}
+
 export default function App() {
   // Brand Intro Overlay once on mount
   const [showIntro, setShowIntro] = useState(true);
@@ -917,14 +938,21 @@ export default function App() {
     if (!tokenToUse && user) {
       tokenToUse = await issueBackendSession(user);
     }
+
     let firebaseIdToken: string | null = null;
-    if (auth.currentUser) {
+    const fbUser = await waitForFirebaseUser();
+    if (fbUser) {
       try {
-        firebaseIdToken = await auth.currentUser.getIdToken();
+        firebaseIdToken = await fbUser.getIdToken();
       } catch {
-        firebaseIdToken = null;
+        try {
+          firebaseIdToken = await fbUser.getIdToken(true);
+        } catch {
+          firebaseIdToken = null;
+        }
       }
     }
+
     return { authToken: tokenToUse, firebaseIdToken };
   }, [authToken, user, issueBackendSession]);
 
