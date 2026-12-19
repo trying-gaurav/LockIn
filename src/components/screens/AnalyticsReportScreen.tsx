@@ -26,6 +26,7 @@ import {
   GatedQuestionPublic,
   GatedScoredPaperPayload,
   buildGatedQuestionKey,
+  isImageOptionValue,
 } from "../../data/gatedPapers";
 
 interface AnalyticsReportScreenProps {
@@ -139,13 +140,14 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
 
   const stats = useMemo(() => {
     if (gatedScoreResult) {
-      const imageByKey = new Map<string, string>();
+      const gatedByKey = new Map<string, GatedQuestionPublic>();
       (Array.isArray(gatedQuestions) ? gatedQuestions : []).forEach((gq) => {
-        imageByKey.set(gq.id, gq.img);
+        gatedByKey.set(gq.id, gq);
       });
 
       const evaluated = gatedScoreResult.results.map((r) => {
         const id = buildGatedQuestionKey(r.subject, r.n);
+        const gq = gatedByKey.get(id);
         const q: JeeQuestion = {
           id,
           exam: gatedScoreResult.exam,
@@ -163,7 +165,8 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           difficulty: "Moderate",
           marksCorrect: r.maxMarks,
           marksWrong: r.status === "incorrect" ? r.marks : -1,
-          imageUrl: imageByKey.get(id),
+          imageUrl: gq?.img,
+          options: gq?.options,
           prompt: "",
           formulaHintTitle: "",
           formulaHint: "",
@@ -529,11 +532,28 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
             idx
           ) => {
           const isBookmarked = safeBookmarkedIds.includes(q.id);
+          const formatAnswerWithOption = (rawVal: string | undefined): string => {
+            if (!rawVal || rawVal === "Unattempted") return "—";
+            if (q.kind === "numeric" || !Array.isArray(q.options) || q.options.length === 0) {
+              return rawVal;
+            }
+            const parts = rawVal.split(/[,\s]+/).filter(Boolean);
+            return parts
+              .map((token) => {
+                const idx = token.toUpperCase().charCodeAt(0) - 65;
+                if (token.length === 1 && idx >= 0 && idx < q.options!.length) {
+                  const text = q.options![idx];
+                  if (text && !isImageOptionValue(text)) {
+                    return `${token.toUpperCase()} · ${text}`;
+                  }
+                }
+                return token;
+              })
+              .join(", ");
+          };
           const displayUserAnswer =
             serverUserAnswer !== undefined
-              ? serverUserAnswer === "Unattempted"
-                ? "—"
-                : serverUserAnswer
+              ? formatAnswerWithOption(serverUserAnswer)
               : q.kind === "numeric"
               ? response?.numericValue.trim() || "—"
               : response?.selectedIndices.length
@@ -543,7 +563,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
               : "—";
           const displayCorrectAnswer =
             serverCorrectAnswer !== undefined
-              ? serverCorrectAnswer
+              ? formatAnswerWithOption(serverCorrectAnswer)
               : q.kind === "numeric"
               ? q.correctNumeric
               : q.correctIndices

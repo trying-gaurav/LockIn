@@ -38,6 +38,7 @@ export interface PaperQuestionRaw {
   type: PaperQuestionType;
   img: string;
   ans: string;
+  options?: string[];
   chapter?: string;
   numericTolerance?: number;
   isDropped?: boolean;
@@ -48,6 +49,7 @@ export interface PaperQuestionPublic {
   section: string;
   type: PaperQuestionType;
   img: string;
+  options?: string[];
   chapter?: string;
 }
 
@@ -67,8 +69,19 @@ export interface R2ObjectLike {
   body?: ReadableStream<Uint8Array> | null;
 }
 
+export interface R2ListedObject {
+  key: string;
+}
+
+export interface R2ListResult {
+  objects: R2ListedObject[];
+  truncated: boolean;
+  cursor?: string;
+}
+
 export interface R2BucketLike {
   get(key: string): Promise<R2ObjectLike | null>;
+  list?(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<R2ListResult>;
 }
 
 export interface KVNamespaceLike {
@@ -202,6 +215,79 @@ function normalizeRawAnswer(rawAns: unknown): string {
   return String(rawAns).trim();
 }
 
+function extractSingleOptionValue(opt: unknown): string {
+  if (typeof opt === "string") return opt.trim();
+  if (typeof opt === "number" && Number.isFinite(opt)) return String(opt);
+  if (isPlainRecord(opt)) {
+    const val =
+      opt.text ??
+      opt.img ??
+      opt.image ??
+      opt.imageUrl ??
+      opt.image_url ??
+      opt.file ??
+      opt.value ??
+      opt.label ??
+      "";
+    if (typeof val === "string") return val.trim();
+    if (typeof val === "number" && Number.isFinite(val)) return String(val);
+  }
+  return "";
+}
+
+function normalizeRawOptions(item: Record<string, unknown>): string[] | undefined {
+  const listSource =
+    item.options ?? item.opts ?? item.choices ?? item.alternatives;
+
+  if (Array.isArray(listSource)) {
+    const cleaned = listSource.map(extractSingleOptionValue);
+    if (cleaned.length > 0 && cleaned.some(Boolean)) {
+      return cleaned.slice(0, 6);
+    }
+  } else if (isPlainRecord(listSource)) {
+    const keys = [
+      ["A", "a", "1", "optA", "optionA"],
+      ["B", "b", "2", "optB", "optionB"],
+      ["C", "c", "3", "optC", "optionC"],
+      ["D", "d", "4", "optD", "optionD"],
+    ];
+    const mapped: string[] = [];
+    for (const group of keys) {
+      let found = "";
+      for (const k of group) {
+        if (k in listSource) {
+          found = extractSingleOptionValue(listSource[k]);
+          if (found) break;
+        }
+      }
+      if (found) mapped.push(found);
+    }
+    if (mapped.length > 0) return mapped;
+  }
+
+  // Flat keys: optionA..optionD, optA..optD, option_a..option_d, option_1..option_4, A..D
+  const flatGroups = [
+    ["optionA", "optA", "option_a", "option_1", "option1", "A", "a"],
+    ["optionB", "optB", "option_b", "option_2", "option2", "B", "b"],
+    ["optionC", "optC", "option_c", "option_3", "option3", "C", "c"],
+    ["optionD", "optD", "option_d", "option_4", "option4", "D", "d"],
+  ];
+  const flat: string[] = [];
+  for (const group of flatGroups) {
+    let found = "";
+    for (const k of group) {
+      if (k in item) {
+        found = extractSingleOptionValue(item[k]);
+        if (found) break;
+      }
+    }
+    if (found) flat.push(found);
+  }
+  if (flat.length >= 2) return flat;
+
+  return undefined;
+}
+
 function normalizeRawQuestion(
   item: unknown,
   fallbackIndex: number,
@@ -224,9 +310,25 @@ function normalizeRawQuestion(
       ? Math.round(parsedNum)
       : fallbackIndex + 1;
 
-  const qType = normalizeQuestionType(
-    item.type ?? item.kind ?? item.questionType ?? item.question_type
+  const options = normalizeRawOptions(item);
+
+  const ans = normalizeRawAnswer(
+    item.ans ??
+      item.answer ??
+      item.correct ??
+      item.correctAnswer ??
+      item.correct_answer ??
+      item.key
   );
+
+  const rawTypeField =
+    item.type ?? item.kind ?? item.questionType ?? item.question_type;
+  const qType: PaperQuestionType =
+    rawTypeField !== undefined && rawTypeField !== null && String(rawTypeField).trim() !== ""
+      ? normalizeQuestionType(rawTypeField)
+      : !options && /^-?\d+(?:\.\d+)?$/.test(ans)
+      ? "num"
+      : "mcq";
 
   const rawImg =
     item.img ??
@@ -250,15 +352,6 @@ function normalizeRawQuestion(
       ? "B"
       : "A";
 
-  const ans = normalizeRawAnswer(
-    item.ans ??
-      item.answer ??
-      item.correct ??
-      item.correctAnswer ??
-      item.correct_answer ??
-      item.key
-  );
-
   const rawChapter = item.chapter ?? item.topic;
   const chapter =
     typeof rawChapter === "string" && rawChapter.trim()
@@ -274,6 +367,7 @@ function normalizeRawQuestion(
   );
 
   const normalized: PaperQuestionRaw = { n, section, type: qType, img, ans };
+  if (options && options.length > 0) normalized.options = options;
   if (chapter) normalized.chapter = chapter;
   if (numericTolerance !== undefined) normalized.numericTolerance = numericTolerance;
   if (isDropped) normalized.isDropped = true;
@@ -405,6 +499,9 @@ export function stripAnswersFromSubject(
       type: q.type,
       img: q.img,
     };
+    if (Array.isArray(q.options) && q.options.length > 0) {
+      pub.options = q.options;
+    }
     if (typeof q.chapter === "string" && q.chapter.trim()) {
       pub.chapter = q.chapter.trim();
     }

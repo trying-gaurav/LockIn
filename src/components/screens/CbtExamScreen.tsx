@@ -30,6 +30,7 @@ import {
   GatedAuthHeadersInput,
   GatedPaperMeta,
   GatedQuestionPublic,
+  isImageOptionValue,
 } from "../../data/gatedPapers";
 
 interface CbtExamScreenProps {
@@ -131,7 +132,9 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         options:
           gq.type === "num"
             ? undefined
-            : ["Option A", "Option B", "Option C", "Option D"],
+            : Array.isArray(gq.options) && gq.options.length > 0
+            ? gq.options
+            : undefined,
         formulaHintTitle: "",
         formulaHint: "",
         solution: "",
@@ -891,27 +894,77 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                       ? "Select one or more options:"
                       : "Select your answer:"}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {["A", "B", "C", "D"].map((letter, idx) => {
-                      const selected = currentResp.selectedIndices.includes(idx);
-                      return (
-                        <motion.button
-                          key={letter}
-                          type="button"
-                          onClick={() => toggleOption(idx)}
-                          whileTap={reducedMotion ? undefined : { scale: 0.96 }}
-                          transition={PIECE_MOTION.tight}
-                          className={`h-12 rounded-2xl border font-mono-num text-base font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                            selected
-                              ? "bg-[#2E8BFF] border-[#2E8BFF] text-white shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
-                              : "bg-white/65 dark:bg-white/6 border-black/12 dark:border-white/15 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55"
-                          }`}
-                        >
-                          <span>{letter}</span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                  {Array.isArray(currentQuestion.options) &&
+                  currentQuestion.options.length > 0 ? (
+                    <div className="space-y-2.5">
+                      {currentQuestion.options.map((opt, idx) => {
+                        const letter = String.fromCharCode(65 + idx);
+                        const selected = currentResp.selectedIndices.includes(idx);
+                        const optIsImage = isImageOptionValue(opt);
+                        return (
+                          <motion.button
+                            key={`${currentQuestion.id}-opt-${idx}`}
+                            type="button"
+                            onClick={() => toggleOption(idx)}
+                            whileTap={reducedMotion ? undefined : { scale: 0.99 }}
+                            transition={PIECE_MOTION.tight}
+                            className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+                              selected
+                                ? "bg-[#2E8BFF]/15 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
+                                : "bg-white/60 dark:bg-white/4 border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-black/25 dark:hover:border-white/25"
+                            }`}
+                          >
+                            <span
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono-num text-xs font-bold shrink-0 ${
+                                selected
+                                  ? "bg-[#2E8BFF] text-white"
+                                  : "bg-black/8 dark:bg-white/12"
+                              }`}
+                            >
+                              {letter}
+                            </span>
+                            {optIsImage ? (
+                              <div className="flex-1 min-w-0">
+                                <ProtectedQuestionImage
+                                  src={opt}
+                                  alt={`Option ${letter}`}
+                                  maxHeightClassName="max-h-24"
+                                  getAuthHeaders={getAuthHeaders}
+                                  className="p-1.5"
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-sm sm:text-base font-medium leading-snug">
+                                {opt}
+                              </span>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {["A", "B", "C", "D"].map((letter, idx) => {
+                        const selected = currentResp.selectedIndices.includes(idx);
+                        return (
+                          <motion.button
+                            key={letter}
+                            type="button"
+                            onClick={() => toggleOption(idx)}
+                            whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+                            transition={PIECE_MOTION.tight}
+                            className={`h-12 rounded-2xl border font-mono-num text-base font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                              selected
+                                ? "bg-[#2E8BFF] border-[#2E8BFF] text-white shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
+                                : "bg-white/65 dark:bg-white/6 border-black/12 dark:border-white/15 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55"
+                            }`}
+                          >
+                            <span>{letter}</span>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2.5">

@@ -39,6 +39,7 @@ export interface GatedQuestionPublic {
   section: string;
   type: GatedQuestionType;
   img: string;
+  options?: string[];
   chapter?: string;
   marksCorrect: number;
   marksWrong: number;
@@ -51,6 +52,7 @@ export interface GatedSubjectPayload {
     section: string;
     type: GatedQuestionType;
     img: string;
+    options?: string[];
     chapter?: string;
   }>;
 }
@@ -116,9 +118,37 @@ export interface GatedAuthHeadersInput {
 let manifestCache: PublicManifestPaper[] | null = null;
 let manifestPromise: Promise<PublicManifestPaper[]> | null = null;
 
+function parseManifestArray(raw: unknown): PublicManifestPaper[] {
+  const data = raw as { papers?: unknown };
+  if (!Array.isArray(data?.papers)) return [];
+  const valid: PublicManifestPaper[] = [];
+  for (const item of data.papers) {
+    if (!item || typeof item !== "object") continue;
+    const p = item as Partial<PublicManifestPaper>;
+    if (
+      typeof p.id === "string" &&
+      (p.exam === "JEE Main" || p.exam === "JEE Advanced") &&
+      typeof p.year === "number" &&
+      typeof p.date === "string" &&
+      typeof p.shift === "string"
+    ) {
+      valid.push({
+        id: p.id.trim(),
+        exam: p.exam,
+        year: p.year,
+        date: p.date.trim(),
+        shift: p.shift.trim(),
+        free: Boolean(p.free),
+        available: Boolean(p.available),
+      });
+    }
+  }
+  return valid;
+}
+
 /**
- * Loads `/manifest.json` once and caches it in memory.
- * Contains ONLY titles & availability flags — zero questions or answers.
+ * Loads live `/api/manifest` (auto-discovered from R2) merged with static `/manifest.json`
+ * once and caches it in memory. Contains ONLY metadata — zero questions or answers.
  */
 export async function loadPublicManifest(
   forceRefresh = false
@@ -126,35 +156,27 @@ export async function loadPublicManifest(
   if (manifestCache && !forceRefresh) return manifestCache;
   if (manifestPromise && !forceRefresh) return manifestPromise;
 
-  manifestPromise = fetch("/manifest.json", { cache: "no-cache" })
-    .then(async (res) => {
-      if (!res.ok) return [];
-      const data = (await res.json()) as { papers?: unknown };
-      if (!Array.isArray(data?.papers)) return [];
-      const valid: PublicManifestPaper[] = [];
-      for (const raw of data.papers) {
-        if (!raw || typeof raw !== "object") continue;
-        const p = raw as Partial<PublicManifestPaper>;
-        if (
-          typeof p.id === "string" &&
-          (p.exam === "JEE Main" || p.exam === "JEE Advanced") &&
-          typeof p.year === "number" &&
-          typeof p.date === "string" &&
-          typeof p.shift === "string"
-        ) {
-          valid.push({
-            id: p.id.trim(),
-            exam: p.exam,
-            year: p.year,
-            date: p.date.trim(),
-            shift: p.shift.trim(),
-            free: Boolean(p.free),
-            available: Boolean(p.available),
-          });
-        }
+  manifestPromise = Promise.allSettled([
+    fetch("/manifest.json", { cache: "no-cache" }).then(async (res) =>
+      res.ok ? parseManifestArray(await res.json()) : []
+    ),
+    fetch("/api/manifest", { cache: "default" }).then(async (res) =>
+      res.ok ? parseManifestArray(await res.json()) : []
+    ),
+  ])
+    .then(([staticRes, liveRes]) => {
+      const merged = new Map<string, PublicManifestPaper>();
+      if (staticRes.status === "fulfilled") {
+        for (const p of staticRes.value) merged.set(p.id, p);
       }
-      manifestCache = valid;
-      return valid;
+      if (liveRes.status === "fulfilled") {
+        for (const p of liveRes.value) merged.set(p.id, p);
+      }
+      const list = Array.from(merged.values()).sort(
+        (a, b) => b.year - a.year || a.id.localeCompare(b.id)
+      );
+      manifestCache = list;
+      return list;
     })
     .catch(() => [])
     .finally(() => {
@@ -267,6 +289,17 @@ export function resolveGatedImageUrl(
   )}`;
 }
 
+export function isImageOptionValue(val: string): boolean {
+  const s = val.trim();
+  if (!s) return false;
+  return (
+    /^data:image\//i.test(s) ||
+    /^https?:\/\//i.test(s) ||
+    s.startsWith("/api/paper-image") ||
+    /\.(webp|png|jpe?g|gif|svg)$/i.test(s)
+  );
+}
+
 export function mapSubjectPayloadToQuestions(
   meta: GatedPaperMeta,
   payload: GatedSubjectPayload,
@@ -284,6 +317,12 @@ export function mapSubjectPayloadToQuestions(
   return (Array.isArray(payload.questions) ? payload.questions : []).map((q) => {
     const rule =
       q.type === "num" ? numRule : q.type === "multi" ? multiRule : mcqRule;
+    const resolvedOptions =
+      Array.isArray(q.options) && q.options.length > 0
+        ? q.options.map((opt) =>
+            isImageOptionValue(opt) ? resolveGatedImageUrl(paperId, opt) : opt
+          )
+        : undefined;
     return {
       id: buildGatedQuestionKey(canonicalSubject, q.n),
       n: q.n,
@@ -291,6 +330,7 @@ export function mapSubjectPayloadToQuestions(
       section: q.section,
       type: q.type,
       img: resolveGatedImageUrl(paperId, q.img),
+      ...(resolvedOptions ? { options: resolvedOptions } : {}),
       chapter: q.chapter,
       marksCorrect: rule.correct,
       marksWrong: rule.wrong,
