@@ -1173,6 +1173,9 @@ export default function App() {
           ? config.numericalLimitPerSubject
           : pattern.numericalLimitPerSubject,
       paperSource: loaded.paperSource,
+      paperMode: loaded.mode ?? config.paperMode ?? null,
+      keyStatus: loaded.keyStatus ?? config.keyStatus ?? null,
+      paperNotice: loaded.notice ?? config.paperNotice,
     });
     setReportReturnScreen(
       returnTarget ?? (config.mode === "mock" ? "mock-config" : "pyq-subject")

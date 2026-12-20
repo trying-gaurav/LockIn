@@ -14,6 +14,45 @@ import {
 } from "./jeeTypes";
 
 const CUSTOM_PAPER_STORAGE_PREFIX = "zerotukka_custom_paper_v1_";
+export const DEFAULT_PAPERS_WORKER_URL =
+  "https://lockin-papers-worker.zerotukka.workers.dev";
+
+/**
+ * Returns the base URL for R2-backed papers.
+ * Uses `VITE_PAPERS_WORKER_URL` when explicitly configured (for example `"/papers"`
+ * for a same-origin dev proxy or a custom domain), falling back to the live
+ * Cloudflare Worker URL in production builds.
+ */
+export function getPapersBaseUrl(): string {
+  const configured = (
+    import.meta.env?.VITE_PAPERS_WORKER_URL as string | undefined
+  )?.trim();
+  const raw = configured || DEFAULT_PAPERS_WORKER_URL;
+  return raw.replace(/\/+$/, "");
+}
+
+/**
+ * Builds a fetchable URL for a paper manifest, meta file, JSON paper, or `.webp` asset.
+ * Avoids duplicating `/papers` when `VITE_PAPERS_WORKER_URL` is set to `"/papers"`.
+ */
+export function buildPaperAssetUrl(keyOrPath: string): string {
+  const trimmed = String(keyOrPath || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed) || /^data:image\//i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const base = getPapersBaseUrl();
+  let normalizedPath = trimmed.replace(/^\/+/, "");
+  if (!normalizedPath.startsWith("papers/")) {
+    normalizedPath = `papers/${normalizedPath}`;
+  }
+
+  if (base === "/papers" || base.endsWith("/papers")) {
+    return `${base}/${normalizedPath.replace(/^papers\//, "")}`;
+  }
+  return `${base}/${normalizedPath}`;
+}
 
 /**
  * Exact 2010–2026 NTA (JEE Main / AIEEE) & IIT (JEE Advanced) Pattern Rules.
@@ -114,71 +153,390 @@ export function getPaperSlug(
 }
 
 let cachedManifest: PaperManifestEntry[] | null = null;
+let cachedManifestPromise: Promise<PaperManifestEntry[]> | null = null;
+
+const MONTH_NAME_MAP: Record<string, string> = {
+  jan: "Jan",
+  feb: "Feb",
+  mar: "Mar",
+  apr: "Apr",
+  may: "May",
+  jun: "Jun",
+  jul: "Jul",
+  aug: "Aug",
+  sep: "Sep",
+  oct: "Oct",
+  nov: "Nov",
+  dec: "Dec",
+};
+
+function normalizeExamValue(rawExam: unknown, slug: string): ExamType {
+  const s = String(rawExam || "").trim().toLowerCase();
+  const slugLower = slug.toLowerCase();
+  if (
+    s === "jee advanced" ||
+    s === "advanced" ||
+    s === "adv" ||
+    slugLower.includes("jee-adv") ||
+    slugLower.includes("advanced")
+  ) {
+    return "JEE Advanced";
+  }
+  return "JEE Main";
+}
+
+function extractYearFromSlug(slug: string): number | null {
+  const m = slug.match(/\b(201\d|202[0-6])\b/);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Formats raw R2 worker shift tokens (`"p1"`, `"apr-04-s1"`, `"jee-main-2026-s2-apr-02-s1"`)
+ * into clean human-readable labels matching `MockConfigScreen` slot conventions.
+ */
+export function formatWorkerShiftLabel(
+  rawShift: string,
+  slug: string,
+  exam: ExamType
+): string {
+  const candidate = String(rawShift || slug || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\.json$/i, "");
+
+  if (exam === "JEE Advanced") {
+    const pMatch = candidate.match(/\b(?:paper[-_\s]?|p)([12])\b/);
+    if (pMatch) return `Paper ${pMatch[1]}`;
+  }
+
+  // Matches "apr-04-s1", "jan-29-s2", "s2-apr-02-s1", "jee-main-2026-s2-apr-02-s1"
+  const dateShiftMatch = candidate.match(
+    /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[-_]?(\d{1,2})[-_]?s([12])\b/
+  );
+  if (dateShiftMatch) {
+    const mon = MONTH_NAME_MAP[dateShiftMatch[1]] || dateShiftMatch[1];
+    const day = dateShiftMatch[2].padStart(2, "0");
+    return `${day} ${mon} · Shift ${dateShiftMatch[3]}`;
+  }
+
+  return candidate || rawShift || slug;
+}
+
+function normalizeManifestKeyStatus(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim().toLowerCase();
+  return s || null;
+}
+
+function normalizeManifestMode(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim().toLowerCase();
+  return s || null;
+}
 
 function inferEntryFromSlug(slug: string): PaperManifestEntry {
-  const lower = slug.toLowerCase();
-  const exam: ExamType = lower.includes("adv") ? "JEE Advanced" : "JEE Main";
-  const yearMatch = slug.match(/\b(201\d|202\d)\b/);
-  const year = yearMatch ? Number(yearMatch[1]) : 2025;
+  const cleanSlug = slug.trim();
+  const exam = normalizeExamValue("", cleanSlug);
+  const year = extractYearFromSlug(cleanSlug) ?? 2025;
+  const rawShift = cleanSlug.replace(/\.json$/i, "");
   return {
-    slug,
+    slug: cleanSlug,
     exam,
     year,
-    shift: slug.replace(/\.json$/i, ""),
+    shift: formatWorkerShiftLabel(rawShift, cleanSlug, exam),
+    rawShift,
     questionCount: 0,
+    mode: null,
+    keyStatus: null,
+    metaKey: `papers/${cleanSlug}/meta.json`,
+    hasStructuredQuestions: false,
   };
+}
+
+export function normalizeManifestEntry(raw: unknown): PaperManifestEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Partial<PaperManifestEntry> & {
+    id?: string;
+    pageCount?: number;
+  };
+  const rawSlug = typeof p.slug === "string" && p.slug.trim()
+    ? p.slug.trim()
+    : typeof p.id === "string" && p.id.trim()
+    ? p.id.trim()
+    : "";
+  if (!rawSlug) return null;
+
+  const exam = normalizeExamValue(p.exam, rawSlug);
+  const slugYear = extractYearFromSlug(rawSlug);
+  const parsedYear = Number(p.year);
+  const hasValidYear =
+    Number.isInteger(parsedYear) && parsedYear >= 2010 && parsedYear <= 2026;
+  // Prefer explicit year embedded in slug if manifest year disagrees (e.g. `jee-main-2026-s2-apr-02-s1`)
+  const year =
+    slugYear && (!hasValidYear || slugYear !== parsedYear)
+      ? slugYear
+      : hasValidYear
+      ? parsedYear
+      : 2025;
+
+  const rawShift =
+    typeof p.shift === "string" && p.shift.trim()
+      ? p.shift.trim()
+      : rawSlug.replace(/\.json$/i, "");
+  const shift = formatWorkerShiftLabel(rawShift, rawSlug, exam);
+
+  const countRaw =
+    typeof p.questionCount === "number"
+      ? p.questionCount
+      : typeof p.pageCount === "number"
+      ? p.pageCount
+      : 0;
+  const questionCount = Number.isFinite(countRaw) && countRaw >= 0 ? countRaw : 0;
+
+  const mode = normalizeManifestMode(p.mode);
+  const keyStatus = normalizeManifestKeyStatus(p.keyStatus);
+  const metaKey =
+    typeof p.metaKey === "string" && p.metaKey.trim()
+      ? p.metaKey.trim().replace(/^\/+/, "")
+      : `papers/${rawSlug}/meta.json`;
+
+  const hasStructuredQuestions =
+    p.hasStructuredQuestions === true ||
+    mode === "structured" ||
+    mode === "questions_json";
+
+  return {
+    slug: rawSlug,
+    exam,
+    year,
+    shift,
+    rawShift,
+    questionCount,
+    mode,
+    keyStatus,
+    metaKey,
+    verifiedBy: typeof p.verifiedBy === "string" ? p.verifiedBy : undefined,
+    hasStructuredQuestions,
+  };
+}
+
+export interface PaperStatusInfo {
+  hasStructuredQuestions: boolean;
+  isKeyMissing: boolean;
+  isKeyVerified: boolean;
+  modeLabel: string;
+  keyLabel: string;
+  summaryNotice: string;
+  tone: "teal" | "blue" | "amber" | "muted";
+}
+
+/**
+ * Produces honest, user-facing mode and answer-key status details for an R2 paper entry.
+ */
+export function getPaperStatusInfo(entry: PaperManifestEntry): PaperStatusInfo {
+  const mode = (entry.mode || "").toLowerCase();
+  const keyStatus = (entry.keyStatus || "").toLowerCase();
+  const hasStructuredQuestions = Boolean(
+    entry.hasStructuredQuestions ||
+      mode === "structured" ||
+      mode === "questions_json"
+  );
+  const isKeyVerified = keyStatus === "verified";
+  const isKeyMatched = keyStatus === "matched";
+  const isKeyMissing = !isKeyVerified && !isKeyMatched;
+
+  let modeLabel = "Pending structured export";
+  if (hasStructuredQuestions) {
+    modeLabel = "Structured CBT JSON";
+  } else if (mode === "image_only") {
+    modeLabel = "Image-only PDF indexed";
+  } else if (mode === "text_no_q") {
+    modeLabel = "Text PDF · no parsed questions";
+  } else if (mode === "text_with_q") {
+    modeLabel = "Extracted text · unstructured";
+  }
+
+  let keyLabel = "Answer key missing";
+  if (isKeyVerified) {
+    keyLabel = "Key verified";
+  } else if (isKeyMatched) {
+    keyLabel = "Session key matched";
+  }
+
+  let summaryNotice = "";
+  if (hasStructuredQuestions && isKeyVerified) {
+    summaryNotice = "Structured official questions and verified answer key ready for auto-scoring.";
+  } else if (hasStructuredQuestions && isKeyMissing) {
+    summaryNotice =
+      "Questions are indexed, but the official answer key is missing — not auto-scored against an official key.";
+  } else if (isKeyMissing) {
+    summaryNotice = `Indexed in R2 (${modeLabel}) with no structured question JSON or answer key yet. Uses the practice fallback bank unless you import a verified JSON paper — not auto-scored against an official key.`;
+  } else {
+    summaryNotice = `Indexed in R2 (${modeLabel}; ${keyLabel.toLowerCase()}), awaiting structured question JSON. Uses the practice fallback bank unless you import a verified JSON paper.`;
+  }
+
+  const tone: PaperStatusInfo["tone"] =
+    hasStructuredQuestions && isKeyVerified
+      ? "teal"
+      : isKeyMissing
+      ? "amber"
+      : hasStructuredQuestions
+      ? "blue"
+      : "amber";
+
+  return {
+    hasStructuredQuestions,
+    isKeyMissing,
+    isKeyVerified,
+    modeLabel,
+    keyLabel,
+    summaryNotice,
+    tone,
+  };
+}
+
+function normalizeShiftToken(s: string): string {
+  return String(s || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\.json$/i, "")
+    .replace(/\b0+(\d)/g, "$1")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Matches a UI exam/year/shift selection against normalized R2 Worker manifest entries.
+ */
+export function matchWorkerManifestEntry(
+  manifest: PaperManifestEntry[],
+  exam: ExamType,
+  year: number,
+  shiftCode: string,
+  dateLabel?: string,
+  shiftLabel?: string
+): PaperManifestEntry | null {
+  const codeNorm = normalizeShiftToken(shiftCode);
+  const dateNorm = normalizeShiftToken(dateLabel || "")
+    .replace(String(year), "")
+    .trim();
+  const shiftNorm = normalizeShiftToken(shiftLabel || "");
+  const expectedSlug = getPaperSlug(exam, year, shiftCode)
+    .replace(/\.json$/i, "")
+    .toLowerCase();
+
+  for (const entry of manifest) {
+    if (entry.exam !== exam || entry.year !== year) continue;
+    const entrySlug = entry.slug.replace(/\.json$/i, "").toLowerCase();
+    const entryShift = normalizeShiftToken(entry.shift);
+    const entryRaw = normalizeShiftToken(entry.rawShift || "");
+
+    if (entrySlug === expectedSlug || codeNorm === entrySlug || codeNorm === entryRaw) {
+      return entry;
+    }
+
+    if (exam === "JEE Advanced") {
+      const wantP1 = /paper\s*1|\bp1\b/.test(codeNorm) || /paper\s*1|\bp1\b/.test(shiftNorm);
+      const wantP2 = /paper\s*2|\bp2\b/.test(codeNorm) || /paper\s*2|\bp2\b/.test(shiftNorm);
+      const isP1 = /paper\s*1|\bp1\b/.test(entryShift) || /-p1\b/.test(entrySlug);
+      const isP2 = /paper\s*2|\bp2\b/.test(entryShift) || /-p2\b/.test(entrySlug);
+      if ((wantP1 && isP1) || (wantP2 && isP2)) {
+        return entry;
+      }
+      continue;
+    }
+
+    if (codeNorm === entryShift) {
+      return entry;
+    }
+
+    // Match normalized "04 Apr · Shift 1" vs formatted entry.shift "04 Apr · Shift 1"
+    const entryDateShift = entryShift.match(
+      /(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec).*shift\s*([12])/
+    );
+    const wantDateShift = `${dateNorm} ${shiftNorm}`.match(
+      /(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec).*shift\s*([12])/
+    );
+    if (
+      entryDateShift &&
+      wantDateShift &&
+      entryDateShift[1] === wantDateShift[1] &&
+      entryDateShift[2] === wantDateShift[2] &&
+      entryDateShift[3] === wantDateShift[3]
+    ) {
+      return entry;
+    }
+  }
+  return null;
 }
 
 export async function fetchPaperManifest(
   forceRefresh = false
 ): Promise<PaperManifestEntry[]> {
   if (cachedManifest && !forceRefresh) return cachedManifest;
+  if (cachedManifestPromise && !forceRefresh) return cachedManifestPromise;
 
-  const [manifestRes, indexRes] = await Promise.allSettled([
-    fetch("/papers/manifest.json", { cache: "no-cache" }),
-    fetch("/api/papers/index", { cache: "no-cache" }),
-  ]);
+  const base = getPapersBaseUrl();
+  const manifestUrl = buildPaperAssetUrl("papers/manifest.json");
+  const isSameOriginProxy = base === "/papers" || base.startsWith("/");
 
-  const entryMap = new Map<string, PaperManifestEntry>();
-
-  if (manifestRes.status === "fulfilled" && manifestRes.value.ok) {
-    try {
-      const data = (await manifestRes.value.json()) as {
-        papers?: PaperManifestEntry[];
-      };
-      const papers = Array.isArray(data?.papers) ? data.papers : [];
-      for (const p of papers) {
-        if (p && typeof p.slug === "string" && p.slug.trim()) {
-          entryMap.set(p.slug.trim(), p);
-        }
-      }
-    } catch {
-      // Ignore malformed manifest
+  cachedManifestPromise = (async () => {
+    const requests: Promise<Response>[] = [
+      fetch(manifestUrl, { cache: "no-cache" }),
+    ];
+    // Only query `/api/papers/index` when explicitly using a same-origin proxy/dev server
+    if (isSameOriginProxy) {
+      requests.push(fetch("/api/papers/index", { cache: "no-cache" }));
     }
-  }
 
-  if (indexRes.status === "fulfilled" && indexRes.value.ok) {
-    try {
-      const idxData = (await indexRes.value.json()) as { slugs?: unknown };
-      const slugs = Array.isArray(idxData?.slugs) ? idxData.slugs : [];
-      for (const rawSlug of slugs) {
-        if (typeof rawSlug === "string" && rawSlug.endsWith(".json")) {
-          const slug = rawSlug.trim();
-          if (slug && slug !== "manifest.json" && !entryMap.has(slug)) {
-            entryMap.set(slug, inferEntryFromSlug(slug));
+    const results = await Promise.allSettled(requests);
+    const entryMap = new Map<string, PaperManifestEntry>();
+
+    const manifestRes = results[0];
+    if (manifestRes && manifestRes.status === "fulfilled" && manifestRes.value.ok) {
+      try {
+        const data = (await manifestRes.value.json()) as {
+          papers?: unknown[];
+        };
+        const papers = Array.isArray(data?.papers) ? data.papers : [];
+        for (const raw of papers) {
+          const normalized = normalizeManifestEntry(raw);
+          if (normalized) {
+            entryMap.set(normalized.slug, normalized);
           }
         }
+      } catch {
+        // Ignore malformed manifest
       }
-    } catch {
-      // Ignore index parse errors
     }
-  }
 
-  const merged = Array.from(entryMap.values());
-  if (merged.length > 0) {
-    cachedManifest = merged;
-  }
-  return merged;
+    const indexRes = results[1];
+    if (indexRes && indexRes.status === "fulfilled" && indexRes.value.ok) {
+      try {
+        const idxData = (await indexRes.value.json()) as { slugs?: unknown };
+        const slugs = Array.isArray(idxData?.slugs) ? idxData.slugs : [];
+        for (const rawSlug of slugs) {
+          if (typeof rawSlug === "string" && rawSlug.endsWith(".json")) {
+            const slug = rawSlug.trim();
+            if (slug && slug !== "manifest.json" && !entryMap.has(slug)) {
+              entryMap.set(slug, inferEntryFromSlug(slug));
+            }
+          }
+        }
+      } catch {
+        // Ignore index parse errors
+      }
+    }
+
+    const merged = Array.from(entryMap.values());
+    if (merged.length > 0) {
+      cachedManifest = merged;
+    }
+    return merged;
+  })().finally(() => {
+    cachedManifestPromise = null;
+  });
+
+  return cachedManifestPromise;
 }
 
 export function getCustomPaperStorageKey(
@@ -485,8 +843,22 @@ export async function loadAllArchiveQuestions(
   await Promise.all(
     (manifest ?? []).map(async (entry) => {
       if (!entry?.slug) return;
+      // Skip fetching unstructured/image-only/text-no-q worker entries to avoid guaranteed 404s
+      if (
+        entry.mode === "text_no_q" ||
+        entry.mode === "image_only" ||
+        entry.mode === "text_with_q" ||
+        entry.hasStructuredQuestions === false
+      ) {
+        return;
+      }
       try {
-        const res = await fetch(`/papers/${entry.slug}`, { cache: "no-cache" });
+        const assetPath = entry.slug.endsWith(".json")
+          ? `papers/${entry.slug}`
+          : `papers/${entry.slug}.json`;
+        const res = await fetch(buildPaperAssetUrl(assetPath), {
+          cache: "no-cache",
+        });
         if (!res.ok) return;
         const payload = (await res.json()) as
           | JeeQuestion[]
@@ -498,7 +870,7 @@ export async function loadAllArchiveQuestions(
           : [];
         if (list.length > 0) fetchedLists.push(list);
       } catch {
-        // Ignore unavailable static file
+        // Ignore unavailable file
       }
     })
   );
@@ -679,11 +1051,16 @@ export interface LoadedShiftPaperResult {
   paperSource: "official-json" | "sample-bank" | "custom-verified";
   slug: string;
   pattern: PaperPatternSpec;
+  mode?: string | null;
+  keyStatus?: string | null;
+  notice?: string;
+  manifestEntry?: PaperManifestEntry;
 }
 
 /**
- * Lazy-loads `/public/papers/<slug>` for the selected Year + Shift, or aggregates
- * chapter-distributed questions across all loaded shift papers when a specific chapter or yearFilter is chosen.
+ * Lazy-loads the selected paper from the configured R2 Worker (falling back honestly
+ * to the practice sample bank when a shift only has `text_no_q`, `image_only`,
+ * unstructured text, or missing answer keys) or aggregates chapter-distributed questions.
  */
 export async function loadShiftPaper(
   exam: ExamType,
@@ -738,44 +1115,125 @@ export async function loadShiftPaper(
         paperSource: "custom-verified",
         slug,
         pattern,
+        mode: "structured",
+        keyStatus: "verified",
       };
     }
   }
 
-  // 2. Lazy-fetch `/papers/<slug>` if listed or present in `/public/papers/`
-  try {
-    const res = await fetch(`/papers/${slug}`, { cache: "no-cache" });
-    if (res.ok) {
-      const payload = (await res.json()) as
-        | JeeQuestion[]
-        | { questions?: JeeQuestion[] };
-      const list = Array.isArray(payload)
-        ? payload
-        : Array.isArray(payload?.questions)
-        ? payload.questions
-        : [];
-      if (list.length > 0) {
-        const filtered = filterAndOrderQuestions(list, subject, chapter);
-        if (filtered.length > 0) {
-          return {
-            questions: filtered,
-            paperSource: "official-json",
-            slug,
-            pattern,
-          };
+  // 2. Check live R2 Worker manifest for this shift's mode/keyStatus & slug
+  const manifest = await fetchPaperManifest().catch(() => []);
+  const matchedEntry = matchWorkerManifestEntry(manifest, exam, year, shift);
+  const resolvedSlug = matchedEntry?.slug || slug;
+  const entryStatus = matchedEntry ? getPaperStatusInfo(matchedEntry) : null;
+
+  // Fetch structured JSON from the Worker only if manifest doesn't mark it unstructured
+  const canTryStructuredFetch =
+    !matchedEntry || entryStatus?.hasStructuredQuestions === true;
+
+  if (canTryStructuredFetch) {
+    const candidates = Array.from(
+      new Set([
+        resolvedSlug.endsWith(".json")
+          ? `papers/${resolvedSlug}`
+          : `papers/${resolvedSlug}.json`,
+        slug.endsWith(".json") ? `papers/${slug}` : `papers/${slug}.json`,
+      ])
+    );
+
+    for (const candidatePath of candidates) {
+      try {
+        const res = await fetch(buildPaperAssetUrl(candidatePath), {
+          cache: "no-cache",
+        });
+        if (!res.ok) continue;
+        const payload = (await res.json()) as
+          | JeeQuestion[]
+          | {
+              questions?: JeeQuestion[];
+              mode?: string | null;
+              keyStatus?: string | null;
+            };
+        const list = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.questions)
+          ? payload.questions
+          : [];
+        if (list.length > 0) {
+          const filtered = filterAndOrderQuestions(list, subject, chapter);
+          if (filtered.length > 0) {
+            const payloadKeyStatus =
+              !Array.isArray(payload) && typeof payload?.keyStatus === "string"
+                ? payload.keyStatus
+                : matchedEntry?.keyStatus ?? null;
+            const payloadMode =
+              !Array.isArray(payload) && typeof payload?.mode === "string"
+                ? payload.mode
+                : matchedEntry?.mode ?? "structured";
+            const notice =
+              payloadKeyStatus === "missing"
+                ? "Official answer key is missing for this paper — responses are not auto-scored against an official key."
+                : undefined;
+            return {
+              questions: filtered,
+              paperSource: "official-json",
+              slug: resolvedSlug,
+              pattern,
+              mode: payloadMode,
+              keyStatus: payloadKeyStatus,
+              notice,
+              manifestEntry: matchedEntry ?? undefined,
+            };
+          }
         }
+      } catch {
+        // Continue to next candidate / fallback
       }
     }
-  } catch {
-    // Graceful fallback to sample bank below
   }
 
-  // 3. Fallback to deterministic verified sample bank
+  // 3. Fallback honestly to deterministic practice bank with clear mode/key notice
+  let mode: string | null = matchedEntry?.mode ?? null;
+  let keyStatus: string | null = matchedEntry?.keyStatus ?? "missing";
+  let notice =
+    "Official structured JSON for this shift is not uploaded yet — showing the practice fallback bank.";
+
+  if (matchedEntry && entryStatus) {
+    // Optionally refresh live meta.json if mode/keyStatus are missing in manifest
+    if ((!mode || !keyStatus) && matchedEntry.metaKey) {
+      try {
+        const metaRes = await fetch(buildPaperAssetUrl(matchedEntry.metaKey), {
+          cache: "no-cache",
+        });
+        if (metaRes.ok) {
+          const metaJson = (await metaRes.json()) as {
+            mode?: string | null;
+            keyStatus?: string | null;
+          };
+          if (typeof metaJson.mode === "string") mode = metaJson.mode;
+          if (typeof metaJson.keyStatus === "string") keyStatus = metaJson.keyStatus;
+        }
+      } catch {
+        // Non-fatal meta fetch failure
+      }
+    }
+    const refreshedStatus = getPaperStatusInfo({
+      ...matchedEntry,
+      mode,
+      keyStatus,
+    });
+    notice = refreshedStatus.summaryNotice;
+  }
+
   return {
     questions: buildSessionQuestions(exam, year, shift, subject, chapter),
     paperSource: "sample-bank",
-    slug,
+    slug: resolvedSlug,
     pattern,
+    mode,
+    keyStatus,
+    notice,
+    manifestEntry: matchedEntry ?? undefined,
   };
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Infinity as InfinityIcon,
@@ -9,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   JEE_YEARS,
+  buildPaperId,
   getShiftOptionsForExamYear,
 } from "../../data/jeeData";
 import {
@@ -16,9 +18,16 @@ import {
   loadPublicManifest,
   matchManifestPaper,
 } from "../../data/gatedPapers";
-import { getExamPatternSpec } from "../../data/paperEngine";
+import {
+  fetchPaperManifest,
+  getCustomShiftPaper,
+  getExamPatternSpec,
+  getPaperStatusInfo,
+  matchWorkerManifestEntry,
+} from "../../data/paperEngine";
 import {
   ExamType,
+  PaperManifestEntry,
   ShiftOption,
   SubjectFilter,
   TestConfig,
@@ -45,6 +54,40 @@ const SUBJECT_OPTIONS: { value: SubjectFilter; label: string; detail: string }[]
 
 const CAROUSEL_COLORS = ["#FF0000", "#2E8BFF", "#FFC21A", "#FF005C", "#00C4A7"];
 
+function buildExtraWorkerSlot(
+  entry: PaperManifestEntry,
+  exam: ExamType,
+  year: number
+): ShiftOption {
+  const shiftCode = entry.shift;
+  const parts = shiftCode.split("·").map((p) => p.trim());
+  const datePart = parts[0] || shiftCode;
+  const shiftPart = parts[1] || (exam === "JEE Advanced" ? shiftCode : "Shift");
+  const isJan = /\bjan\b/i.test(datePart);
+  const isApr = /\bapr\b/i.test(datePart);
+  const sessionLabel =
+    exam === "JEE Advanced"
+      ? /2/.test(shiftCode)
+        ? "Afternoon"
+        : "Morning"
+      : isJan
+      ? "Jan Session"
+      : isApr
+      ? "Apr Session"
+      : "R2 Shifts";
+
+  return {
+    code: shiftCode,
+    paperId: buildPaperId(exam, year, entry.slug),
+    dateLabel: exam === "JEE Advanced" ? `May ${year}` : `${datePart} ${year}`,
+    sessionLabel,
+    shiftLabel: shiftPart,
+    slugOverride: entry.slug,
+    available: true,
+    workerEntry: entry,
+  };
+}
+
 export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   exam,
   onBack,
@@ -53,32 +96,64 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 }) => {
   const [year, setYear] = useState<number>(2025);
   const [manifest, setManifest] = useState<PublicManifestPaper[]>([]);
+  const [workerManifest, setWorkerManifest] = useState<PaperManifestEntry[]>([]);
   const [manifestLoaded, setManifestLoaded] = useState(false);
   const didAutoFocusRef = useRef(false);
 
   useEffect(() => {
     let active = true;
-    loadPublicManifest().then((items) => {
-      if (!active) return;
-      setManifest(items);
-      setManifestLoaded(true);
+    Promise.allSettled([loadPublicManifest(), fetchPaperManifest()]).then(
+      ([gatedRes, workerRes]) => {
+        if (!active) return;
+        const gatedItems =
+          gatedRes.status === "fulfilled" ? gatedRes.value : [];
+        const workerItems =
+          workerRes.status === "fulfilled" ? workerRes.value : [];
+        setManifest(gatedItems);
+        setWorkerManifest(workerItems);
+        setManifestLoaded(true);
 
-      // Focus the first available shift for this exam on initial load if present
-      if (!didAutoFocusRef.current) {
-        didAutoFocusRef.current = true;
-        const firstAvail = items.find((p) => p.exam === exam && p.available);
-        if (firstAvail) {
-          setYear(firstAvail.year);
-          const opts = getShiftOptionsForExamYear(exam, firstAvail.year);
-          const matched = opts.find((o) =>
-            matchManifestPaper([firstAvail], exam, firstAvail.year, o.code, o.dateLabel, o.shiftLabel)
-          );
-          if (matched) {
-            setShift(matched.code);
+        // Focus the first live gated shift (or first indexed R2 worker shift) on initial load
+        if (!didAutoFocusRef.current) {
+          didAutoFocusRef.current = true;
+          const firstAvail = gatedItems.find((p) => p.exam === exam && p.available);
+          if (firstAvail) {
+            setYear(firstAvail.year);
+            const opts = getShiftOptionsForExamYear(exam, firstAvail.year);
+            const matched = opts.find((o) =>
+              matchManifestPaper(
+                [firstAvail],
+                exam,
+                firstAvail.year,
+                o.code,
+                o.dateLabel,
+                o.shiftLabel
+              )
+            );
+            if (matched) {
+              setShift(matched.code);
+            }
+          } else {
+            const firstWorker = workerItems.find((p) => p.exam === exam);
+            if (firstWorker) {
+              setYear(firstWorker.year);
+              const opts = getShiftOptionsForExamYear(exam, firstWorker.year);
+              const matched = opts.find((o) =>
+                matchWorkerManifestEntry(
+                  [firstWorker],
+                  exam,
+                  firstWorker.year,
+                  o.code,
+                  o.dateLabel,
+                  o.shiftLabel
+                )
+              );
+              setShift(matched?.code ?? firstWorker.shift);
+            }
           }
         }
       }
-    });
+    );
     return () => {
       active = false;
     };
@@ -90,8 +165,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   );
 
   const shiftOptions: ShiftOption[] = useMemo(() => {
-    return rawShiftOptions.map((opt) => {
-      const matched = matchManifestPaper(
+    const matchedWorkerSlugs = new Set<string>();
+    const mapped = rawShiftOptions.map((opt) => {
+      const matchedGated = matchManifestPaper(
         manifest,
         exam,
         year,
@@ -99,14 +175,43 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
         opt.dateLabel,
         opt.shiftLabel
       );
+      const matchedWorker = matchWorkerManifestEntry(
+        workerManifest,
+        exam,
+        year,
+        opt.code,
+        opt.dateLabel,
+        opt.shiftLabel
+      );
+      if (matchedWorker) matchedWorkerSlugs.add(matchedWorker.slug);
+      const hasCustomImport = Boolean(getCustomShiftPaper(exam, year, opt.code));
+      const isAvailable = Boolean(
+        matchedGated?.available || matchedWorker || hasCustomImport
+      );
+
       return {
         ...opt,
-        available: Boolean(matched?.available),
-        free: Boolean(matched?.free),
-        paperIdOverride: matched?.id,
+        available: isAvailable,
+        free: Boolean(matchedGated?.free),
+        paperIdOverride: matchedGated?.available ? matchedGated.id : undefined,
+        workerEntry: matchedWorker ?? undefined,
+        hasCustomImport,
       };
     });
-  }, [rawShiftOptions, manifest, exam, year]);
+
+    // Append any extra live Worker R2 shifts for this year not listed in static date presets
+    const extras: ShiftOption[] = [];
+    for (const entry of workerManifest) {
+      if (entry.exam !== exam || entry.year !== year) continue;
+      if (matchedWorkerSlugs.has(entry.slug)) continue;
+      matchedWorkerSlugs.add(entry.slug);
+      const slot = buildExtraWorkerSlot(entry, exam, year);
+      slot.hasCustomImport = Boolean(getCustomShiftPaper(exam, year, slot.code));
+      extras.push(slot);
+    }
+
+    return [...mapped, ...extras];
+  }, [rawShiftOptions, manifest, workerManifest, exam, year]);
 
   const [shift, setShift] = useState<string>(rawShiftOptions[0]?.code ?? "Shift 1");
   const [subject, setSubject] = useState<SubjectFilter>("All");
@@ -126,10 +231,24 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     [shiftOptions, shift]
   );
 
+  const isSelectedGatedAvailable = Boolean(selectedShiftOption?.paperIdOverride);
+  const isSelectedCustomImported = Boolean(selectedShiftOption?.hasCustomImport);
+  const selectedWorkerEntry = selectedShiftOption?.workerEntry ?? null;
+  const selectedWorkerStatus = useMemo(
+    () => (selectedWorkerEntry ? getPaperStatusInfo(selectedWorkerEntry) : null),
+    [selectedWorkerEntry]
+  );
   const isSelectedAvailable = Boolean(
-    selectedShiftOption?.available && selectedShiftOption?.paperIdOverride
+    isSelectedGatedAvailable || isSelectedCustomImported || selectedWorkerEntry
   );
   const isSelectedFree = Boolean(selectedShiftOption?.free);
+  const isSelectedWorkerIncomplete = Boolean(
+    !isSelectedGatedAvailable &&
+      !isSelectedCustomImported &&
+      selectedWorkerStatus &&
+      (!selectedWorkerStatus.hasStructuredQuestions ||
+        selectedWorkerStatus.isKeyMissing)
+  );
 
   const patternSpec = useMemo(
     () => getExamPatternSpec(exam, year),
@@ -140,44 +259,89 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     const y = Number(newYearStr);
     setYear(y);
     const nextRaw = getShiftOptionsForExamYear(exam, y);
-    const firstMatch = nextRaw.find((o) =>
-      matchManifestPaper(manifest, exam, y, o.code, o.dateLabel, o.shiftLabel)?.available
+    const firstGated = nextRaw.find(
+      (o) =>
+        matchManifestPaper(manifest, exam, y, o.code, o.dateLabel, o.shiftLabel)
+          ?.available
     );
-    setShift(firstMatch?.code ?? nextRaw[0]?.code ?? "Shift 1");
+    if (firstGated) {
+      setShift(firstGated.code);
+      return;
+    }
+    const firstWorker = nextRaw.find((o) =>
+      matchWorkerManifestEntry(
+        workerManifest,
+        exam,
+        y,
+        o.code,
+        o.dateLabel,
+        o.shiftLabel
+      )
+    );
+    if (firstWorker) {
+      setShift(firstWorker.code);
+      return;
+    }
+    const directWorker = workerManifest.find((p) => p.exam === exam && p.year === y);
+    setShift(directWorker?.shift ?? nextRaw[0]?.code ?? "Shift 1");
   };
 
   const yearItems: DepthCarouselItem[] = useMemo(
     () =>
       JEE_YEARS.map((y, idx) => {
         const opts = getShiftOptionsForExamYear(exam, y);
-        const availCount = opts.filter(
+        const gatedAvailCount = opts.filter(
           (o) =>
             matchManifestPaper(manifest, exam, y, o.code, o.dateLabel, o.shiftLabel)
               ?.available
         ).length;
+        const workerCount = workerManifest.filter(
+          (p) => p.exam === exam && p.year === y
+        ).length;
+        const liveCount = Math.max(gatedAvailCount, workerCount);
         const spec = getExamPatternSpec(exam, y);
         return {
           id: String(y),
           eyebrow: exam === "JEE Advanced" ? "IIT ADVANCED" : "NTA / JEE MAIN",
           topRightLabel:
-            availCount > 0
-              ? `${availCount} LIVE`
+            gatedAvailCount > 0
+              ? `${gatedAvailCount} LIVE`
+              : workerCount > 0
+              ? `${workerCount} R2`
               : `${opts.length} ${exam === "JEE Advanced" ? "PAPERS" : "SHIFTS"}`,
           title: String(y),
           subtitle:
-            availCount > 0
-              ? `${availCount} ready · ${spec.totalAttempt} Q pattern`
+            gatedAvailCount > 0
+              ? `${gatedAvailCount} ready · ${spec.totalAttempt} Q pattern`
+              : workerCount > 0
+              ? `${liveCount} R2 indexed · check status`
               : exam === "JEE Advanced"
               ? "Paper 1 & Paper 2 · Coming soon"
               : `${spec.totalAttempt} Attempt · Coming soon`,
           accentColor: CAROUSEL_COLORS[idx % CAROUSEL_COLORS.length],
         };
       }),
-    [exam, manifest]
+    [exam, manifest, workerManifest]
   );
 
   const handleLaunch = () => {
-    if (!isSelectedAvailable || !selectedShiftOption?.paperIdOverride) return;
+    if (!isSelectedAvailable) return;
+    if (isSelectedGatedAvailable && selectedShiftOption?.paperIdOverride) {
+      onStartTest({
+        exam,
+        mode: "mock",
+        year,
+        shift,
+        subject,
+        timed,
+        durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
+        numericalLimitPerSubject: patternSpec.numericalLimitPerSubject,
+        paperSource: "r2-gated",
+        gatedPaperId: selectedShiftOption.paperIdOverride,
+      });
+      return;
+    }
+
     onStartTest({
       exam,
       mode: "mock",
@@ -187,8 +351,15 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       timed,
       durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
       numericalLimitPerSubject: patternSpec.numericalLimitPerSubject,
-      paperSource: "r2-gated",
-      gatedPaperId: selectedShiftOption.paperIdOverride,
+      paperMode: isSelectedCustomImported
+        ? "structured"
+        : selectedWorkerEntry?.mode ?? null,
+      keyStatus: isSelectedCustomImported
+        ? "verified"
+        : selectedWorkerEntry?.keyStatus ?? "missing",
+      paperNotice: isSelectedCustomImported
+        ? undefined
+        : selectedWorkerStatus?.summaryNotice,
     });
   };
 
@@ -213,7 +384,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       <div className="mb-7">
         <p className="text-xs font-semibold tracking-wider text-[#2E8BFF] mb-1.5">
           Year-Wise Question Paper · Date-Wise Shifts ({availableInYearCount}{" "}
-          {availableInYearCount === 1 ? "paper" : "papers"} live in {year})
+          {availableInYearCount === 1 ? "paper" : "papers"} indexed in {year})
         </p>
         <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]">
           {exam} Mock Paper Setup
@@ -241,7 +412,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
               <div className="flex items-center gap-2 text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#00C4A7]" />
-                  <span>Available</span>
+                  <span>Available / R2 Indexed</span>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>Muted = Coming soon</span>
@@ -256,32 +427,75 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
             />
 
             {/* Official Pattern & Availability Status Strip */}
-            <div className="rounded-2xl p-3.5 bg-black/4 dark:bg-white/5 border border-black/8 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div>
-                <div className="font-semibold text-[#141414] dark:text-[#F4F3EF]">
-                  {year} Exam Pattern: {patternSpec.label}
-                </div>
-                <div className="mt-0.5 font-mono-num text-[11px] text-[#141414]/60 dark:text-[#F4F3EF]/60 flex items-center gap-1.5">
-                  {!manifestLoaded ? (
-                    <span>Checking paper availability…</span>
-                  ) : isSelectedAvailable ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
-                      <span>
-                        Paper available ·{" "}
-                        {isSelectedFree
-                          ? "Free preview paper"
-                          : "Included with active paid pass"}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-3.5 h-3.5 shrink-0 text-[#141414]/45 dark:text-[#F4F3EF]/45" />
-                      <span>Coming soon — this shift has not been uploaded yet.</span>
-                    </>
-                  )}
-                </div>
+            <div className="rounded-2xl p-3.5 bg-black/4 dark:bg-white/5 border border-black/8 dark:border-white/10 flex flex-col gap-2 text-xs">
+              <div className="font-semibold text-[#141414] dark:text-[#F4F3EF]">
+                {year} Exam Pattern: {patternSpec.label}
               </div>
+              <div className="font-mono-num text-[11px] text-[#141414]/70 dark:text-[#F4F3EF]/70 flex flex-wrap items-center gap-2">
+                {!manifestLoaded ? (
+                  <span>Checking paper availability…</span>
+                ) : isSelectedGatedAvailable ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                    <span>
+                      Official R2 CBT paper ready ·{" "}
+                      {isSelectedFree
+                        ? "Free preview paper"
+                        : "Included with active paid pass"}
+                    </span>
+                  </span>
+                ) : isSelectedCustomImported ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                    <span>Verified custom JSON imported locally · Ready to auto-score</span>
+                  </span>
+                ) : selectedWorkerEntry && selectedWorkerStatus ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 text-[#141414] dark:text-[#F4F3EF]">
+                      {selectedWorkerStatus.hasStructuredQuestions &&
+                      !selectedWorkerStatus.isKeyMissing ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                      ) : (
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#FFC21A]" />
+                      )}
+                      <span>{selectedWorkerStatus.modeLabel}</span>
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                        selectedWorkerStatus.isKeyVerified
+                          ? "bg-[#00C4A7]/18 text-[#00C4A7]"
+                          : selectedWorkerStatus.isKeyMissing
+                          ? "bg-[#FF2A1F]/15 text-[#FF2A1F]"
+                          : "bg-[#2E8BFF]/15 text-[#2E8BFF]"
+                      }`}
+                    >
+                      {selectedWorkerStatus.keyLabel}
+                    </span>
+                    <span className="opacity-70">
+                      {selectedWorkerEntry.questionCount > 0
+                        ? `${selectedWorkerEntry.questionCount} ${
+                            selectedWorkerStatus.hasStructuredQuestions
+                              ? "Q"
+                              : "pages"
+                          } indexed`
+                        : "R2 metadata indexed"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0 text-[#141414]/45 dark:text-[#F4F3EF]/45" />
+                    <span>Coming soon — this shift has not been uploaded yet.</span>
+                  </span>
+                )}
+              </div>
+              {manifestLoaded &&
+                !isSelectedGatedAvailable &&
+                !isSelectedCustomImported &&
+                selectedWorkerStatus && (
+                  <p className="text-[11px] leading-relaxed text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                    {selectedWorkerStatus.summaryNotice}
+                  </p>
+                )}
             </div>
           </div>
         </div>
@@ -391,7 +605,13 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
         <div className="glass-panel-strong rounded-[26px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              {isSelectedAvailable ? "Ready to Launch" : "Paper Coming Soon"}
+              {isSelectedGatedAvailable || isSelectedCustomImported
+                ? "Ready to Launch"
+                : isSelectedWorkerIncomplete
+                ? "Fallback Practice Bank Ready (Official JSON Pending)"
+                : isSelectedAvailable
+                ? "Ready to Launch"
+                : "Paper Coming Soon"}
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
               {exam} · {year} ({selectedShiftOption?.dateLabel ?? shift}{" "}
@@ -419,14 +639,20 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
             transition={PIECE_MOTION.tight}
             className={`px-6 py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 ${
               isSelectedAvailable
-                ? "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
+                ? isSelectedWorkerIncomplete
+                  ? "bg-[#FFC21A] text-[#141414] shadow-[0_10px_28px_rgba(255,194,26,0.28)] hover:brightness-105 cursor-pointer"
+                  : "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
                 : "bg-black/10 dark:bg-white/10 text-[#141414]/45 dark:text-[#F4F3EF]/40 cursor-not-allowed"
             }`}
           >
             {isSelectedAvailable ? (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>Start CBT Exam</span>
+                <span>
+                  {isSelectedWorkerIncomplete
+                    ? "Open Practice Fallback"
+                    : "Start CBT Exam"}
+                </span>
               </>
             ) : (
               <>

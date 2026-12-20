@@ -720,6 +720,17 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
       {/* Main Two-Zone CBT Workspace */}
       <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {!isGatedMode &&
+          (config.paperNotice || config.keyStatus === "missing") && (
+            <div className="lg:col-span-12 rounded-2xl px-4 py-2.5 bg-[#FFC21A]/15 border border-[#FFC21A]/40 text-xs font-medium text-[#141414] dark:text-[#F4F3EF] flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-[#B88200] dark:text-[#FFC21A] mt-0.5" />
+              <span>
+                {config.paperNotice ||
+                  "Official answer key is missing for this paper — responses are not auto-scored against an official key."}
+              </span>
+            </div>
+          )}
+
         {/* Left/Main Question Panel */}
         <div className="lg:col-span-8 xl:col-span-9 space-y-4">
           {/* Subject Tabs */}

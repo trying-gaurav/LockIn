@@ -63,13 +63,31 @@ export interface PaperPatternSpec {
   partialMarking: boolean;
 }
 
+export type PaperMode =
+  | "structured"
+  | "text_with_q"
+  | "text_no_q"
+  | "image_only"
+  | (string & {});
+
+export type PaperKeyStatus =
+  | "verified"
+  | "matched"
+  | "missing"
+  | (string & {});
+
 export interface PaperManifestEntry {
   slug: string;
   exam: ExamType;
   year: number;
   shift: string;
+  rawShift?: string;
   questionCount: number;
+  mode?: PaperMode | null;
+  keyStatus?: PaperKeyStatus | null;
+  metaKey?: string;
   verifiedBy?: string;
+  hasStructuredQuestions?: boolean;
 }
 
 export interface ShiftOption {
@@ -82,6 +100,8 @@ export interface ShiftOption {
   available?: boolean;
   free?: boolean;
   paperIdOverride?: string;
+  workerEntry?: PaperManifestEntry;
+  hasCustomImport?: boolean;
 }
 
 export type PaletteStatus =
@@ -113,6 +133,9 @@ export interface TestConfig {
   gatedPaperId?: string;
   totalPrinted?: number;
   markingLabel?: string;
+  paperMode?: PaperMode | null;
+  keyStatus?: PaperKeyStatus | null;
+  paperNotice?: string;
 }
 
 export interface TestAttemptRecord {
