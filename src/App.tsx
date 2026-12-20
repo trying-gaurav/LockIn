@@ -21,8 +21,10 @@ import { HomeScreen } from "./components/screens/HomeScreen";
 import { MockConfigScreen } from "./components/screens/MockConfigScreen";
 import { ModeHubScreen } from "./components/screens/ModeHubScreen";
 import { PrepTrackingScreen } from "./components/screens/PrepTrackingScreen";
+import { PaperVerifierModal } from "./components/screens/PaperVerifierModal";
 import { PyqPracticeScreen } from "./components/screens/PyqPracticeScreen";
 import { PyqSubjectScreen } from "./components/screens/PyqSubjectScreen";
+import { ReaderOmrMockScreen } from "./components/screens/ReaderOmrMockScreen";
 import {
   NotebookScreen,
   SyllabusScreen,
@@ -49,7 +51,11 @@ import {
   upsertUserProfileOnLogin,
 } from "./data/firestoreRepo";
 import { buildPaperId } from "./data/jeeData";
-import { getExamPatternSpec, loadShiftPaper } from "./data/paperEngine";
+import {
+  fetchPaperMeta,
+  getExamPatternSpec,
+  loadShiftPaper,
+} from "./data/paperEngine";
 import {
   GatedAuthHeadersInput,
   GatedPaperError,
@@ -66,6 +72,7 @@ import {
   ExamType,
   JeeQuestion,
   MistakeNotebookEntry,
+  PaperMetaDetail,
   PlanTierId,
   QuestionResponse,
   StudentProfile,
@@ -94,6 +101,7 @@ type ScreenView =
   | "pyq-subject"
   | "pyq"
   | "cbt"
+  | "reader-omr"
   | "report"
   | "syllabus"
   | "notebook"
@@ -371,6 +379,13 @@ export default function App() {
   const [upgradeModalInfo, setUpgradeModalInfo] = useState<{
     paperTitle: string;
   } | null>(null);
+  const [readerMeta, setReaderMeta] = useState<PaperMetaDetail | null>(null);
+  const [readerLoadingMeta, setReaderLoadingMeta] = useState(false);
+  const [verifierTarget, setVerifierTarget] = useState<{
+    exam: ExamType;
+    year: number;
+    shift: string;
+  } | null>(null);
   const gatedLoadIdRef = useRef(0);
 
   const screenRef = useRef<ScreenView>(screen);
@@ -461,9 +476,12 @@ export default function App() {
       if (state?.pyqYear !== undefined) setPyqYear(state.pyqYear);
 
       if (
-        (requestedScreen === "cbt" || requestedScreen === "report") &&
+        (requestedScreen === "cbt" ||
+          requestedScreen === "reader-omr" ||
+          requestedScreen === "report") &&
         (!activeConfigRef.current ||
-          (sessionQuestionsRef.current.length === 0 &&
+          (requestedScreen !== "reader-omr" &&
+            sessionQuestionsRef.current.length === 0 &&
             gatedQuestionsRef.current.length === 0 &&
             activeConfigRef.current.paperSource !== "r2-gated"))
       ) {
@@ -1152,6 +1170,36 @@ export default function App() {
       return;
     }
 
+    // Unparsed / missing-key R2 Worker paper: launch honest Reader + OMR logging mode
+    if (config.omrMode && config.workerSlug) {
+      const pattern = getExamPatternSpec(config.exam, config.year);
+      setGatedMeta(null);
+      setGatedQuestions([]);
+      setGatedScoreResult(null);
+      setGatedError(null);
+      setReaderMeta(null);
+      setReaderLoadingMeta(true);
+      setActiveConfig({
+        ...config,
+        numericalLimitPerSubject:
+          config.numericalLimitPerSubject !== undefined
+            ? config.numericalLimitPerSubject
+            : pattern.numericalLimitPerSubject,
+      });
+      setReportReturnScreen(returnTarget ?? "mock-config");
+      navigateTo("reader-omr");
+
+      const metaKey = config.workerMetaKey || config.workerSlug;
+      fetchPaperMeta(metaKey)
+        .then((meta) => {
+          setReaderMeta(meta);
+        })
+        .finally(() => {
+          setReaderLoadingMeta(false);
+        });
+      return;
+    }
+
     if (!ensureExamAccess()) return;
     const loaded = await loadShiftPaper(
       config.exam,
@@ -1604,8 +1652,8 @@ export default function App() {
           />
         )}
 
-        {/* Hide main top bar during distraction-free CBT exam */}
-        {screen !== "cbt" && (
+        {/* Hide main top bar during distraction-free CBT / Reader+OMR exam */}
+        {screen !== "cbt" && screen !== "reader-omr" && (
           <TopNavBar
             theme={theme}
             onToggleTheme={handleToggleTheme}
@@ -1699,6 +1747,9 @@ export default function App() {
                 exam={selectedExam}
                 onBack={() => navigateTo("exam-select")}
                 onStartTest={handleStartTest}
+                onOpenImportJson={(exam, year, shift) =>
+                  setVerifierTarget({ exam, year, shift })
+                }
                 reducedMotion={reducedMotion}
               />
             )}
@@ -1755,6 +1806,32 @@ export default function App() {
                 }
                 isSubmittingGated={isSubmittingGated}
                 getAuthHeaders={getGatedAuthHeaders}
+              />
+            )}
+
+            {screen === "reader-omr" && activeConfig && (
+              <ReaderOmrMockScreen
+                config={activeConfig}
+                meta={readerMeta}
+                loadingMeta={readerLoadingMeta}
+                onExit={() => navigateTo(reportReturnScreen || "mock-config")}
+                onUseSampleBank={() =>
+                  handleStartTest(
+                    {
+                      ...activeConfig,
+                      omrMode: false,
+                    },
+                    reportReturnScreen
+                  )
+                }
+                onOpenImportJson={() =>
+                  setVerifierTarget({
+                    exam: activeConfig.exam,
+                    year: activeConfig.year,
+                    shift: activeConfig.shift,
+                  })
+                }
+                reducedMotion={reducedMotion}
               />
             )}
 
@@ -1980,6 +2057,38 @@ export default function App() {
             </div>
           )}
         </AnimatePresence>
+
+        {/* Official JSON Paper Verifier / Importer Modal */}
+        {verifierTarget && (
+          <PaperVerifierModal
+            isOpen={Boolean(verifierTarget)}
+            onClose={() => setVerifierTarget(null)}
+            exam={verifierTarget.exam}
+            year={verifierTarget.year}
+            shift={verifierTarget.shift}
+            onSaved={(count) =>
+              showToast(`Saved verified JSON paper (${count} questions).`)
+            }
+            onLaunchVerified={() => {
+              const target = verifierTarget;
+              setVerifierTarget(null);
+              handleStartTest(
+                {
+                  exam: target.exam,
+                  mode: "mock",
+                  year: target.year,
+                  shift: target.shift,
+                  subject: activeConfig?.subject ?? "All",
+                  timed: activeConfig?.timed ?? true,
+                  durationMinutes: activeConfig?.durationMinutes ?? 60,
+                  omrMode: false,
+                },
+                "mock-config"
+              );
+            }}
+            reducedMotion={reducedMotion}
+          />
+        )}
 
         {/* Action Feedback Toast */}
         <AnimatePresence>

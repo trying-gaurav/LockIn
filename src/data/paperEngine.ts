@@ -8,6 +8,7 @@ import {
   ExamType,
   JeeQuestion,
   PaperManifestEntry,
+  PaperMetaDetail,
   PaperPatternSpec,
   SubjectFilter,
   SubjectName,
@@ -537,6 +538,124 @@ export async function fetchPaperManifest(
   });
 
   return cachedManifestPromise;
+}
+
+/**
+ * Normalizes an R2 `meta.json` object into absolute, fetchable Worker URLs
+ * for `sourcePdf`, `matchedSessionKeys`, and any optional `.webp` page images.
+ */
+export function normalizePaperMetaDetail(
+  raw: unknown,
+  fallbackSlug: string
+): PaperMetaDetail {
+  const rec = (raw && typeof raw === "object" ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+
+  const sourcePdf =
+    typeof rec.sourcePdf === "string" && rec.sourcePdf.trim()
+      ? rec.sourcePdf.trim()
+      : undefined;
+
+  const matchedSessionKeys = Array.isArray(rec.matchedSessionKeys)
+    ? rec.matchedSessionKeys.filter(
+        (k): k is string => typeof k === "string" && k.trim().length > 0
+      )
+    : [];
+
+  const rawPages = Array.isArray(rec.pageImages)
+    ? rec.pageImages
+    : Array.isArray(rec.pages)
+    ? rec.pages
+    : [];
+  const pageImageUrls = rawPages
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        const obj = item as Record<string, unknown>;
+        const candidate = obj.url ?? obj.img ?? obj.image ?? obj.path ?? obj.src;
+        return typeof candidate === "string" ? candidate.trim() : "";
+      }
+      return "";
+    })
+    .filter(Boolean)
+    .map((p) => buildPaperAssetUrl(p));
+
+  const totalPdfPages =
+    typeof rec.totalPdfPages === "number" && Number.isFinite(rec.totalPdfPages)
+      ? rec.totalPdfPages
+      : undefined;
+  const qMarkerPages =
+    typeof rec.qMarkerPages === "number" && Number.isFinite(rec.qMarkerPages)
+      ? rec.qMarkerPages
+      : undefined;
+  const totalQuestions =
+    typeof rec.totalQuestions === "number" && Number.isFinite(rec.totalQuestions)
+      ? rec.totalQuestions
+      : undefined;
+
+  const counts =
+    rec.counts && typeof rec.counts === "object" && !Array.isArray(rec.counts)
+      ? (rec.counts as PaperMetaDetail["counts"])
+      : undefined;
+  const subjects = Array.isArray(rec.subjects)
+    ? rec.subjects.filter((s): s is string => typeof s === "string")
+    : undefined;
+
+  return {
+    id:
+      typeof rec.id === "string" && rec.id.trim()
+        ? rec.id.trim()
+        : fallbackSlug,
+    title: typeof rec.title === "string" ? rec.title.trim() : undefined,
+    exam: typeof rec.exam === "string" ? rec.exam.trim() : undefined,
+    year:
+      typeof rec.year === "number" || typeof rec.year === "string"
+        ? rec.year
+        : undefined,
+    slug: typeof rec.slug === "string" ? rec.slug.trim() : fallbackSlug,
+    sourcePdf,
+    sourcePdfUrl: sourcePdf ? buildPaperAssetUrl(sourcePdf) : undefined,
+    mode: normalizeManifestMode(rec.mode),
+    totalPdfPages,
+    qMarkerPages,
+    matchedSessionKeys,
+    sessionKeyUrls: matchedSessionKeys.map((k) => buildPaperAssetUrl(k)),
+    keyStatus: normalizeManifestKeyStatus(rec.keyStatus),
+    pageImageUrls: pageImageUrls.length > 0 ? pageImageUrls : undefined,
+    totalQuestions,
+    counts,
+    subjects,
+  };
+}
+
+/**
+ * Fetches live `meta.json` for a paper from the configured R2 Worker.
+ * Never throws on 404/network failure; returns `null` when unavailable.
+ */
+export async function fetchPaperMeta(
+  metaKeyOrSlug: string
+): Promise<PaperMetaDetail | null> {
+  const cleaned = String(metaKeyOrSlug || "").trim();
+  if (!cleaned) return null;
+
+  const path = cleaned.endsWith(".json")
+    ? cleaned
+    : `papers/${cleaned.replace(/^papers\//, "")}/meta.json`;
+  const url = buildPaperAssetUrl(path);
+  const fallbackSlug = cleaned
+    .replace(/^papers\//, "")
+    .replace(/\/meta\.json$/i, "");
+
+  try {
+    const res = await fetch(url, { cache: "no-cache" });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return normalizePaperMetaDetail(json, fallbackSlug);
+  } catch {
+    return null;
+  }
 }
 
 export function getCustomPaperStorageKey(

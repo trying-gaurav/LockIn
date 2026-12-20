@@ -2,9 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Clock,
+  FileJson,
   Infinity as InfinityIcon,
+  Layers,
   Lock,
   Play,
 } from "lucide-react";
@@ -42,6 +45,7 @@ interface MockConfigScreenProps {
   exam: ExamType;
   onBack: () => void;
   onStartTest: (config: TestConfig) => void;
+  onOpenImportJson?: (exam: ExamType, year: number, shift: string) => void;
   reducedMotion?: boolean;
 }
 
@@ -92,6 +96,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   exam,
   onBack,
   onStartTest,
+  onOpenImportJson,
   reducedMotion = false,
 }) => {
   const [year, setYear] = useState<number>(2025);
@@ -324,9 +329,13 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     [exam, manifest, workerManifest]
   );
 
-  const handleLaunch = () => {
+  const handleLaunch = (forceSampleBank = false) => {
     if (!isSelectedAvailable) return;
-    if (isSelectedGatedAvailable && selectedShiftOption?.paperIdOverride) {
+    if (
+      !forceSampleBank &&
+      isSelectedGatedAvailable &&
+      selectedShiftOption?.paperIdOverride
+    ) {
       onStartTest({
         exam,
         mode: "mock",
@@ -341,6 +350,12 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       });
       return;
     }
+
+    const useOmrReader =
+      !forceSampleBank &&
+      !isSelectedCustomImported &&
+      isSelectedWorkerIncomplete &&
+      Boolean(selectedWorkerEntry);
 
     onStartTest({
       exam,
@@ -360,6 +375,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       paperNotice: isSelectedCustomImported
         ? undefined
         : selectedWorkerStatus?.summaryNotice,
+      omrMode: useOmrReader,
+      workerSlug: selectedWorkerEntry?.slug,
+      workerMetaKey: selectedWorkerEntry?.metaKey,
     });
   };
 
@@ -458,7 +476,15 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                       ) : (
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#FFC21A]" />
                       )}
-                      <span>{selectedWorkerStatus.modeLabel}</span>
+                      <span>
+                        {!selectedWorkerStatus.hasStructuredQuestions
+                          ? selectedWorkerEntry.mode === "image_only"
+                            ? "Image/Page Mode"
+                            : selectedWorkerEntry.mode === "text_no_q"
+                            ? "PDF/Page Mode · No Parsed Q"
+                            : selectedWorkerStatus.modeLabel
+                          : selectedWorkerStatus.modeLabel}
+                      </span>
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -469,7 +495,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                           : "bg-[#2E8BFF]/15 text-[#2E8BFF]"
                       }`}
                     >
-                      {selectedWorkerStatus.keyLabel}
+                      {selectedWorkerStatus.isKeyMissing
+                        ? "Answer Key Pending"
+                        : selectedWorkerStatus.keyLabel}
                     </span>
                     <span className="opacity-70">
                       {selectedWorkerEntry.questionCount > 0
@@ -601,66 +629,94 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           )}
         </div>
 
-        {/* Summary & Launch CBT Exam */}
-        <div className="glass-panel-strong rounded-[26px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              {isSelectedGatedAvailable || isSelectedCustomImported
-                ? "Ready to Launch"
-                : isSelectedWorkerIncomplete
-                ? "Fallback Practice Bank Ready (Official JSON Pending)"
-                : isSelectedAvailable
-                ? "Ready to Launch"
-                : "Paper Coming Soon"}
+        {/* Summary & Launch CBT / Reader+OMR Exam */}
+        <div className="glass-panel-strong rounded-[26px] p-5 sm:p-6 flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                {isSelectedGatedAvailable || isSelectedCustomImported
+                  ? "Ready to Launch · Auto-Scored CBT"
+                  : isSelectedWorkerIncomplete
+                  ? "Reader & OMR Logging Mode (Not Auto-Scored)"
+                  : isSelectedAvailable
+                  ? "Ready to Launch"
+                  : "Paper Coming Soon"}
+              </div>
+              <div className="mt-0.5 font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
+                {exam} · {year} ({selectedShiftOption?.dateLabel ?? shift}{" "}
+                {selectedShiftOption?.shiftLabel
+                  ? `· ${selectedShiftOption.shiftLabel}`
+                  : ""}
+                )
+              </div>
+              <div className="mt-0.5 text-xs text-[#141414]/65 dark:text-[#F4F3EF]/65 font-mono-num">
+                {subject === "All" ? "Physics + Chemistry + Maths" : subject} ·{" "}
+                {timed ? `${durationMinutes} min countdown` : "Untimed practice"}
+              </div>
             </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
-              {exam} · {year} ({selectedShiftOption?.dateLabel ?? shift}{" "}
-              {selectedShiftOption?.shiftLabel
-                ? `· ${selectedShiftOption.shiftLabel}`
-                : ""}
-              )
-            </div>
-            <div className="mt-0.5 text-xs text-[#141414]/65 dark:text-[#F4F3EF]/65 font-mono-num">
-              {subject === "All" ? "Physics + Chemistry + Maths" : subject} ·{" "}
-              {timed ? `${durationMinutes} min countdown` : "Untimed practice"}
-            </div>
+
+            <motion.button
+              type="button"
+              disabled={!isSelectedAvailable}
+              onClick={() => handleLaunch(false)}
+              whileHover={
+                reducedMotion || !isSelectedAvailable ? undefined : { scale: 1.02 }
+              }
+              whileTap={
+                reducedMotion || !isSelectedAvailable ? undefined : { scale: 0.96 }
+              }
+              transition={PIECE_MOTION.tight}
+              className={`px-6 py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 ${
+                isSelectedAvailable
+                  ? isSelectedWorkerIncomplete
+                    ? "bg-[#FFC21A] text-[#141414] shadow-[0_10px_28px_rgba(255,194,26,0.28)] hover:brightness-105 cursor-pointer"
+                    : "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
+                  : "bg-black/10 dark:bg-white/10 text-[#141414]/45 dark:text-[#F4F3EF]/40 cursor-not-allowed"
+              }`}
+            >
+              {isSelectedAvailable ? (
+                isSelectedWorkerIncomplete ? (
+                  <>
+                    <BookOpen className="w-4 h-4" />
+                    <span>Open Reader & OMR Mock</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Start CBT Exam</span>
+                  </>
+                )
+              ) : (
+                <>
+                  <Lock className="w-4 h-4" />
+                  <span>Coming soon</span>
+                </>
+              )}
+            </motion.button>
           </div>
 
-          <motion.button
-            type="button"
-            disabled={!isSelectedAvailable}
-            onClick={handleLaunch}
-            whileHover={
-              reducedMotion || !isSelectedAvailable ? undefined : { scale: 1.02 }
-            }
-            whileTap={
-              reducedMotion || !isSelectedAvailable ? undefined : { scale: 0.96 }
-            }
-            transition={PIECE_MOTION.tight}
-            className={`px-6 py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 ${
-              isSelectedAvailable
-                ? isSelectedWorkerIncomplete
-                  ? "bg-[#FFC21A] text-[#141414] shadow-[0_10px_28px_rgba(255,194,26,0.28)] hover:brightness-105 cursor-pointer"
-                  : "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
-                : "bg-black/10 dark:bg-white/10 text-[#141414]/45 dark:text-[#F4F3EF]/40 cursor-not-allowed"
-            }`}
-          >
-            {isSelectedAvailable ? (
-              <>
-                <Play className="w-4 h-4 fill-current" />
-                <span>
-                  {isSelectedWorkerIncomplete
-                    ? "Open Practice Fallback"
-                    : "Start CBT Exam"}
-                </span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-4 h-4" />
-                <span>Coming soon</span>
-              </>
-            )}
-          </motion.button>
+          {isSelectedWorkerIncomplete && (
+            <div className="pt-3 border-t border-black/8 dark:border-white/10 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleLaunch(true)}
+                className="h-9 px-3.5 rounded-xl glass-panel text-xs font-semibold inline-flex items-center gap-1.5 hover:border-[#00C4A7]/50 cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5 text-[#00C4A7]" />
+                <span>Use Sample Bank Instead</span>
+              </button>
+              {onOpenImportJson && (
+                <button
+                  type="button"
+                  onClick={() => onOpenImportJson(exam, year, shift)}
+                  className="h-9 px-3.5 rounded-xl glass-panel text-xs font-semibold inline-flex items-center gap-1.5 hover:border-[#2E8BFF]/50 cursor-pointer"
+                >
+                  <FileJson className="w-3.5 h-3.5 text-[#2E8BFF]" />
+                  <span>Import Verified JSON</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </motion.section>

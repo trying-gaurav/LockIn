@@ -90,6 +90,26 @@ export interface PaperManifestEntry {
   hasStructuredQuestions?: boolean;
 }
 
+export interface PaperMetaDetail {
+  id: string;
+  title?: string;
+  exam?: string;
+  year?: number | string;
+  slug?: string;
+  sourcePdf?: string;
+  sourcePdfUrl?: string;
+  mode?: PaperMode | null;
+  totalPdfPages?: number;
+  qMarkerPages?: number;
+  matchedSessionKeys?: string[];
+  sessionKeyUrls?: string[];
+  keyStatus?: PaperKeyStatus | null;
+  pageImageUrls?: string[];
+  totalQuestions?: number;
+  counts?: Partial<Record<"phy" | "chem" | "math", number>>;
+  subjects?: string[];
+}
+
 export interface ShiftOption {
   code: string;
   paperId: string;
@@ -136,6 +156,10 @@ export interface TestConfig {
   paperMode?: PaperMode | null;
   keyStatus?: PaperKeyStatus | null;
   paperNotice?: string;
+  omrMode?: boolean;
+  workerSlug?: string;
+  workerMetaKey?: string;
+  readerMeta?: PaperMetaDetail | null;
 }
 
 export interface TestAttemptRecord {
