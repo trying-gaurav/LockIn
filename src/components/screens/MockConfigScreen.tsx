@@ -303,7 +303,46 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       });
     }
 
-    return [...mapped, ...extras];
+    const monthOrder: Record<string, number> = {
+      jan: 1,
+      feb: 2,
+      mar: 3,
+      apr: 4,
+      may: 5,
+      jun: 6,
+      jul: 7,
+      aug: 8,
+      sep: 9,
+      oct: 10,
+      nov: 11,
+      dec: 12,
+    };
+
+    const getSortKey = (opt: ShiftOption): [number, number, number, number] => {
+      const sessRank =
+        /jan/i.test(opt.sessionLabel) || /morning/i.test(opt.sessionLabel)
+          ? 1
+          : /apr/i.test(opt.sessionLabel) || /afternoon/i.test(opt.sessionLabel)
+          ? 2
+          : 3;
+      const dm = opt.dateLabel
+        .toLowerCase()
+        .match(/(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/);
+      const mon = dm ? monthOrder[dm[2]] || 99 : 99;
+      const day = dm ? Number(dm[1]) : 99;
+      const sm = `${opt.shiftLabel} ${opt.code}`.match(/(?:shift|paper|set)\s*(\d+)/i);
+      const shiftNum = sm ? Number(sm[1]) : 99;
+      return [sessRank, mon, day, shiftNum];
+    };
+
+    return [...mapped, ...extras].sort((a, b) => {
+      const ka = getSortKey(a);
+      const kb = getSortKey(b);
+      for (let i = 0; i < ka.length; i++) {
+        if (ka[i] !== kb[i]) return ka[i] - kb[i];
+      }
+      return a.code.localeCompare(b.code);
+    });
   }, [rawShiftOptions, manifest, workerManifest, exam, year]);
 
   const [shift, setShift] = useState<string>(rawShiftOptions[0]?.code ?? "Shift 1");

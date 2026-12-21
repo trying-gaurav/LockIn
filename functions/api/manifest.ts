@@ -19,35 +19,112 @@ interface ManifestEntry {
   available: boolean;
 }
 
+const MONTH_LABEL_MAP: Record<string, string> = {
+  jan: "Jan",
+  feb: "Feb",
+  mar: "Mar",
+  apr: "Apr",
+  may: "May",
+  jun: "Jun",
+  jul: "Jul",
+  aug: "Aug",
+  sep: "Sep",
+  oct: "Oct",
+  nov: "Nov",
+  dec: "Dec",
+};
+
 function publicManifestResponse(papers: ManifestEntry[]): Response {
   return new Response(JSON.stringify({ papers }), {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=300, s-maxage=300",
+      "Cache-Control": "public, max-age=60, s-maxage=60",
     },
   });
 }
 
-function toManifestEntry(id: string, meta: Partial<PaperMeta>): ManifestEntry | null {
+function inferDateShiftFromIdOrTitle(
+  id: string,
+  exam: "JEE Main" | "JEE Advanced",
+  year: number,
+  title?: string
+): { date: string; shift: string } {
+  const slugPart = (id.split("/")[2] || "").toLowerCase();
+  const titleText = String(title || "").toLowerCase();
+
+  if (exam === "JEE Advanced") {
+    const pMatch = `${slugPart} ${titleText}`.match(/\b(?:paper[-_\s]?|p)([12])\b/);
+    return {
+      date: `May ${year}`,
+      shift: pMatch ? `Paper ${pMatch[1]}` : "Paper 1",
+    };
+  }
+
+  // Matches "02-apr-s1" or "apr-02-s1" or "s2-apr-02-s1"
+  const dayFirst = slugPart.match(
+    /(\d{1,2})[-_](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[-_]?s([12])\b/
+  );
+  if (dayFirst) {
+    return {
+      date: `${dayFirst[1].padStart(2, "0")} ${MONTH_LABEL_MAP[dayFirst[2]]}`,
+      shift: `Shift ${dayFirst[3]}`,
+    };
+  }
+
+  const monFirst = `${slugPart} ${titleText}`.match(
+    /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[-_ ]?(\d{1,2})(?:[-_ ]*(?:shift[-_ ]*|s)([12]))?\b/
+  );
+  if (monFirst) {
+    return {
+      date: `${monFirst[2].padStart(2, "0")} ${MONTH_LABEL_MAP[monFirst[1]]}`,
+      shift: `Shift ${monFirst[3] || "1"}`,
+    };
+  }
+
+  const dayMonTitle = titleText.match(
+    /(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:\s*(?:shift[-_ ]*|s)([12]))?/
+  );
+  if (dayMonTitle) {
+    return {
+      date: `${dayMonTitle[1].padStart(2, "0")} ${MONTH_LABEL_MAP[dayMonTitle[2]]}`,
+      shift: `Shift ${dayMonTitle[3] || "1"}`,
+    };
+  }
+
+  return { date: slugPart || `${year}`, shift: "Shift 1" };
+}
+
+function toManifestEntry(id: string, meta: Partial<PaperMeta> & { title?: string }): ManifestEntry | null {
   if (!PAPER_ID_REGEX.test(id)) return null;
   const parts = id.split("/");
   const fallbackExam: "JEE Main" | "JEE Advanced" =
     parts[0] === "advanced" ? "JEE Advanced" : "JEE Main";
   const fallbackYear = Number(parts[1]);
 
-  const exam =
-    meta.exam === "JEE Main" || meta.exam === "JEE Advanced"
-      ? meta.exam
+  const rawExam = String(meta.exam || "").trim().toLowerCase();
+  const exam: "JEE Main" | "JEE Advanced" =
+    rawExam === "jee advanced" || rawExam === "advanced" || rawExam === "adv"
+      ? "JEE Advanced"
+      : rawExam === "jee main" || rawExam === "main"
+      ? "JEE Main"
       : fallbackExam;
+
   const year =
     typeof meta.year === "number" && Number.isFinite(meta.year)
       ? meta.year
       : fallbackYear;
   if (!Number.isFinite(year) || year < 2010 || year > 2026) return null;
 
-  const date = typeof meta.date === "string" ? meta.date.trim() : "";
-  const shift = typeof meta.shift === "string" ? meta.shift.trim() : "";
+  const inferred = inferDateShiftFromIdOrTitle(id, exam, year, meta.title);
+  const date =
+    typeof meta.date === "string" && meta.date.trim()
+      ? meta.date.trim()
+      : inferred.date;
+  const shift =
+    typeof meta.shift === "string" && meta.shift.trim()
+      ? meta.shift.trim()
+      : inferred.shift;
   if (!shift && !date) return null;
 
   return {
