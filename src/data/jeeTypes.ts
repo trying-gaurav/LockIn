@@ -122,6 +122,8 @@ export interface ShiftOption {
   paperIdOverride?: string;
   workerEntry?: PaperManifestEntry;
   hasCustomImport?: boolean;
+  /** Distinguishes full auto-scored CBT papers from unparsed PDF/OMR reader entries. */
+  slotKind?: "cbt" | "pdf-omr" | "coming-soon";
 }
 
 export type PaletteStatus =

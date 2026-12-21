@@ -144,23 +144,42 @@ for (const spec of ALLOWED_SUBJECT_FILES) {
     if (!ALLOWED_TYPES.has(q.type)) {
       errors.push(`${label}: "type" must be "mcq", "num", or "multi".`);
     }
-    if (typeof q.img !== "string" || !DATA_IMAGE_REGEX.test(q.img)) {
+    if (typeof q.img !== "string" || !q.img.trim()) {
+      errors.push(`${label}: Missing non-empty string "img".`);
+    } else if (DATA_IMAGE_REGEX.test(q.img)) {
+      if (!q.img.startsWith("data:image/webp;base64,")) {
+        warnings.push(
+          `${label}: Image is not WebP. Converting to WebP is recommended for smaller payloads.`
+        );
+      }
+    } else if (/\.(webp|png|jpe?g)$/i.test(q.img.trim())) {
+      const rel = q.img.trim().replace(/^\/+/, "");
+      const candidates = [
+        path.join(targetDir, rel),
+        path.join(targetDir, "image", path.basename(rel)),
+        path.join(targetDir, "images", path.basename(rel)),
+      ];
+      if (!candidates.some((p) => fs.existsSync(p))) {
+        errors.push(`${label}: Referenced image file not found: "${q.img}".`);
+      }
+      if (!rel.toLowerCase().endsWith(".webp")) {
+        warnings.push(
+          `${label}: Image "${rel}" is not WebP. Converting to WebP is recommended.`
+        );
+      }
+    } else {
       errors.push(
-        `${label}: "img" must be a valid base64 data URI (data:image/webp|png|jpeg;base64,...).`
-      );
-    } else if (!q.img.startsWith("data:image/webp;base64,")) {
-      warnings.push(
-        `${label}: Image is not WebP. Converting to WebP is recommended for smaller payloads.`
+        `${label}: "img" must be a valid base64 data URI or relative image path (e.g. "image/q1.webp").`
       );
     }
 
     if (!q.isDropped && (typeof q.ans !== "string" || !q.ans.trim())) {
-      errors.push(`${label}: Missing non-empty string "ans".`);
-    } else if (typeof q.ans === "string" && q.type === "mcq" && !/^[A-D]$/i.test(q.ans.trim())) {
+      warnings.push(`${label}: Missing "ans" (paper will need answer key before official auto-scoring).`);
+    } else if (typeof q.ans === "string" && q.ans.trim() && q.type === "mcq" && !/^[A-D]$/i.test(q.ans.trim())) {
       errors.push(`${label}: MCQ answer "${q.ans}" must be A, B, C, or D.`);
-    } else if (typeof q.ans === "string" && q.type === "multi" && !/^[A-D](\s*,\s*[A-D])*$/i.test(q.ans.trim())) {
+    } else if (typeof q.ans === "string" && q.ans.trim() && q.type === "multi" && !/^[A-D](\s*,\s*[A-D])*$/i.test(q.ans.trim())) {
       errors.push(`${label}: Multi-correct answer "${q.ans}" must be comma-separated letters like "A,C".`);
-    } else if (typeof q.ans === "string" && q.type === "num" && !Number.isFinite(Number(q.ans.trim()))) {
+    } else if (typeof q.ans === "string" && q.ans.trim() && q.type === "num" && !Number.isFinite(Number(q.ans.trim()))) {
       errors.push(`${label}: Numerical answer "${q.ans}" must parse as a finite number.`);
     }
 

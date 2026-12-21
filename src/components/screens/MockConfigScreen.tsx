@@ -170,8 +170,14 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   );
 
   const shiftOptions: ShiftOption[] = useMemo(() => {
+    const normalizeShiftKey = (val: string) =>
+      val.trim().toLowerCase().replace(/\b0+(\d)/g, "$1").replace(/\s+/g, " ");
+
     const matchedWorkerSlugs = new Set<string>();
+    const coveredShiftKeys = new Set<string>();
+
     const mapped = rawShiftOptions.map((opt) => {
+      coveredShiftKeys.add(normalizeShiftKey(opt.code));
       const matchedGated = matchManifestPaper(
         manifest,
         exam,
@@ -188,31 +194,113 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
         opt.dateLabel,
         opt.shiftLabel
       );
-      if (matchedWorker) matchedWorkerSlugs.add(matchedWorker.slug);
+      if (matchedWorker) {
+        matchedWorkerSlugs.add(matchedWorker.slug);
+        coveredShiftKeys.add(normalizeShiftKey(matchedWorker.shift));
+      }
       const hasCustomImport = Boolean(getCustomShiftPaper(exam, year, opt.code));
+      const isGatedReady = Boolean(matchedGated?.available);
+      const workerReady = matchedWorker
+        ? getPaperStatusInfo(matchedWorker).hasStructuredQuestions &&
+          !getPaperStatusInfo(matchedWorker).isKeyMissing
+        : false;
       const isAvailable = Boolean(
-        matchedGated?.available || matchedWorker || hasCustomImport
+        isGatedReady || matchedWorker || hasCustomImport
       );
+      const slotKind: ShiftOption["slotKind"] = !isAvailable
+        ? "coming-soon"
+        : isGatedReady || hasCustomImport || workerReady
+        ? "cbt"
+        : "pdf-omr";
 
       return {
         ...opt,
         available: isAvailable,
         free: Boolean(matchedGated?.free),
-        paperIdOverride: matchedGated?.available ? matchedGated.id : undefined,
+        paperIdOverride: isGatedReady ? matchedGated?.id : undefined,
         workerEntry: matchedWorker ?? undefined,
         hasCustomImport,
+        slotKind,
       };
     });
 
-    // Append any extra live Worker R2 shifts for this year not listed in static date presets
+    // Append any extra live Worker R2 shifts for this year not already covered
+    // (prevents duplicate cards like `jee-main-2026-s2-apr-02-s1` alongside `02 Apr · Shift 1`)
+    // Also check `/api/manifest` so uploaded extra dates automatically flip to `Start CBT Exam`.
+    const matchedGatedIds = new Set<string>(
+      mapped.map((m) => m.paperIdOverride).filter((id): id is string => Boolean(id))
+    );
     const extras: ShiftOption[] = [];
     for (const entry of workerManifest) {
       if (entry.exam !== exam || entry.year !== year) continue;
-      if (matchedWorkerSlugs.has(entry.slug)) continue;
+      const shiftKey = normalizeShiftKey(entry.shift);
+      if (matchedWorkerSlugs.has(entry.slug) || coveredShiftKeys.has(shiftKey)) {
+        continue;
+      }
       matchedWorkerSlugs.add(entry.slug);
+      coveredShiftKeys.add(shiftKey);
       const slot = buildExtraWorkerSlot(entry, exam, year);
-      slot.hasCustomImport = Boolean(getCustomShiftPaper(exam, year, slot.code));
+      const matchedGated = matchManifestPaper(
+        manifest,
+        exam,
+        year,
+        slot.code,
+        slot.dateLabel,
+        slot.shiftLabel
+      );
+      const isGatedReady = Boolean(matchedGated?.available);
+      if (isGatedReady && matchedGated?.id) {
+        matchedGatedIds.add(matchedGated.id);
+      }
+      const hasCustomImport = Boolean(getCustomShiftPaper(exam, year, slot.code));
+      const status = getPaperStatusInfo(entry);
+      slot.free = Boolean(matchedGated?.free);
+      slot.paperIdOverride = isGatedReady ? matchedGated?.id : undefined;
+      slot.hasCustomImport = hasCustomImport;
+      slot.slotKind =
+        isGatedReady ||
+        hasCustomImport ||
+        (status.hasStructuredQuestions && !status.isKeyMissing)
+          ? "cbt"
+          : "pdf-omr";
       extras.push(slot);
+    }
+
+    // Append any live gated R2 paper in `/api/manifest` whose date isn't in static presets or Worker list
+    for (const gated of manifest) {
+      if (gated.exam !== exam || gated.year !== year || !gated.available) continue;
+      if (matchedGatedIds.has(gated.id)) continue;
+      const code =
+        exam === "JEE Advanced"
+          ? gated.shift
+          : `${gated.date} · ${gated.shift}`;
+      const shiftKey = normalizeShiftKey(code);
+      if (coveredShiftKeys.has(shiftKey)) continue;
+      coveredShiftKeys.add(shiftKey);
+      matchedGatedIds.add(gated.id);
+      const isJan = /\bjan\b/i.test(gated.date);
+      const isApr = /\bapr\b/i.test(gated.date);
+      extras.push({
+        code,
+        paperId: buildPaperId(exam, year, code),
+        dateLabel:
+          exam === "JEE Advanced" ? `May ${year}` : `${gated.date} ${year}`,
+        sessionLabel:
+          exam === "JEE Advanced"
+            ? /2/.test(gated.shift)
+              ? "Afternoon"
+              : "Morning"
+            : isJan
+            ? "Jan Session"
+            : isApr
+            ? "Apr Session"
+            : "R2 Shifts",
+        shiftLabel: gated.shift,
+        available: true,
+        free: Boolean(gated.free),
+        paperIdOverride: gated.id,
+        slotKind: "cbt",
+      });
     }
 
     return [...mapped, ...extras];
@@ -427,10 +515,15 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                   ? `Select ${year} Paper`
                   : `Select ${year} Exam Date & Shift`}
               </div>
-              <div className="flex items-center gap-2 text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#00C4A7]" />
-                  <span>Available / R2 Indexed</span>
+                  <span>Full CBT</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#FFC21A]" />
+                  <span>PDF + OMR</span>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>Muted = Coming soon</span>
