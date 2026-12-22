@@ -108,6 +108,18 @@ function formatDuration(sec: number): string {
   return `${mins}m ${rem}s`;
 }
 
+function normalizeSectionCode(raw?: string): string {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^(?:section\s*)+/i, "")
+    .trim();
+  return cleaned || "A";
+}
+
+function formatSectionLabel(raw?: string): string {
+  return `Section ${normalizeSectionCode(raw)}`;
+}
+
 export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
   config,
   questions,
@@ -154,14 +166,14 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           year: gatedScoreResult.year,
           shift: gatedScoreResult.shift,
           subject: r.subject,
-          chapter: r.chapter || `Section ${r.section}`,
+          chapter: r.chapter || formatSectionLabel(r.section),
           kind:
             r.type === "num"
               ? "numeric"
               : r.type === "multi"
               ? "multi"
               : "single",
-          section: r.section === "B" ? "B" : "A",
+          section: normalizeSectionCode(r.section).toUpperCase() === "B" ? "B" : "A",
           difficulty: "Moderate",
           marksCorrect: r.maxMarks,
           marksWrong: r.status === "incorrect" ? r.marks : -1,
@@ -174,6 +186,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
         };
         return {
           question: q,
+          questionNumber: r.n,
           response: safeResponses[id],
           status: r.status,
           marks: r.marks,
@@ -211,7 +224,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
       Mathematics: { count: 0, correct: 0, score: 0, max: 0 },
     };
 
-    const evaluated = safeQuestions.map((q) => {
+    const evaluated = safeQuestions.map((q, origIdx) => {
       const resp = safeResponses[q.id];
       const res = evaluateQuestion(q, resp);
       maxScore += q.marksCorrect;
@@ -230,6 +243,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
 
       return {
         question: q,
+        questionNumber: origIdx + 1,
         response: resp,
         ...res,
         serverUserAnswer: undefined as string | undefined,
@@ -521,6 +535,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           (
             {
               question: q,
+              questionNumber,
               response,
               status,
               marks,
@@ -529,7 +544,6 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
               serverUserAnswer,
               serverCorrectAnswer,
             },
-            idx
           ) => {
           const isBookmarked = safeBookmarkedIds.includes(q.id);
           const formatAnswerWithOption = (rawVal: string | undefined): string => {
@@ -540,9 +554,9 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
             const parts = rawVal.split(/[,\s]+/).filter(Boolean);
             return parts
               .map((token) => {
-                const idx = token.toUpperCase().charCodeAt(0) - 65;
-                if (token.length === 1 && idx >= 0 && idx < q.options!.length) {
-                  const text = q.options![idx];
+                const optIdx = token.toUpperCase().charCodeAt(0) - 65;
+                if (token.length === 1 && optIdx >= 0 && optIdx < q.options!.length) {
+                  const text = q.options![optIdx];
                   if (text && !isImageOptionValue(text)) {
                     return `${token.toUpperCase()} · ${text}`;
                   }
@@ -552,23 +566,39 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
               .join(", ");
           };
           const displayUserAnswer =
-            serverUserAnswer !== undefined
+            serverUserAnswer !== undefined && serverUserAnswer.trim() !== ""
               ? formatAnswerWithOption(serverUserAnswer)
               : q.kind === "numeric"
               ? response?.numericValue.trim() || "—"
               : response?.selectedIndices.length
-              ? response.selectedIndices
+              ? formatAnswerWithOption(
+                  response.selectedIndices
+                    .map((i) => String.fromCharCode(65 + i))
+                    .join(", ")
+                )
+              : "—";
+          const rawCorrectAnswer =
+            isBonus || q.isDropped
+              ? "Bonus (All Correct)"
+              : serverCorrectAnswer !== undefined &&
+                String(serverCorrectAnswer).trim() !== ""
+              ? String(serverCorrectAnswer).trim()
+              : q.kind === "numeric"
+              ? q.correctNumeric !== undefined &&
+                String(q.correctNumeric).trim() !== ""
+                ? String(q.correctNumeric).trim()
+                : ""
+              : Array.isArray(q.correctIndices) && q.correctIndices.length > 0
+              ? q.correctIndices
                   .map((i) => String.fromCharCode(65 + i))
                   .join(", ")
-              : "—";
+              : "";
           const displayCorrectAnswer =
-            serverCorrectAnswer !== undefined
-              ? formatAnswerWithOption(serverCorrectAnswer)
-              : q.kind === "numeric"
-              ? q.correctNumeric
-              : q.correctIndices
-                  ?.map((i) => String.fromCharCode(65 + i))
-                  .join(", ");
+            rawCorrectAnswer === "Bonus (All Correct)"
+              ? rawCorrectAnswer
+              : rawCorrectAnswer
+              ? formatAnswerWithOption(rawCorrectAnswer)
+              : "—";
 
           return (
             <div
@@ -601,7 +631,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                   )}
                   <span aria-hidden="true">·</span>
                   <span className="text-[#141414]/65 dark:text-[#F4F3EF]/65">
-                    Q{idx + 1} · {q.subject} · {q.chapter}
+                    Q{questionNumber} · {q.subject} · {q.section ? formatSectionLabel(q.section) : q.chapter}
                   </span>
                 </div>
 
@@ -638,18 +668,17 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                 (isGatedReport ? (
                   <ProtectedQuestionImage
                     src={q.imageUrl}
-                    alt={`Question ${idx + 1} (${q.subject})`}
+                    alt={`Question ${questionNumber} (${q.subject})`}
                     watermarkText={userWatermark}
-                    maxHeightClassName="max-h-72"
                     getAuthHeaders={getAuthHeaders}
                   />
                 ) : (
-                  <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">
+                  <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 w-full">
                     <img
                       src={q.imageUrl}
-                      alt={`Diagram for ${q.subject} Q${idx + 1}`}
+                      alt={`Diagram for ${q.subject} Q${questionNumber}`}
                       loading="lazy"
-                      className="max-h-64 w-auto object-contain rounded-lg"
+                      className="block mx-auto max-w-full h-auto object-contain rounded-lg"
                     />
                   </div>
                 ))}

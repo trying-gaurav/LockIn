@@ -8,11 +8,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Delete,
   Eraser,
   Flag,
   Grid,
   Infinity as InfinityIcon,
   Lightbulb,
+  Maximize2,
+  Minimize2,
   Send,
   X,
 } from "lucide-react";
@@ -83,6 +86,41 @@ function getPaletteStatus(resp?: QuestionResponse): PaletteStatus {
   return "not-answered";
 }
 
+function normalizeSectionCode(raw?: string): string {
+  const cleaned = String(raw ?? "")
+    .trim()
+    .replace(/^(?:section\s+)+/i, "")
+    .trim();
+  return cleaned;
+}
+
+function formatSectionLabel(raw?: string): string {
+  const code = normalizeSectionCode(raw);
+  if (!code) return "";
+  return `Section ${code}`;
+}
+
+function sanitizeNumericInput(raw: string): string {
+  const trimmed = raw.replace(/[^\d.-]/g, "");
+  if (!trimmed) return "";
+  const isNegative = trimmed.startsWith("-");
+  const withoutSigns = trimmed.replace(/-/g, "");
+  const dotIdx = withoutSigns.indexOf(".");
+  let cleaned = withoutSigns;
+  if (dotIdx !== -1) {
+    cleaned =
+      withoutSigns.slice(0, dotIdx + 1) +
+      withoutSigns.slice(dotIdx + 1).replace(/\./g, "");
+  }
+  return (isNegative ? "-" : "") + cleaned;
+}
+
+interface PaletteEntry {
+  question: JeeQuestion;
+  globalIndex: number;
+  localNumber: number;
+}
+
 export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   config,
   questions,
@@ -107,6 +145,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     if (isGatedMode) {
       return (Array.isArray(gatedQuestions) ? gatedQuestions : []).map((gq) => {
         const rawSec = String(gq.section || "").trim().toLowerCase();
+        const secCode = normalizeSectionCode(gq.section).toUpperCase();
         const fallbackLabel =
           rawSec === "phy" || rawSec === "physics"
             ? "Physics"
@@ -114,7 +153,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             ? "Chemistry"
             : rawSec === "math" || rawSec === "maths" || rawSec === "mathematics"
             ? "Mathematics"
-            : `Section ${gq.section}`;
+            : formatSectionLabel(gq.section) || gq.subject;
         return {
         id: gq.id,
         exam: config.exam,
@@ -128,7 +167,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             : gq.type === "multi"
             ? "multi"
             : "single",
-        section: gq.section === "B" ? "B" : "A",
+        section: secCode === "B" ? "B" : "A",
         difficulty: "Moderate",
         marksCorrect: gq.marksCorrect,
         marksWrong: gq.marksWrong,
@@ -182,11 +221,15 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const [showPaletteMobile, setShowPaletteMobile] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showHintCard, setShowHintCard] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [sectionBLockNotice, setSectionBLockNotice] = useState<string | null>(
     null
   );
   const autoPromptedAllDoneRef = useRef(false);
   const autoPromptTimerRef = useRef<number | null>(null);
+  const hasAutoSubmittedRef = useRef(false);
+  const responsesRef = useRef(responses);
+  responsesRef.current = responses;
 
   const currentQuestion = safeQuestions[currentIndex];
 
@@ -216,19 +259,80 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  // Auto-submit when countdown hits zero
+  // Sync fullscreen state with browser changes (e.g. Esc key)
   useEffect(() => {
-    if (config.timed && remainingSeconds === 0 && elapsedSeconds > 0) {
-      onSubmitTest(responses, totalAllowedSeconds);
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    syncFullscreen();
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+    };
+  }, []);
+
+  // Auto-submit once when countdown hits zero
+  useEffect(() => {
+    if (
+      config.timed &&
+      remainingSeconds === 0 &&
+      elapsedSeconds > 0 &&
+      !hasAutoSubmittedRef.current
+    ) {
+      hasAutoSubmittedRef.current = true;
+      setShowPaletteMobile(false);
+      setShowSubmitModal(false);
+      onSubmitTest(responsesRef.current, totalAllowedSeconds);
     }
-  }, [
-    config.timed,
-    remainingSeconds,
-    elapsedSeconds,
-    onSubmitTest,
-    responses,
-    totalAllowedSeconds,
-  ]);
+  }, [config.timed, remainingSeconds, elapsedSeconds, onSubmitTest, totalAllowedSeconds]);
+
+  // Keyboard shortcuts: N next, P previous, M mark for review
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (showSubmitModal) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "n") {
+        e.preventDefault();
+        setCurrentIndex((i) => Math.min(safeQuestions.length - 1, i + 1));
+      } else if (key === "p") {
+        e.preventDefault();
+        setCurrentIndex((i) => Math.max(0, i - 1));
+      } else if (key === "m") {
+        const activeQ = safeQuestions[currentIndex];
+        if (!activeQ) return;
+        e.preventDefault();
+        setResponses((prev) => {
+          const existing = prev[activeQ.id] ?? {
+            selectedIndices: [],
+            numericValue: "",
+            markedForReview: false,
+            visited: true,
+          };
+          return {
+            ...prev,
+            [activeQ.id]: {
+              ...existing,
+              markedForReview: !existing.markedForReview,
+              visited: true,
+            },
+          };
+        });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showSubmitModal, safeQuestions, currentIndex]);
 
   const subjectsPresent = useMemo(() => {
     const set = new Set<SubjectName>();
@@ -238,7 +342,48 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     return Array.from(set);
   }, [safeQuestions]);
 
-  const paletteCounts = useMemo(() => {
+  const activeSubject = currentQuestion?.subject ?? subjectsPresent[0];
+
+  const { sectionAEntries, sectionBEntries, activeSubjectEntries, currentLocalNumber } =
+    useMemo(() => {
+      if (!activeSubject) {
+        return {
+          sectionAEntries: [] as PaletteEntry[],
+          sectionBEntries: [] as PaletteEntry[],
+          activeSubjectEntries: [] as PaletteEntry[],
+          currentLocalNumber: currentIndex + 1,
+        };
+      }
+      const rawA: { question: JeeQuestion; globalIndex: number }[] = [];
+      const rawB: { question: JeeQuestion; globalIndex: number }[] = [];
+      safeQuestions.forEach((q, idx) => {
+        if (!q || q.subject !== activeSubject) return;
+        const normalizedSec = normalizeSectionCode(q.section).toUpperCase();
+        if (q.kind === "numeric" || normalizedSec === "B") {
+          rawB.push({ question: q, globalIndex: idx });
+        } else {
+          rawA.push({ question: q, globalIndex: idx });
+        }
+      });
+      const secA: PaletteEntry[] = rawA.map((item, i) => ({
+        ...item,
+        localNumber: i + 1,
+      }));
+      const secB: PaletteEntry[] = rawB.map((item, i) => ({
+        ...item,
+        localNumber: secA.length + i + 1,
+      }));
+      const combined = [...secA, ...secB];
+      const currentEntry = combined.find((e) => e.globalIndex === currentIndex);
+      return {
+        sectionAEntries: secA,
+        sectionBEntries: secB,
+        activeSubjectEntries: combined,
+        currentLocalNumber: currentEntry?.localNumber ?? 1,
+      };
+    }, [safeQuestions, activeSubject, currentIndex]);
+
+  const computeCounts = (list: JeeQuestion[]) => {
     const counts = {
       answered: 0,
       notAnswered: 0,
@@ -246,7 +391,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       answeredMarked: 0,
       notVisited: 0,
     };
-    safeQuestions.forEach((q) => {
+    list.forEach((q) => {
       if (!q?.id) return;
       const status = getPaletteStatus(responses[q.id]);
       if (status === "answered") counts.answered++;
@@ -256,7 +401,30 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       else counts.notVisited++;
     });
     return counts;
-  }, [safeQuestions, responses]);
+  };
+
+  const overallCounts = useMemo(
+    () => computeCounts(safeQuestions),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [safeQuestions, responses]
+  );
+
+  const subjectPaletteCounts = useMemo(
+    () => computeCounts(activeSubjectEntries.map((e) => e.question)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeSubjectEntries, responses]
+  );
+
+  const subjectSummaryList = useMemo(() => {
+    return subjectsPresent.map((subj) => {
+      const qs = safeQuestions.filter((q) => q.subject === subj);
+      const answered = qs.filter((q) => {
+        const s = getPaletteStatus(responses[q.id]);
+        return s === "answered" || s === "answered-marked";
+      }).length;
+      return { subject: subj, answered, total: qs.length };
+    });
+  }, [subjectsPresent, safeQuestions, responses]);
 
   // Clear cached blob URLs when leaving the gated exam screen
   useEffect(() => {
@@ -345,7 +513,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   }, [isGatedMode, safeQuestions, getAuthHeaders]);
 
   const totalAnsweredCount =
-    paletteCounts.answered + paletteCounts.answeredMarked;
+    overallCounts.answered + overallCounts.answeredMarked;
   const isStillLoadingSubjects =
     isGatedMode && (gatedLoadingPhy || gatedLoadingSubjects.length > 0);
   const allQuestionsAnswered =
@@ -612,9 +780,23 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     if (idx !== -1) setCurrentIndex(idx);
   };
 
-  const isLowTime = config.timed && remainingSeconds <= 300;
-  const isCriticalTime = config.timed && remainingSeconds <= 60;
+  const toggleFullscreen = () => {
+    if (typeof document === "undefined") return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => undefined);
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => undefined);
+    }
+  };
+
+  // Timer warning thresholds: amber under 10 min, red under 5 min
+  const isWarningTime =
+    config.timed && remainingSeconds <= 600 && remainingSeconds > 300;
+  const isCriticalTime = config.timed && remainingSeconds <= 300;
   const isBookmarked = safeBookmarkedIds.includes(currentQuestion.id);
+  const currentSubjectLabel = activeSubject || currentQuestion.subject;
+  const subjectAnsweredTotal =
+    subjectPaletteCounts.answered + subjectPaletteCounts.answeredMarked;
 
   const paletteDotClass = (status: PaletteStatus) => {
     switch (status) {
@@ -630,6 +812,165 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         return "bg-black/8 dark:bg-white/10 text-[#141414]/70 dark:text-[#F4F3EF]/70 border-black/10 dark:border-white/15";
     }
   };
+
+  const renderPaletteContent = (isDrawer: boolean) => (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-display text-sm font-bold text-[#141414] dark:text-[#F4F3EF] truncate">
+            {currentSubjectLabel} Palette
+          </h3>
+          <p className="text-[11px] font-medium text-[#141414]/55 dark:text-[#F4F3EF]/55">
+            {subjectAnsweredTotal} of {activeSubjectEntries.length} answered in{" "}
+            {currentSubjectLabel}
+          </p>
+        </div>
+        {isDrawer && (
+          <button
+            type="button"
+            onClick={() => setShowPaletteMobile(false)}
+            aria-label="Close question palette"
+            className="p-1.5 rounded-lg bg-black/6 dark:bg-white/10 hover:bg-black/12 dark:hover:bg-white/15 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* NTA Status Legend (per-subject counts) */}
+      <div className="grid grid-cols-2 gap-2 text-[11px] font-medium text-[#141414]/75 dark:text-[#F4F3EF]/75">
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-[#00C4A7] shrink-0" />
+          <span>Answered ({subjectPaletteCounts.answered})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-[#FF2A1F] shrink-0" />
+          <span>Not Answered ({subjectPaletteCounts.notAnswered})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-[#7C5CFF] shrink-0" />
+          <span>Marked ({subjectPaletteCounts.marked})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-[#7C5CFF] ring-2 ring-[#00C4A7] shrink-0" />
+          <span>Ans & Marked ({subjectPaletteCounts.answeredMarked})</span>
+        </div>
+        <div className="flex items-center gap-2 col-span-2">
+          <span className="w-3 h-3 rounded bg-black/15 dark:bg-white/15 shrink-0" />
+          <span>Not Visited ({subjectPaletteCounts.notVisited})</span>
+        </div>
+      </div>
+
+      {/* Grouped Section A & Section B Grid */}
+      <div className="space-y-4 pt-3 border-t border-black/8 dark:border-white/10">
+        {sectionAEntries.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
+              <span>Section A (MCQ)</span>
+              <span className="font-mono-num">{sectionAEntries.length} Qs</span>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {sectionAEntries.map((entry) => {
+                const status = getPaletteStatus(responses[entry.question.id]);
+                const isCurrent = entry.globalIndex === currentIndex;
+                return (
+                  <button
+                    key={entry.question.id}
+                    type="button"
+                    onClick={() => {
+                      setCurrentIndex(entry.globalIndex);
+                      setShowPaletteMobile(false);
+                    }}
+                    className={`h-10 rounded-xl font-mono-num text-xs font-bold border transition-transform cursor-pointer ${paletteDotClass(
+                      status
+                    )} ${
+                      isCurrent
+                        ? "ring-2 ring-offset-2 ring-[#2E8BFF] dark:ring-offset-black scale-105"
+                        : ""
+                    }`}
+                  >
+                    {entry.localNumber}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {sectionBEntries.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
+              <span>Section B (Numerical)</span>
+              <span className="font-mono-num">{sectionBEntries.length} Qs</span>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {sectionBEntries.map((entry) => {
+                const status = getPaletteStatus(responses[entry.question.id]);
+                const isCurrent = entry.globalIndex === currentIndex;
+                return (
+                  <button
+                    key={entry.question.id}
+                    type="button"
+                    onClick={() => {
+                      setCurrentIndex(entry.globalIndex);
+                      setShowPaletteMobile(false);
+                    }}
+                    className={`h-10 rounded-xl font-mono-num text-xs font-bold border transition-transform cursor-pointer ${paletteDotClass(
+                      status
+                    )} ${
+                      isCurrent
+                        ? "ring-2 ring-offset-2 ring-[#2E8BFF] dark:ring-offset-black scale-105"
+                        : ""
+                    }`}
+                  >
+                    {entry.localNumber}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {isGatedMode && gatedLoadingSubjects.includes(currentSubjectLabel) && (
+          <div className="text-[11px] font-semibold text-[#2E8BFF] animate-pulse">
+            Loading remaining {currentSubjectLabel} questions…
+          </div>
+        )}
+      </div>
+
+      {/* Keyboard shortcut legend on desktop */}
+      {!isDrawer && (
+        <div className="hidden lg:flex items-center justify-center gap-2.5 text-[10px] font-semibold text-[#141414]/45 dark:text-[#F4F3EF]/45 pt-1">
+          <span>
+            <kbd className="px-1.5 py-0.5 rounded bg-black/8 dark:bg-white/10 font-mono-num">
+              N
+            </kbd>{" "}
+            Next
+          </span>
+          <span>
+            <kbd className="px-1.5 py-0.5 rounded bg-black/8 dark:bg-white/10 font-mono-num">
+              P
+            </kbd>{" "}
+            Prev
+          </span>
+          <span>
+            <kbd className="px-1.5 py-0.5 rounded bg-black/8 dark:bg-white/10 font-mono-num">
+              M
+            </kbd>{" "}
+            Mark
+          </span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={onExit}
+        className="w-full py-2.5 rounded-xl border border-black/12 dark:border-white/15 text-xs font-semibold text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:text-[#FF2A1F] transition-colors cursor-pointer"
+      >
+        Exit Without Submitting
+      </button>
+    </>
+  );
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex flex-col">
@@ -674,22 +1015,22 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {/* Timer / Untimed Readout */}
             <div
-              className={`px-3.5 py-2 rounded-xl border font-mono-num text-xs sm:text-sm font-bold flex items-center gap-2 ${
+              className={`px-3 sm:px-3.5 py-2 rounded-xl border font-mono-num text-xs sm:text-sm font-bold flex items-center gap-1.5 sm:gap-2 transition-colors ${
                 isCriticalTime
-                  ? "bg-[#FF2A1F]/15 border-[#FF2A1F] text-[#FF2A1F]"
-                  : isLowTime
+                  ? "bg-[#FF2A1F]/18 border-[#FF2A1F] text-[#FF2A1F] animate-pulse"
+                  : isWarningTime
                   ? "bg-[#FFC21A]/20 border-[#FFC21A] text-[#B88200] dark:text-[#FFC21A]"
                   : "glass-panel text-[#141414] dark:text-[#F4F3EF]"
               }`}
             >
               {config.timed ? (
                 <>
-                  <Clock className="w-4 h-4" />
+                  <Clock className="w-4 h-4 shrink-0" />
                   <span>{formatClock(remainingSeconds)}</span>
                 </>
               ) : (
                 <>
-                  <InfinityIcon className="w-4 h-4 text-[#00C4A7]" />
+                  <InfinityIcon className="w-4 h-4 text-[#00C4A7] shrink-0" />
                   <span>Untimed · {formatClock(elapsedSeconds)}</span>
                 </>
               )}
@@ -697,11 +1038,16 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowPaletteMobile((v) => !v)}
-              className="lg:hidden h-9 px-3 rounded-xl glass-panel text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl glass-panel flex items-center justify-center text-[#141414]/80 dark:text-[#F4F3EF]/80 hover:text-[#2E8BFF] transition-colors cursor-pointer shrink-0"
             >
-              <Grid className="w-4 h-4" />
-              <span>Palette</span>
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
             </button>
 
             <motion.button
@@ -709,7 +1055,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               onClick={() => setShowSubmitModal(true)}
               whileTap={reducedMotion ? undefined : { scale: 0.96 }}
               transition={PIECE_MOTION.tight}
-              className="h-9 sm:h-10 px-4 rounded-xl bg-[#00C4A7] text-[#141414] text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:brightness-105 transition cursor-pointer whitespace-nowrap"
+              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[#00C4A7] text-[#141414] text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:brightness-105 transition cursor-pointer whitespace-nowrap"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Submit Test</span>
@@ -719,7 +1065,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       </div>
 
       {/* Main Two-Zone CBT Workspace */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 lg:pb-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {!isGatedMode &&
           (config.paperNotice || config.keyStatus === "missing") && (
             <div className="lg:col-span-12 rounded-2xl px-4 py-2.5 bg-[#FFC21A]/15 border border-[#FFC21A]/40 text-xs font-medium text-[#141414] dark:text-[#F4F3EF] flex items-start gap-2.5">
@@ -776,11 +1122,11 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono-num text-sm font-bold px-3 py-1 rounded-lg bg-[#2E8BFF]/15 text-[#2E8BFF]">
-                    Question {currentIndex + 1} of {expectedPaletteCount}
+                    Question {currentLocalNumber} of {activeSubjectEntries.length}
                   </span>
                   {currentQuestion.section && (
                     <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]">
-                      Section {currentQuestion.section}
+                      {formatSectionLabel(currentQuestion.section)}
                     </span>
                   )}
                   {currentQuestion.isDropped && (
@@ -850,11 +1196,11 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     getAuthHeaders={getAuthHeaders}
                   />
                 ) : (
-                  <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 inline-block max-w-full">
+                  <div className="w-full rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3">
                     <img
                       src={currentQuestion.imageUrl}
-                      alt={`Figure for Question ${currentIndex + 1}`}
-                      className="max-h-64 w-auto object-contain rounded-lg"
+                      alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
+                      className="block mx-auto max-w-full h-auto object-contain rounded-lg"
                     />
                   </div>
                 ))}
@@ -892,7 +1238,10 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               {currentQuestion.kind === "numeric" ? (
                 <div className="space-y-3 max-w-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65 block">
+                    <label
+                      htmlFor={`num-input-${currentQuestion.id}`}
+                      className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65 block"
+                    >
                       Numerical Value Response
                     </label>
                     {numericalLimit !== null &&
@@ -909,59 +1258,97 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     </div>
                   )}
                   <input
+                    id={`num-input-${currentQuestion.id}`}
                     type="text"
                     inputMode="decimal"
+                    readOnly={isNumericLockedByNta}
                     value={currentResp.numericValue}
                     onChange={(e) =>
-                      updateCurrentResponse({ numericValue: e.target.value })
+                      updateCurrentResponse({
+                        numericValue: sanitizeNumericInput(e.target.value),
+                      })
                     }
                     placeholder={
                       isNumericLockedByNta
-                        ? "Limit of 5 numericals reached"
-                        : "Enter number..."
+                        ? `Limit of ${numericalLimit} numericals reached`
+                        : "Enter number (e.g. -2.5)"
                     }
-                    className="w-full h-12 px-4 rounded-xl bg-white/85 dark:bg-[#161618] border border-black/15 dark:border-white/20 font-mono-num text-base font-bold text-[#141414] dark:text-[#F4F3EF] focus:outline-none focus:ring-2 focus:ring-[#2E8BFF]"
+                    className="w-full h-12 px-4 rounded-xl bg-white/85 dark:bg-[#161618] border border-black/15 dark:border-white/20 font-mono-num text-lg font-bold tracking-wide text-[#141414] dark:text-[#F4F3EF] focus:outline-none focus:ring-2 focus:ring-[#2E8BFF] read-only:opacity-60"
                   />
-                  {/* Quick Numeric Keypad */}
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {["7", "8", "9", "←", "4", "5", "6", "-", "1", "2", "3", "."].map(
-                      (key) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => {
-                            const cur = currentResp.numericValue;
-                            if (key === "←") {
-                              updateCurrentResponse({
-                                numericValue: cur.slice(0, -1),
-                              });
-                            } else {
-                              updateCurrentResponse({
-                                numericValue: cur + key,
-                              });
+                  {/* NTA-Style On-Screen Numeric Keypad */}
+                  <div className="rounded-2xl p-2.5 bg-black/4 dark:bg-white/4 border border-black/8 dark:border-white/10 grid grid-cols-4 gap-2">
+                    {["7", "8", "9", "BACK", "4", "5", "6", "-", "1", "2", "3", "."].map(
+                      (key) => {
+                        const handleKey = () => {
+                          const cur = currentResp.numericValue;
+                          if (key === "BACK") {
+                            updateCurrentResponse({
+                              numericValue: cur.slice(0, -1),
+                            });
+                          } else if (key === "-") {
+                            const toggled = cur.startsWith("-")
+                              ? cur.slice(1)
+                              : `-${cur}`;
+                            updateCurrentResponse({
+                              numericValue: sanitizeNumericInput(toggled),
+                            });
+                          } else if (key === ".") {
+                            if (cur.includes(".")) return;
+                            updateCurrentResponse({
+                              numericValue: cur === "" || cur === "-" ? `${cur}0.` : `${cur}.`,
+                            });
+                          } else {
+                            updateCurrentResponse({
+                              numericValue: sanitizeNumericInput(cur + key),
+                            });
+                          }
+                        };
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={isNumericLockedByNta && key !== "BACK"}
+                            onClick={handleKey}
+                            aria-label={
+                              key === "BACK"
+                                ? "Backspace"
+                                : key === "-"
+                                ? "Minus sign"
+                                : key === "."
+                                ? "Decimal point"
+                                : `Digit ${key}`
                             }
-                          }}
-                          className="h-10 rounded-lg bg-black/6 dark:bg-white/10 hover:bg-black/12 dark:hover:bg-white/16 font-mono-num text-sm font-bold cursor-pointer"
-                        >
-                          {key}
-                        </button>
-                      )
+                            className={`h-11 rounded-xl font-mono-num text-sm font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              key === "BACK"
+                                ? "bg-[#FFC21A]/18 text-[#946800] dark:text-[#FFC21A] hover:bg-[#FFC21A]/28"
+                                : key === "-" || key === "."
+                                ? "bg-black/8 dark:bg-white/14 hover:bg-black/14 dark:hover:bg-white/20 text-[#141414] dark:text-[#F4F3EF]"
+                                : "bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/18 text-[#141414] dark:text-[#F4F3EF] border border-black/8 dark:border-white/10"
+                            }`}
+                          >
+                            {key === "BACK" ? <Delete className="w-4 h-4" /> : key}
+                          </button>
+                        );
+                      }
                     )}
                     <button
                       type="button"
+                      disabled={isNumericLockedByNta}
                       onClick={() =>
                         updateCurrentResponse({
-                          numericValue: currentResp.numericValue + "0",
+                          numericValue: sanitizeNumericInput(
+                            currentResp.numericValue + "0"
+                          ),
                         })
                       }
-                      className="col-span-2 h-10 rounded-lg bg-black/6 dark:bg-white/10 hover:bg-black/12 dark:hover:bg-white/16 font-mono-num text-sm font-bold cursor-pointer"
+                      className="col-span-2 h-11 rounded-xl bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/18 border border-black/8 dark:border-white/10 font-mono-num text-sm font-bold text-[#141414] dark:text-[#F4F3EF] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       0
                     </button>
                     <button
                       type="button"
                       onClick={() => updateCurrentResponse({ numericValue: "" })}
-                      className="col-span-2 h-10 rounded-lg bg-[#FF2A1F]/12 text-[#FF2A1F] text-xs font-bold cursor-pointer"
+                      className="col-span-2 h-11 rounded-xl bg-[#FF2A1F]/14 hover:bg-[#FF2A1F]/22 text-[#FF2A1F] text-xs font-bold cursor-pointer"
                     >
                       Clear
                     </button>
@@ -1081,8 +1468,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 </div>
               )}
 
-              {/* Bottom NTA CBT Control Bar */}
-              <div className="pt-4 border-t border-black/8 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+              {/* Desktop Bottom NTA CBT Control Bar */}
+              <div className="hidden lg:flex pt-4 border-t border-black/8 dark:border-white/10 flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -1128,100 +1515,105 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Mobile inline Clear button (kept inside card, above sticky bar) */}
+              <div className="flex lg:hidden justify-end pt-2 border-t border-black/8 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="h-9 px-3 rounded-xl glass-panel text-xs font-semibold flex items-center gap-1.5 text-[#FF2A1F] cursor-pointer"
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                  <span>Clear Response</span>
+                </button>
+              </div>
           </motion.div>
         </div>
 
-        {/* Right Question Navigator Palette */}
-        <aside
-          className={`lg:col-span-4 xl:col-span-3 glass-panel-strong rounded-[26px] p-5 space-y-5 ${
-            showPaletteMobile ? "block" : "hidden lg:block"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-bold text-[#141414] dark:text-[#F4F3EF]">
-              Question Palette
-            </h3>
-            <button
-              type="button"
-              onClick={() => setShowPaletteMobile(false)}
-              className="lg:hidden p-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+        {/* Desktop Right Question Navigator Palette */}
+        <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 glass-panel-strong rounded-[26px] p-5 space-y-5 lg:sticky lg:top-20">
+          {renderPaletteContent(false)}
+        </aside>
+      </div>
 
-          {/* NTA Status Legend */}
-          <div className="grid grid-cols-2 gap-2 text-[11px] font-medium text-[#141414]/75 dark:text-[#F4F3EF]/75">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded bg-[#00C4A7] shrink-0" />
-              <span>Answered ({paletteCounts.answered})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded bg-[#FF2A1F] shrink-0" />
-              <span>Not Answered ({paletteCounts.notAnswered})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded bg-[#7C5CFF] shrink-0" />
-              <span>Marked ({paletteCounts.marked})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded bg-[#7C5CFF] ring-2 ring-[#00C4A7] shrink-0" />
-              <span>Ans & Marked ({paletteCounts.answeredMarked})</span>
-            </div>
-            <div className="flex items-center gap-2 col-span-2">
-              <span className="w-3 h-3 rounded bg-black/15 dark:bg-white/15 shrink-0" />
-              <span>Not Visited ({paletteCounts.notVisited})</span>
-            </div>
-          </div>
+      {/* Mobile Floating Palette Toggle Button */}
+      <button
+        type="button"
+        onClick={() => setShowPaletteMobile(true)}
+        aria-label="Open question palette"
+        className="lg:hidden fixed right-4 bottom-20 z-30 h-11 px-4 rounded-full bg-[#141414] dark:bg-[#1E1F24] text-white border border-white/18 shadow-xl flex items-center gap-2 text-xs font-bold cursor-pointer"
+      >
+        <Grid className="w-4 h-4 text-[#2E8BFF]" />
+        <span className="font-mono-num">
+          {subjectAnsweredTotal}/{activeSubjectEntries.length}
+        </span>
+      </button>
 
-          {/* Numbered Grid */}
-          <div className="grid grid-cols-5 gap-2 pt-3 border-t border-black/8 dark:border-white/10">
-            {safeQuestions.map((q, idx) => {
-              const status = getPaletteStatus(responses[q.id]);
-              const isCurrent = idx === currentIndex;
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => {
-                    setCurrentIndex(idx);
-                    setShowPaletteMobile(false);
-                  }}
-                  className={`h-10 rounded-xl font-mono-num text-xs font-bold border transition-transform cursor-pointer ${paletteDotClass(
-                    status
-                  )} ${
-                    isCurrent
-                      ? "ring-2 ring-offset-2 ring-[#2E8BFF] dark:ring-offset-black scale-105"
-                      : ""
-                  }`}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
-            {expectedPaletteCount > safeQuestions.length &&
-              Array.from({
-                length: expectedPaletteCount - safeQuestions.length,
-              }).map((_, extraIdx) => (
-                <div
-                  key={`pending-${extraIdx}`}
-                  aria-label="Loading question"
-                  className="h-10 rounded-xl bg-black/5 dark:bg-white/6 border border-dashed border-black/15 dark:border-white/15 animate-pulse flex items-center justify-center font-mono-num text-[11px] text-[#141414]/35 dark:text-[#F4F3EF]/35"
-                >
-                  {safeQuestions.length + extraIdx + 1}
-                </div>
-              ))}
-          </div>
+      {/* Mobile Sticky Bottom Action Bar (Previous, Mark, Save & Next) */}
+      <div
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-black/10 dark:border-white/12 px-3 py-2.5 backdrop-blur-xl"
+        style={{ backgroundColor: "var(--surface-header)" }}
+      >
+        <div className="max-w-lg mx-auto grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            disabled={currentIndex === 0}
+            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+            className="h-11 px-2.5 rounded-xl glass-panel text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-35 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>Previous</span>
+          </button>
 
           <button
             type="button"
-            onClick={onExit}
-            className="w-full py-2.5 rounded-xl border border-black/12 dark:border-white/15 text-xs font-semibold text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:text-[#FF2A1F] transition-colors cursor-pointer"
+            onClick={handleMarkAndNext}
+            className="h-11 px-2.5 rounded-xl bg-[#7C5CFF] text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
           >
-            Exit Without Submitting
+            <Flag className="w-3.5 h-3.5 shrink-0" />
+            <span>Mark</span>
           </button>
-        </aside>
+
+          <button
+            type="button"
+            onClick={handleSaveAndNext}
+            className="h-11 px-2.5 rounded-xl bg-[#2E8BFF] text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <span className="truncate">
+              {currentIndex === safeQuestions.length - 1 ? "Save" : "Save & Next"}
+            </span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </button>
+        </div>
       </div>
+
+      {/* Mobile Question Palette Bottom Drawer */}
+      <AnimatePresence>
+        {showPaletteMobile && (
+          <div className="lg:hidden fixed inset-0 z-50 flex items-end">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowPaletteMobile(false)}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            />
+            <motion.aside
+              initial={reducedMotion ? { opacity: 0 } : { y: "100%" }}
+              animate={reducedMotion ? { opacity: 1 } : { y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { y: "100%" }}
+              transition={PIECE_MOTION.responsive}
+              className="relative w-full max-h-[80vh] overflow-y-auto glass-panel-strong rounded-t-[26px] border-t border-black/10 dark:border-white/15 p-5 pb-7 space-y-4 shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${currentSubjectLabel} question palette`}
+            >
+              <div className="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto -mt-1 mb-1" />
+              {renderPaletteContent(true)}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Submit Confirmation Modal */}
       <AnimatePresence>
@@ -1265,32 +1657,55 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   : "Review your response summary before locking in your score."}
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs font-semibold">
+              <div className="mt-4 flex items-center justify-between text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
+                <span>Overall Summary (All Subjects)</span>
+                <span className="font-mono-num">
+                  {totalAnsweredCount} / {safeQuestions.length} Total
+                </span>
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 gap-2.5 text-xs font-semibold">
                 <div className="p-3 rounded-xl bg-[#00C4A7]/15 text-[#141414] dark:text-[#F4F3EF]">
                   Answered:{" "}
                   <span className="font-mono-num">
-                    {paletteCounts.answered + paletteCounts.answeredMarked}
+                    {overallCounts.answered + overallCounts.answeredMarked}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#FF2A1F]/15 text-[#141414] dark:text-[#F4F3EF]">
                   Not Answered:{" "}
                   <span className="font-mono-num">
-                    {paletteCounts.notAnswered}
+                    {overallCounts.notAnswered}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#7C5CFF]/15 text-[#141414] dark:text-[#F4F3EF]">
                   Marked:{" "}
                   <span className="font-mono-num">
-                    {paletteCounts.marked + paletteCounts.answeredMarked}
+                    {overallCounts.marked + overallCounts.answeredMarked}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-black/6 dark:bg-white/8 text-[#141414] dark:text-[#F4F3EF]">
                   Not Visited:{" "}
                   <span className="font-mono-num">
-                    {paletteCounts.notVisited}
+                    {overallCounts.notVisited}
                   </span>
                 </div>
               </div>
+
+              {subjectSummaryList.length > 1 && (
+                <div className="mt-3 pt-3 border-t border-black/8 dark:border-white/10 flex flex-wrap gap-2 text-[11px] font-medium text-[#141414]/70 dark:text-[#F4F3EF]/70">
+                  {subjectSummaryList.map((item) => (
+                    <span
+                      key={item.subject}
+                      className="px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/8"
+                    >
+                      {item.subject}:{" "}
+                      <span className="font-mono-num font-bold text-[#141414] dark:text-[#F4F3EF]">
+                        {item.answered}/{item.total}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="mt-6 flex items-center justify-end gap-2.5">
                 <button

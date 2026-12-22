@@ -237,7 +237,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   alt,
   watermarkText,
   className = "",
-  maxHeightClassName = "max-h-[420px]",
+  maxHeightClassName = "",
   getAuthHeaders,
 }) => {
   const safeWatermark = (watermarkText || "").trim();
@@ -293,7 +293,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
     <div
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
-      className={`relative select-none overflow-hidden rounded-2xl border border-black/10 dark:border-white/15 bg-white p-2 sm:p-3 w-full ${className}`}
+      className={`relative select-none rounded-2xl border border-black/10 dark:border-white/15 bg-white p-2 sm:p-3 w-full ${className}`}
       style={{
         WebkitUserSelect: "none",
         userSelect: "none",
@@ -308,7 +308,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
           onDragStart={(e) => e.preventDefault()}
-          className={`w-full ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
+          className={`block mx-auto max-w-full h-auto ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
         />
       ) : errorMessage ? (
         <div className="w-full h-44 rounded-lg bg-slate-100 text-slate-600 text-sm flex flex-col items-center justify-center gap-2.5 px-4 text-center">
@@ -335,16 +335,17 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
       {safeWatermark && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden grid grid-cols-2 sm:grid-cols-3 content-around justify-items-center gap-4 p-4"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[38%] overflow-hidden rounded-t-2xl flex items-start justify-between px-4 pt-3 sm:px-6 sm:pt-4 gap-4"
         >
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <span
-              key={idx}
-              className="font-mono-num text-[11px] sm:text-xs font-semibold tracking-wider text-slate-900/[0.09] -rotate-18 whitespace-nowrap select-none"
-            >
-              {safeWatermark}
-            </span>
-          ))}
+          <span className="font-mono-num text-[9px] sm:text-[10px] font-medium tracking-wider text-slate-900/[0.045] -rotate-12 whitespace-nowrap select-none">
+            {safeWatermark}
+          </span>
+          <span className="hidden sm:inline font-mono-num text-[9px] sm:text-[10px] font-medium tracking-wider text-slate-900/[0.04] -rotate-12 whitespace-nowrap select-none mt-4">
+            {safeWatermark}
+          </span>
+          <span className="font-mono-num text-[9px] sm:text-[10px] font-medium tracking-wider text-slate-900/[0.045] -rotate-12 whitespace-nowrap select-none">
+            {safeWatermark}
+          </span>
         </div>
       )}
     </div>
