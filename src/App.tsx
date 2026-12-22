@@ -1695,6 +1695,7 @@ export default function App() {
                   if (!access.isAdmin) openPaywall(planId);
                 }}
                 onOpenTracking={() => navigateTo("tracking")}
+                onOpenAbout={() => navigateTo("about")}
                 reducedMotion={reducedMotion}
               />
             )}

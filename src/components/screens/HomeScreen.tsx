@@ -20,6 +20,7 @@ interface HomeScreenProps {
   isAdmin?: boolean;
   onOpenPaywall: (planId?: PlanTierId) => void;
   onOpenTracking: () => void;
+  onOpenAbout?: () => void;
   reducedMotion?: boolean;
 }
 
@@ -37,6 +38,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   isAdmin = false,
   onOpenPaywall,
   onOpenTracking,
+  onOpenAbout,
   reducedMotion = false,
 }) => {
   const latestAttempt = recentAttempts[0] ?? null;
@@ -244,6 +246,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
         )}
+      </div>
+
+      {/* Sincere Solo Creator Note & Sorry Section */}
+      <div className="mt-5 rounded-2xl border border-[#FFC21A]/35 bg-[#FFC21A]/[0.08] dark:bg-[#FFC21A]/[0.07] p-4 sm:p-5 space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#8A6100] dark:text-[#FFC21A]">
+          <span className="w-2 h-2 rounded-full bg-[#FFC21A] shrink-0" aria-hidden="true" />
+          <span>A quick sorry from Gaurav</span>
+        </div>
+        <p className="text-xs sm:text-[13px] leading-relaxed text-[#141414]/82 dark:text-[#F4F3EF]/85">
+          I&apos;m a solo creator who learned everything step by step to design
+          and build LockkIn(x) for you. Some mocks &amp; PYQs still have issues
+          right now — I&apos;m truly sorry and fixing them one by one so every
+          single rupee you spend feels worth it. Thank you for your patience and
+          support.
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+          <span className="font-semibold text-[#141414]/70 dark:text-[#F4F3EF]/70">
+            — Gaurav Singh
+          </span>
+          {onOpenAbout && (
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              className="inline-flex items-center gap-1 font-semibold text-[#8A6100] dark:text-[#FFC21A] hover:underline cursor-pointer"
+            >
+              <span>Read full note</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
     </motion.section>
   );

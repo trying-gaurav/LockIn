@@ -7,6 +7,7 @@ import {
   Clock,
   Code2,
   GraduationCap,
+  Heart,
   Layers,
   Mail,
   Target,
@@ -294,6 +295,82 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
                 </div>
               );
             })}
+          </div>
+        </div>
+
+        {/* Personal Apology & Solo Creator Note — Gaurav Singh */}
+        <div className="rounded-2xl bg-[#FFC21A]/[0.09] dark:bg-[#FFC21A]/[0.07] border border-[#FFC21A]/40 p-6 sm:p-8 space-y-5 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A6100] dark:text-[#FFC21A]">
+              <Heart className="w-4 h-4 fill-current" />
+              <span>An Honest Note &amp; Sorry from Me</span>
+            </div>
+            <span className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
+              Solo Creator · Built by Learning Step by Step
+            </span>
+          </div>
+
+          <div className="space-y-3.5 text-sm sm:text-[15px] leading-relaxed text-[#141414]/88 dark:text-[#F4F3EF]/88 max-w-3xl">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#141414] dark:text-white leading-tight">
+              I&apos;m truly sorry for the issues right now.
+            </h2>
+
+            <p>
+              Hi, I&apos;m <strong>Gaurav</strong> — I run and build LockkIn(x)
+              completely solo. There is no big team behind this website. I
+              learned coding, design, and how to put every part of this platform
+              together step by step on my own.
+            </p>
+
+            <p>
+              My only honest goal is that{" "}
+              <strong>every single rupee you spend here feels worth it</strong>,
+              and that your JEE practice experience stays fast, clean, and
+              genuinely helpful.
+            </p>
+
+            <p>
+              Right now, I know some <strong>mock tests and PYQ shifts</strong>{" "}
+              are still facing issues — missing parsed papers, formatting glitches,
+              or shifts showing PDF mode instead of full CBT. I&apos;m really
+              sorry for the inconvenience. I&apos;m actively working every day
+              to fix everything properly, one paper at a time.
+            </p>
+
+            <p>
+              I just ask for a little time and your patience while I make this
+              right. If you spot any bug, missing question, or answer key error,
+              please send a quick message — your feedback helps me help every
+              student better.
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-[#FFC21A]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="text-xs sm:text-sm font-semibold text-[#141414] dark:text-white">
+              Thank you for believing in me &amp; staying patient.
+              <span className="block text-xs font-normal text-[#141414]/68 dark:text-[#F4F3EF]/68 mt-0.5">
+                — Gaurav Singh · Solo Creator, LockkIn(x)
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <a
+                href="mailto:ZeroTukka@gmail.com?subject=LockkIn(x)%20Bug%20Report%20%2F%20Help"
+                className="h-10 px-4 rounded-xl bg-[#141414] text-white hover:bg-[#262626] dark:bg-[#FFC21A] dark:text-[#141414] dark:hover:brightness-105 text-xs font-bold inline-flex items-center gap-2 transition whitespace-nowrap"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Report an Issue</span>
+              </a>
+              <a
+                href="https://x.com/Gaurav1012viper"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-10 px-4 rounded-xl bg-white/80 dark:bg-black/40 border border-black/14 dark:border-white/16 text-[#141414] dark:text-[#F4F3EF] text-xs font-semibold inline-flex items-center gap-1.5 hover:border-black/30 dark:hover:border-white/35 transition whitespace-nowrap"
+              >
+                <span>Message on X</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
+            </div>
           </div>
         </div>
 
