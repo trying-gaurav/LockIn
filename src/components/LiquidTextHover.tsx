@@ -15,6 +15,11 @@ export interface LiquidTextHoverProps {
   cursorSize?: number;
   intensity?: number;
   backgroundColor?: string;
+  gradientColors?: [string, string];
+  auroraMode?: boolean;
+  auroraMainColor?: string;
+  auroraSecondaryColor?: string;
+  speed?: number;
   reducedMotion?: boolean;
   className?: string;
 }
@@ -29,6 +34,34 @@ interface LinkRect {
   top: number;
   width: number;
   height: number;
+}
+
+interface NormRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+function hexToRgb01(
+  hex: string | undefined,
+  fallback: [number, number, number]
+): [number, number, number] {
+  if (!hex) return fallback;
+  const cleaned = hex.trim().replace(/^#/, "");
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : cleaned;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return fallback;
+  return [
+    parseInt(full.slice(0, 2), 16) / 255,
+    parseInt(full.slice(2, 4), 16) / 255,
+    parseInt(full.slice(4, 6), 16) / 255,
+  ];
 }
 
 function splitWithHighlight(text: string, highlight?: string): TextSegment[] {
@@ -153,33 +186,70 @@ function paintTypographyTexture(
     | "signatureLinkText"
     | "signatureSuffix"
     | "backgroundColor"
+    | "gradientColors"
+    | "auroraMode"
+    | "auroraMainColor"
+    | "auroraSecondaryColor"
   >
-): { canvas: HTMLCanvasElement; linkRect: LinkRect | null } {
+): { canvas: HTMLCanvasElement; linkRect: LinkRect | null; headlineRect: NormRect } {
   const off = document.createElement("canvas");
   off.width = Math.max(2, Math.round(width * dpr));
   off.height = Math.max(2, Math.round(height * dpr));
   const ctx = off.getContext("2d");
-  if (!ctx) return { canvas: off, linkRect: null };
+  if (!ctx) {
+    return {
+      canvas: off,
+      linkRect: null,
+      headlineRect: { x0: 0, y0: 0, x1: 0, y1: 0 },
+    };
+  }
 
   ctx.scale(dpr, dpr);
-  const bg = props.backgroundColor ?? "#09090B";
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
+  if (props.auroraMode) {
+    ctx.fillStyle = props.backgroundColor ?? "#0b0b10";
+    ctx.fillRect(0, 0, width, height);
+  } else if (props.gradientColors) {
+    const [fromCol, toCol] = props.gradientColors;
+    const lin = ctx.createLinearGradient(0, 0, width * 0.85, height);
+    lin.addColorStop(0, fromCol);
+    lin.addColorStop(1, toCol);
+    ctx.fillStyle = lin;
+    ctx.fillRect(0, 0, width, height);
 
-  // Subtle tonal radial glow behind typography (zero image)
-  const rad = ctx.createRadialGradient(
-    width * 0.24,
-    height * 0.2,
-    0,
-    width * 0.5,
-    height * 0.5,
-    Math.max(width, height) * 0.9
-  );
-  rad.addColorStop(0, "rgba(255, 255, 255, 0.06)");
-  rad.addColorStop(0.55, "rgba(255, 255, 255, 0.015)");
-  rad.addColorStop(1, "rgba(9, 9, 11, 0)");
-  ctx.fillStyle = rad;
-  ctx.fillRect(0, 0, width, height);
+    // Subtle upper highlight sheen for crisp depth matching the Event Ticket Card
+    const rad = ctx.createRadialGradient(
+      width * 0.18,
+      height * 0.16,
+      0,
+      width * 0.45,
+      height * 0.45,
+      Math.max(width, height) * 0.9
+    );
+    rad.addColorStop(0, "rgba(142, 197, 255, 0.22)");
+    rad.addColorStop(0.5, "rgba(0, 113, 227, 0.06)");
+    rad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    const bg = props.backgroundColor ?? "#09090B";
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle tonal radial glow behind typography (zero image)
+    const rad = ctx.createRadialGradient(
+      width * 0.24,
+      height * 0.2,
+      0,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.9
+    );
+    rad.addColorStop(0, "rgba(255, 255, 255, 0.06)");
+    rad.addColorStop(0.55, "rgba(255, 255, 255, 0.015)");
+    rad.addColorStop(1, "rgba(9, 9, 11, 0)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   const isNarrow = width < 440;
   const padX = isNarrow ? 22 : 34;
@@ -279,17 +349,45 @@ function paintTypographyTexture(
 
   // 1. Eyebrow
   ctx.font = layout.eyebrowFont;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.52)";
-  drawSpacedText(ctx, props.eyebrow.toUpperCase(), padX, y, 1.8);
+  if (props.auroraMode) {
+    const dotCol = props.auroraSecondaryColor ?? "#22d3ee";
+    const dotR = 3.8;
+    const dotX = padX + dotR;
+    const dotY = y + layout.eyebrowSize * 0.52;
+    ctx.save();
+    ctx.shadowColor = dotCol;
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = dotCol;
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, dotR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+    drawSpacedText(ctx, props.eyebrow.toUpperCase(), padX + dotR * 2 + 9, y, 1.5);
+  } else {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.52)";
+    drawSpacedText(ctx, props.eyebrow.toUpperCase(), padX, y, 1.8);
+  }
   y += layout.eyebrowSize + layout.gapAfterEyebrow;
 
-  // 2. Headline
+  // 2. Headline (painted pure white so aurora shader can smoothly grade pixels inside headlineRect)
+  const hlTop = y;
+  let maxHlW = 0;
   ctx.font = layout.headlineFont;
   ctx.fillStyle = "#FFFFFF";
   for (const line of layout.headlineLines) {
     ctx.fillText(line, padX, y);
+    const lw = ctx.measureText(line).width;
+    if (lw > maxHlW) maxHlW = lw;
     y += layout.headlineLH;
   }
+  const hlBottom = y;
+  const headlineRect: NormRect = {
+    x0: Math.max(0, (padX - 6) / width),
+    y0: Math.max(0, (hlTop - 4) / height),
+    x1: Math.min(1, (padX + maxHlW + 8) / width),
+    y1: Math.min(1, (hlBottom + 2) / height),
+  };
   y += layout.gapAfterHeadline;
 
   // 3. Body paragraphs (punctuation-safe spacing)
@@ -350,7 +448,7 @@ function paintTypographyTexture(
     ctx.fillText(suffix, sx, y);
   }
 
-  return { canvas: off, linkRect };
+  return { canvas: off, linkRect, headlineRect };
 }
 
 export default function LiquidTextHover({
@@ -362,9 +460,14 @@ export default function LiquidTextHover({
   signatureSuffix = "",
   onSignatureClick,
   resolution = 9,
-  cursorSize = 62,
-  intensity = 46,
+  cursorSize = 54,
+  intensity = 30,
   backgroundColor = "#09090B",
+  gradientColors,
+  auroraMode = false,
+  auroraMainColor = "#7c3aed",
+  auroraSecondaryColor = "#22d3ee",
+  speed = 1,
   reducedMotion = false,
   className = "",
 }: LiquidTextHoverProps) {
@@ -417,8 +520,15 @@ export default function LiquidTextHover({
     let pressure: ReturnType<typeof createDoubleFBO> | null = null;
     let textTexture: WebGLTexture | null = null;
     let texRatio = 1;
+    let headlineRect: NormRect = { x0: 0, y0: 0, x1: 0, y1: 0 };
     let isHovering = false;
     let disposed = false;
+    const auroraStartTime = performance.now();
+    const safeSpeed = Math.max(0.25, Math.min(4, Number(speed) || 1));
+    const auroraC1 = hexToRgb01(auroraMainColor, [0.486, 0.227, 0.929]); // #7c3aed
+    const auroraC2 = hexToRgb01(auroraSecondaryColor, [0.133, 0.827, 0.933]); // #22d3ee
+    const auroraBg = hexToRgb01(backgroundColor, [0.043, 0.043, 0.063]); // #0b0b10
+    const auroraState = { u: 0.36, v: 0.62, hot: 0.82 };
 
     const VERT = `
 precision highp float;
@@ -566,6 +676,13 @@ uniform sampler2D u_velocity_texture;
 uniform sampler2D u_text_texture;
 uniform float u_canvas_scale;
 uniform float u_inner_scale;
+uniform float u_aurora_enabled;
+uniform vec2 u_aurora_uv;
+uniform float u_aurora_hot;
+uniform vec3 u_aurora_c1;
+uniform vec3 u_aurora_c2;
+uniform vec3 u_aurora_bg;
+uniform vec4 u_headline_rect;
 
 vec2 get_img_uv() {
   vec2 uv = vUv - 0.5;
@@ -592,7 +709,49 @@ void main () {
   img_uv -= 2.0 * u_disturb_power * normalize(vel) * offset;
 
   vec2 uvc = clamp(img_uv, 0.0, 1.0);
-  vec3 color = texture2D(u_text_texture, vec2(uvc.x, 1.0 - uvc.y)).rgb;
+  vec2 texCoord = vec2(uvc.x, 1.0 - uvc.y);
+  vec3 color = texture2D(u_text_texture, texCoord).rgb;
+
+  if (u_aurora_enabled > 0.5) {
+    // Aspect-corrected radial distance from the gliding/cursor Aurora point
+    vec2 diff = vUv - u_aurora_uv;
+    diff.x *= u_ratio;
+    float d = length(diff);
+
+    // Diffused ambient violet/cyan glow on dark #0b0b10 surface (bends subtly with fluid offset)
+    float ambientStrength = exp(-(d * d) / 0.145) * (0.28 + 0.16 * u_aurora_hot);
+    vec3 glowGrad = mix(u_aurora_c1, u_aurora_c2, clamp(0.5 + (vUv.x - u_aurora_uv.x) * 2.1, 0.0, 1.0));
+    float lum = dot(color, vec3(0.299, 0.587, 0.114));
+    float bgLum = dot(u_aurora_bg, vec3(0.299, 0.587, 0.114));
+    float textMask = smoothstep(bgLum + 0.03, bgLum + 0.42, lum);
+
+    vec3 bgWithGlow = color + glowGrad * ambientStrength * (1.0 - textMask);
+
+    // Detect if distorted pixel belongs to the headline block
+    float inHlX = step(u_headline_rect.x, texCoord.x) * step(texCoord.x, u_headline_rect.z);
+    float inHlY = step(u_headline_rect.y, texCoord.y) * step(texCoord.y, u_headline_rect.w);
+    float inHeadline = inHlX * inHlY;
+
+    // AIMRAN Aurora headline gradient: #fff -> cyan -> violet -> #ec4899
+    float hlSpanX = max(0.01, u_headline_rect.z - u_headline_rect.x);
+    float gx = clamp((texCoord.x - u_headline_rect.x) / hlSpanX, 0.0, 1.0);
+    vec3 pink = vec3(0.925, 0.282, 0.600);
+    vec3 hlGrad = mix(vec3(1.0), u_aurora_c2, smoothstep(0.04, 0.34, gx));
+    hlGrad = mix(hlGrad, u_aurora_c1, smoothstep(0.34, 0.66, gx));
+    hlGrad = mix(hlGrad, pink, smoothstep(0.66, 0.96, gx));
+
+    // Crisp muted-silver base headline that lights up brightly under cursor spotlight
+    float spot = 1.0 - smoothstep(0.09, 0.46, d);
+    float hlBoost = max(spot * (0.85 + 0.15 * u_aurora_hot), 0.22);
+    vec3 mutedHl = vec3(0.46, 0.46, 0.52);
+    vec3 hlColor = mix(mutedHl, hlGrad, clamp(hlBoost, 0.0, 1.0));
+    vec3 hlPixel = mix(bgWithGlow, hlColor, textMask);
+
+    // Subtle aurora shimmer across body text and underlined signature right beneath the cursor
+    vec3 bodyColor = color + glowGrad * (spot * 0.16 * textMask);
+    color = mix(mix(bgWithGlow, bodyColor, textMask), hlPixel, inHeadline);
+  }
+
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -769,17 +928,25 @@ void main () {
       const height = container.clientHeight;
       if (width < 2 || height < 2) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const { canvas: textCanvas, linkRect: computedRect } =
-        paintTypographyTexture(width, height, dpr, {
-          eyebrow,
-          headline,
-          paragraphs,
-          signaturePrefix,
-          signatureLinkText,
-          signatureSuffix,
-          backgroundColor,
-        });
+      const {
+        canvas: textCanvas,
+        linkRect: computedRect,
+        headlineRect: computedHlRect,
+      } = paintTypographyTexture(width, height, dpr, {
+        eyebrow,
+        headline,
+        paragraphs,
+        signaturePrefix,
+        signatureLinkText,
+        signatureSuffix,
+        backgroundColor,
+        gradientColors,
+        auroraMode,
+        auroraMainColor,
+        auroraSecondaryColor,
+      });
       setLinkRect(computedRect);
+      headlineRect = computedHlRect;
       texRatio = width / Math.max(1, height);
       if (!textTexture) {
         const created = gl.createTexture();
@@ -833,8 +1000,9 @@ void main () {
 
     function updatePointerPosition(eX: number, eY: number) {
       pointer.moved = true;
-      pointer.dx = 6 * (eX - pointer.x);
-      pointer.dy = 6 * (eY - pointer.y);
+      // Slightly gentler distortion sensitivity so ripples stay fluid and legible
+      pointer.dx = 3.8 * (eX - pointer.x);
+      pointer.dy = 3.8 * (eY - pointer.y);
       pointer.x = eX;
       pointer.y = eY;
     }
@@ -1088,6 +1256,72 @@ void main () {
         );
         gl.uniform1f(displayProgram.uniforms.u_canvas_scale, 1);
         gl.uniform1f(displayProgram.uniforms.u_inner_scale, innerScale);
+        if (auroraMode) {
+          let targetU: number;
+          let targetV: number;
+          let targetHot: number;
+          if (isHovering) {
+            const puv = getPointerUV();
+            targetU = puv.u;
+            targetV = puv.v;
+            targetHot = 1.0;
+          } else {
+            const cycleMs = 6000 / safeSpeed;
+            const raw = ((performance.now() - auroraStartTime) % (cycleMs * 2)) / cycleMs;
+            const t = raw <= 1 ? raw : 2 - raw;
+            const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+            const gx =
+              eased < 0.5
+                ? 0.16 + (0.56 - 0.16) * (eased * 2)
+                : 0.56 + (0.86 - 0.56) * ((eased - 0.5) * 2);
+            const gy =
+              eased < 0.5
+                ? 0.30 + (0.56 - 0.30) * (eased * 2)
+                : 0.56 + (0.28 - 0.56) * ((eased - 0.5) * 2);
+            targetU = (gx - 0.5) / overscanFactor + 0.5;
+            targetV = 1.0 - ((gy - 0.5) / overscanFactor + 0.5);
+            targetHot = 0.72;
+          }
+          const lerpRate = isHovering ? 0.22 : 0.08;
+          auroraState.u += (targetU - auroraState.u) * lerpRate;
+          auroraState.v += (targetV - auroraState.v) * lerpRate;
+          auroraState.hot += (targetHot - auroraState.hot) * 0.08;
+        }
+        gl.uniform1f(
+          displayProgram.uniforms.u_aurora_enabled,
+          auroraMode ? 1.0 : 0.0
+        );
+        gl.uniform2f(
+          displayProgram.uniforms.u_aurora_uv,
+          auroraState.u,
+          auroraState.v
+        );
+        gl.uniform1f(displayProgram.uniforms.u_aurora_hot, auroraState.hot);
+        gl.uniform3f(
+          displayProgram.uniforms.u_aurora_c1,
+          auroraC1[0],
+          auroraC1[1],
+          auroraC1[2]
+        );
+        gl.uniform3f(
+          displayProgram.uniforms.u_aurora_c2,
+          auroraC2[0],
+          auroraC2[1],
+          auroraC2[2]
+        );
+        gl.uniform3f(
+          displayProgram.uniforms.u_aurora_bg,
+          auroraBg[0],
+          auroraBg[1],
+          auroraBg[2]
+        );
+        gl.uniform4f(
+          displayProgram.uniforms.u_headline_rect,
+          headlineRect.x0,
+          headlineRect.y0,
+          headlineRect.x1,
+          headlineRect.y1
+        );
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, textTexture);
         gl.uniform1i(displayProgram.uniforms.u_text_texture, 0);
@@ -1131,6 +1365,12 @@ void main () {
     cursorSize,
     intensity,
     backgroundColor,
+    gradientColors?.[0],
+    gradientColors?.[1],
+    auroraMode,
+    auroraMainColor,
+    auroraSecondaryColor,
+    speed,
     reducedMotion,
   ]);
 
@@ -1138,20 +1378,55 @@ void main () {
     <div
       ref={containerRef}
       className={`relative w-full h-full overflow-hidden select-none ${className}`}
-      style={{ backgroundColor }}
+      style={{
+        background: gradientColors
+          ? `linear-gradient(145deg, ${gradientColors[0]}, ${gradientColors[1]})`
+          : backgroundColor,
+      }}
     >
       {/* Crisp DOM text fallback (visible before WebGL init or on reduced motion) + accessible content */}
       <div
         className={`absolute inset-0 flex flex-col justify-center px-[22px] sm:px-[34px] py-6 sm:py-7 transition-opacity duration-200 ${
           webglReady ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
+        style={
+          auroraMode
+            ? {
+                background: `radial-gradient(circle at 36% 38%, color-mix(in srgb, ${auroraMainColor} 28%, transparent), color-mix(in srgb, ${auroraSecondaryColor} 10%, transparent) 42%, transparent 68%), ${backgroundColor}`,
+              }
+            : undefined
+        }
       >
-        <p className="text-[10.5px] sm:text-[11.5px] font-semibold uppercase tracking-[0.17em] text-white/52 mb-3">
-          {eyebrow}
+        <p
+          className={`flex items-center gap-2 text-[10.5px] sm:text-[11.5px] font-semibold uppercase tracking-[0.17em] mb-3 ${
+            auroraMode ? "text-white/78" : "text-white/52"
+          }`}
+        >
+          {auroraMode && (
+            <span
+              aria-hidden="true"
+              style={{
+                background: auroraSecondaryColor,
+                boxShadow: `0 0 8px ${auroraSecondaryColor}`,
+              }}
+              className="w-2 h-2 rounded-full shrink-0"
+            />
+          )}
+          <span>{eyebrow}</span>
         </p>
         <h2
           id="sorry-popup-title"
-          className="font-display text-[28px] sm:text-[41px] font-bold tracking-tight text-white leading-[1.1] mb-4 pr-10"
+          className="font-display text-[28px] sm:text-[41px] font-bold tracking-tight leading-[1.1] mb-4 pr-10"
+          style={
+            auroraMode
+              ? {
+                  backgroundImage: `linear-gradient(100deg, #fff 4%, ${auroraSecondaryColor} 34%, ${auroraMainColor} 66%, #ec4899 96%)`,
+                  WebkitBackgroundClip: "text",
+                  backgroundClip: "text",
+                  color: "transparent",
+                }
+              : { color: "#FFFFFF" }
+          }
         >
           {headline}
         </h2>
