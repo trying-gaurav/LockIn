@@ -523,12 +523,9 @@ export default function LiquidTextHover({
     let headlineRect: NormRect = { x0: 0, y0: 0, x1: 0, y1: 0 };
     let isHovering = false;
     let disposed = false;
-    const auroraStartTime = performance.now();
-    const safeSpeed = Math.max(0.25, Math.min(4, Number(speed) || 1));
     const auroraC1 = hexToRgb01(auroraMainColor, [0.486, 0.227, 0.929]); // #7c3aed
     const auroraC2 = hexToRgb01(auroraSecondaryColor, [0.133, 0.827, 0.933]); // #22d3ee
     const auroraBg = hexToRgb01(backgroundColor, [0.043, 0.043, 0.063]); // #0b0b10
-    const auroraState = { u: 0.36, v: 0.62, hot: 0.82 };
 
     const VERT = `
 precision highp float;
@@ -677,8 +674,6 @@ uniform sampler2D u_text_texture;
 uniform float u_canvas_scale;
 uniform float u_inner_scale;
 uniform float u_aurora_enabled;
-uniform vec2 u_aurora_uv;
-uniform float u_aurora_hot;
 uniform vec3 u_aurora_c1;
 uniform vec3 u_aurora_c2;
 uniform vec3 u_aurora_bg;
@@ -713,26 +708,16 @@ void main () {
   vec3 color = texture2D(u_text_texture, texCoord).rgb;
 
   if (u_aurora_enabled > 0.5) {
-    // Aspect-corrected radial distance from the gliding/cursor Aurora point
-    vec2 diff = vUv - u_aurora_uv;
-    diff.x *= u_ratio;
-    float d = length(diff);
-
-    // Diffused ambient violet/cyan glow on dark #0b0b10 surface (bends subtly with fluid offset)
-    float ambientStrength = exp(-(d * d) / 0.145) * (0.28 + 0.16 * u_aurora_hot);
-    vec3 glowGrad = mix(u_aurora_c1, u_aurora_c2, clamp(0.5 + (vUv.x - u_aurora_uv.x) * 2.1, 0.0, 1.0));
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
     float bgLum = dot(u_aurora_bg, vec3(0.299, 0.587, 0.114));
     float textMask = smoothstep(bgLum + 0.03, bgLum + 0.42, lum);
-
-    vec3 bgWithGlow = color + glowGrad * ambientStrength * (1.0 - textMask);
 
     // Detect if distorted pixel belongs to the headline block
     float inHlX = step(u_headline_rect.x, texCoord.x) * step(texCoord.x, u_headline_rect.z);
     float inHlY = step(u_headline_rect.y, texCoord.y) * step(texCoord.y, u_headline_rect.w);
     float inHeadline = inHlX * inHlY;
 
-    // AIMRAN Aurora headline gradient: #fff -> cyan -> violet -> #ec4899
+    // Static Aurora headline gradient: #fff -> cyan -> violet -> #ec4899 (no cursor-following light)
     float hlSpanX = max(0.01, u_headline_rect.z - u_headline_rect.x);
     float gx = clamp((texCoord.x - u_headline_rect.x) / hlSpanX, 0.0, 1.0);
     vec3 pink = vec3(0.925, 0.282, 0.600);
@@ -740,16 +725,8 @@ void main () {
     hlGrad = mix(hlGrad, u_aurora_c1, smoothstep(0.34, 0.66, gx));
     hlGrad = mix(hlGrad, pink, smoothstep(0.66, 0.96, gx));
 
-    // Crisp muted-silver base headline that lights up brightly under cursor spotlight
-    float spot = 1.0 - smoothstep(0.09, 0.46, d);
-    float hlBoost = max(spot * (0.85 + 0.15 * u_aurora_hot), 0.22);
-    vec3 mutedHl = vec3(0.46, 0.46, 0.52);
-    vec3 hlColor = mix(mutedHl, hlGrad, clamp(hlBoost, 0.0, 1.0));
-    vec3 hlPixel = mix(bgWithGlow, hlColor, textMask);
-
-    // Subtle aurora shimmer across body text and underlined signature right beneath the cursor
-    vec3 bodyColor = color + glowGrad * (spot * 0.16 * textMask);
-    color = mix(mix(bgWithGlow, bodyColor, textMask), hlPixel, inHeadline);
+    vec3 hlPixel = mix(color, hlGrad, textMask);
+    color = mix(color, hlPixel, inHeadline);
   }
 
   gl_FragColor = vec4(color, 1.0);
@@ -1256,47 +1233,10 @@ void main () {
         );
         gl.uniform1f(displayProgram.uniforms.u_canvas_scale, 1);
         gl.uniform1f(displayProgram.uniforms.u_inner_scale, innerScale);
-        if (auroraMode) {
-          let targetU: number;
-          let targetV: number;
-          let targetHot: number;
-          if (isHovering) {
-            const puv = getPointerUV();
-            targetU = puv.u;
-            targetV = puv.v;
-            targetHot = 1.0;
-          } else {
-            const cycleMs = 6000 / safeSpeed;
-            const raw = ((performance.now() - auroraStartTime) % (cycleMs * 2)) / cycleMs;
-            const t = raw <= 1 ? raw : 2 - raw;
-            const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
-            const gx =
-              eased < 0.5
-                ? 0.16 + (0.56 - 0.16) * (eased * 2)
-                : 0.56 + (0.86 - 0.56) * ((eased - 0.5) * 2);
-            const gy =
-              eased < 0.5
-                ? 0.30 + (0.56 - 0.30) * (eased * 2)
-                : 0.56 + (0.28 - 0.56) * ((eased - 0.5) * 2);
-            targetU = (gx - 0.5) / overscanFactor + 0.5;
-            targetV = 1.0 - ((gy - 0.5) / overscanFactor + 0.5);
-            targetHot = 0.72;
-          }
-          const lerpRate = isHovering ? 0.22 : 0.08;
-          auroraState.u += (targetU - auroraState.u) * lerpRate;
-          auroraState.v += (targetV - auroraState.v) * lerpRate;
-          auroraState.hot += (targetHot - auroraState.hot) * 0.08;
-        }
         gl.uniform1f(
           displayProgram.uniforms.u_aurora_enabled,
           auroraMode ? 1.0 : 0.0
         );
-        gl.uniform2f(
-          displayProgram.uniforms.u_aurora_uv,
-          auroraState.u,
-          auroraState.v
-        );
-        gl.uniform1f(displayProgram.uniforms.u_aurora_hot, auroraState.hot);
         gl.uniform3f(
           displayProgram.uniforms.u_aurora_c1,
           auroraC1[0],
@@ -1389,13 +1329,7 @@ void main () {
         className={`absolute inset-0 flex flex-col justify-center px-[22px] sm:px-[34px] py-6 sm:py-7 transition-opacity duration-200 ${
           webglReady ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
-        style={
-          auroraMode
-            ? {
-                background: `radial-gradient(circle at 36% 38%, color-mix(in srgb, ${auroraMainColor} 28%, transparent), color-mix(in srgb, ${auroraSecondaryColor} 10%, transparent) 42%, transparent 68%), ${backgroundColor}`,
-              }
-            : undefined
-        }
+        style={auroraMode ? { background: backgroundColor } : undefined}
       >
         <p
           className={`flex items-center gap-2 text-[10.5px] sm:text-[11.5px] font-semibold uppercase tracking-[0.17em] mb-3 ${
