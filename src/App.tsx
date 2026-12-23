@@ -25,6 +25,7 @@ import { PaperVerifierModal } from "./components/screens/PaperVerifierModal";
 import { PyqPracticeScreen } from "./components/screens/PyqPracticeScreen";
 import { PyqSubjectScreen } from "./components/screens/PyqSubjectScreen";
 import { ReaderOmrMockScreen } from "./components/screens/ReaderOmrMockScreen";
+import { SorryNoticeModal } from "./components/screens/SorryNoticeModal";
 import {
   NotebookScreen,
   SyllabusScreen,
@@ -218,8 +219,15 @@ export default function App() {
   });
   const [authToken, setAuthToken] = useState<string | null>(null);
 
+  const [showSorryPopup, setShowSorryPopup] = useState(false);
+  const hasShownSorryPopupRef = useRef(false);
+
   const handleIntroDone = useCallback(() => {
     setShowIntro(false);
+    if (!hasShownSorryPopupRef.current) {
+      hasShownSorryPopupRef.current = true;
+      setShowSorryPopup(true);
+    }
   }, []);
 
   const issueBackendSession = useCallback(
@@ -2109,6 +2117,34 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+        {/* Startup Sorry Notice Popup from Gaurav (Close/Cut or Read More) */}
+        <SorryNoticeModal
+          isOpen={showSorryPopup && screen !== "cbt" && screen !== "reader-omr"}
+          onClose={() => setShowSorryPopup(false)}
+          onReadMore={() => {
+            setShowSorryPopup(false);
+            navigateTo("about");
+            window.setTimeout(() => {
+              const target = document.getElementById("sorry-note");
+              target?.scrollIntoView({
+                behavior: reducedMotion ? "auto" : "smooth",
+                block: "start",
+              });
+            }, 180);
+          }}
+          onClickDeveloper={() => {
+            setShowSorryPopup(false);
+            navigateTo("about");
+            window.setTimeout(() => {
+              const target = document.getElementById("developer-creator");
+              target?.scrollIntoView({
+                behavior: reducedMotion ? "auto" : "smooth",
+                block: "start",
+              });
+            }, 180);
+          }}
+          reducedMotion={reducedMotion}
+        />
       </div>
     </MotionConfig>
   );

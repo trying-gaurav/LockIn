@@ -299,7 +299,10 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
         </div>
 
         {/* Personal Apology & Solo Creator Note — Gaurav Singh */}
-        <div className="rounded-2xl bg-[#FFC21A]/[0.09] dark:bg-[#FFC21A]/[0.07] border border-[#FFC21A]/40 p-6 sm:p-8 space-y-5 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none">
+        <div
+          id="sorry-note"
+          className="scroll-mt-24 rounded-2xl bg-[#FFC21A]/[0.09] dark:bg-[#FFC21A]/[0.07] border border-[#FFC21A]/40 p-6 sm:p-8 space-y-5 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A6100] dark:text-[#FFC21A]">
               <Heart className="w-4 h-4 fill-current" />
@@ -375,7 +378,10 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
         </div>
 
         {/* Developer Credit Section — Gaurav Singh · IIT Jammu BTech Student */}
-        <div className="rounded-2xl bg-white/85 dark:bg-[#080808] border border-black/10 dark:border-white/12 p-6 sm:p-8 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none">
+        <div
+          id="developer-creator"
+          className="scroll-mt-24 rounded-2xl bg-white/85 dark:bg-[#080808] border border-black/10 dark:border-white/12 p-6 sm:p-8 shadow-[0_8px_24px_rgba(20,20,20,0.04)] dark:shadow-none"
+        >
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-3 max-w-xl">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2E8BFF]">
