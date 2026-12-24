@@ -51,6 +51,10 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
               const active = slot.code === selectedCode;
               const isAvailable = slot.available === true;
               const isPdfOnly = isAvailable && slot.slotKind === "pdf-omr";
+              const isAdvScan = isAvailable && slot.slotKind === "adv-scan";
+              const isAdvPractice =
+                isAvailable && slot.slotKind === "adv-practice";
+              const isAmberMode = isPdfOnly || isAdvScan || isAdvPractice;
               return (
                 <motion.button
                   key={slot.code}
@@ -60,12 +64,12 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                   transition={PIECE_MOTION.tight}
                   className={`relative rounded-xl px-3 py-2.5 text-left border transition-colors cursor-pointer touch-manipulation overflow-hidden ${
                     active
-                      ? isPdfOnly
+                      ? isAmberMode
                         ? "border-[#FFC21A] text-[#141414]"
                         : isAvailable
                         ? "border-[#2E8BFF] text-white"
                         : "border-black/25 dark:border-white/25 text-[#141414] dark:text-[#F4F3EF]"
-                      : isPdfOnly
+                      : isAmberMode
                       ? "border-[#FFC21A]/35 bg-[#FFC21A]/[0.06] dark:bg-[#FFC21A]/[0.08] text-[#141414] dark:text-[#F4F3EF] hover:border-[#FFC21A]/65"
                       : isAvailable
                       ? "border-[#00C4A7]/35 bg-[#00C4A7]/[0.06] dark:bg-[#00C4A7]/[0.08] text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55"
@@ -77,7 +81,7 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                       layoutId="shift-slot-pill"
                       transition={PIECE_MOTION.responsive}
                       className={`absolute inset-0 rounded-xl ${
-                        isPdfOnly
+                        isAmberMode
                           ? "bg-[#FFC21A] shadow-[0_8px_20px_rgba(255,194,26,0.28)]"
                           : isAvailable
                           ? "bg-[#2E8BFF] shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
@@ -91,10 +95,16 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                         {isAvailable && (
                           <span
                             aria-label={
-                              isPdfOnly ? "PDF and OMR mode" : "Full CBT ready"
+                              isAdvScan
+                                ? "Full page scan viewer"
+                                : isAdvPractice
+                                ? "Cropped practice mode"
+                                : isPdfOnly
+                                ? "PDF and OMR mode"
+                                : "Full CBT ready"
                             }
                             className={`w-2 h-2 rounded-full shrink-0 ${
-                              isPdfOnly
+                              isAmberMode
                                 ? active
                                   ? "bg-[#141414]"
                                   : "bg-[#FFC21A]"
@@ -115,6 +125,26 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                           }`}
                         >
                           Free
+                        </span>
+                      ) : isAdvScan ? (
+                        <span
+                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                            active
+                              ? "bg-black/15 text-[#141414]"
+                              : "bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]"
+                          }`}
+                        >
+                          Scan
+                        </span>
+                      ) : isAdvPractice ? (
+                        <span
+                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                            active
+                              ? "bg-black/15 text-[#141414]"
+                              : "bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]"
+                          }`}
+                        >
+                          Cropped
                         </span>
                       ) : isAvailable && !isPdfOnly ? (
                         <span
@@ -140,7 +170,7 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                     </div>
                     <span
                       className={`text-[11px] mt-0.5 truncate ${
-                        active && isPdfOnly
+                        active && isAmberMode
                           ? "text-[#141414]/80 font-semibold"
                           : active && isAvailable
                           ? "text-white/90 font-semibold"
@@ -150,7 +180,15 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                       }`}
                     >
                       {slot.shiftLabel}
-                      {!isAvailable ? " · Coming soon" : ""}
+                      {!isAvailable
+                        ? " · Coming soon"
+                        : isAdvScan
+                        ? " · Full Page Scan · Key pending"
+                        : isAdvPractice
+                        ? " · Key pending"
+                        : slot.advMode === "cropped" && (slot.withAns ?? 0) > 0
+                        ? " · Cropped · Auto-graded"
+                        : ""}
                     </span>
                   </div>
                 </motion.button>

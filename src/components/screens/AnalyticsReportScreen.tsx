@@ -67,9 +67,24 @@ export function evaluateQuestion(
     const raw = resp.numericValue.trim();
     if (!raw) return { status: "unattempted", marks: 0 };
     const val = parseFloat(raw);
+    if (!Number.isFinite(val)) {
+      return { status: "incorrect", marks: q.marksWrong };
+    }
+    if (
+      typeof q.numericMin === "number" &&
+      typeof q.numericMax === "number" &&
+      Number.isFinite(q.numericMin) &&
+      Number.isFinite(q.numericMax)
+    ) {
+      const eps = 1e-6;
+      if (val >= q.numericMin - eps && val <= q.numericMax + eps) {
+        return { status: "correct", marks: q.marksCorrect };
+      }
+      return { status: "incorrect", marks: q.marksWrong };
+    }
     const target = parseFloat(q.correctNumeric ?? "0");
     const tol = q.numericTolerance ?? 0.05;
-    if (Number.isFinite(val) && Math.abs(val - target) <= tol) {
+    if (Math.abs(val - target) <= tol) {
       return { status: "correct", marks: q.marksCorrect };
     }
     return { status: "incorrect", marks: q.marksWrong };

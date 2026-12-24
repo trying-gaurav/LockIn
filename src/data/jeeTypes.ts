@@ -46,6 +46,8 @@ export interface JeeQuestion {
   options?: string[];
   correctIndices?: number[];
   correctNumeric?: string;
+  numericMin?: number;
+  numericMax?: number;
   numericTolerance?: number;
   formulaHintTitle: string;
   formulaHint: string;
@@ -124,9 +126,12 @@ export interface ShiftOption {
   workerEntry?: PaperManifestEntry;
   hasCustomImport?: boolean;
   /** Distinguishes full auto-scored CBT papers from unparsed PDF/OMR reader entries. */
-  slotKind?: "cbt" | "pdf-omr" | "coming-soon";
+  slotKind?: "cbt" | "pdf-omr" | "coming-soon" | "adv-practice" | "adv-scan";
   questionCount?: number;
   toAttempt?: number;
+  advPaperKey?: string;
+  advMode?: "cropped" | "full_page_scan";
+  withAns?: number;
 }
 
 export type PaletteStatus =
@@ -154,8 +159,17 @@ export interface TestConfig {
   timed: boolean;
   durationMinutes: number; // 1 to 180
   numericalLimitPerSubject?: number | null;
-  paperSource?: "official-json" | "sample-bank" | "custom-verified" | "r2-gated";
+  paperSource?:
+    | "official-json"
+    | "sample-bank"
+    | "custom-verified"
+    | "r2-gated"
+    | "r2-adv-public";
   gatedPaperId?: string;
+  advPaperKey?: string;
+  advMode?: "cropped" | "full_page_scan";
+  advWithAns?: number;
+  practiceOnly?: boolean;
   totalPrinted?: number;
   toAttempt?: number;
   markingLabel?: string;

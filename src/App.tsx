@@ -13,6 +13,7 @@ import {
   evaluateQuestion,
 } from "./components/screens/AnalyticsReportScreen";
 import { AboutScreen } from "./components/screens/AboutScreen";
+import { AdvScanViewerScreen } from "./components/screens/AdvScanViewerScreen";
 import { AuthModal, AuthOverrides } from "./components/screens/AuthModal";
 import { CbtExamScreen } from "./components/screens/CbtExamScreen";
 import { ExamSelectorScreen } from "./components/screens/ExamSelectorScreen";
@@ -69,6 +70,12 @@ import {
   scoreGatedPaper,
 } from "./data/gatedPapers";
 import {
+  AdvIndexPaper,
+  hasAdvAnswerKey,
+  loadAdvIndex,
+  mapAdvPaperToQuestions,
+} from "./data/advR2Papers";
+import {
   DailyActivityRecord,
   ExamType,
   JeeQuestion,
@@ -102,6 +109,7 @@ type ScreenView =
   | "pyq-subject"
   | "pyq"
   | "cbt"
+  | "adv-scan"
   | "reader-omr"
   | "report"
   | "syllabus"
@@ -125,6 +133,7 @@ const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
 function getInitialScreenFromHash(): ScreenView {
   if (typeof window === "undefined") return "home";
   const raw = window.location.hash.replace(/^#/, "") as ScreenView;
+  if (raw === "cbt" || raw === "adv-scan") return "mock-config";
   return STATELESS_HASH_SCREENS.has(raw) ? raw : "home";
 }
 
@@ -389,6 +398,7 @@ export default function App() {
   } | null>(null);
   const [readerMeta, setReaderMeta] = useState<PaperMetaDetail | null>(null);
   const [readerLoadingMeta, setReaderLoadingMeta] = useState(false);
+  const [advActivePaper, setAdvActivePaper] = useState<AdvIndexPaper | null>(null);
   const [verifierTarget, setVerifierTarget] = useState<{
     exam: ExamType;
     year: number;
@@ -485,10 +495,12 @@ export default function App() {
 
       if (
         (requestedScreen === "cbt" ||
+          requestedScreen === "adv-scan" ||
           requestedScreen === "reader-omr" ||
           requestedScreen === "report") &&
         (!activeConfigRef.current ||
           (requestedScreen !== "reader-omr" &&
+            requestedScreen !== "adv-scan" &&
             sessionQuestionsRef.current.length === 0 &&
             gatedQuestionsRef.current.length === 0 &&
             activeConfigRef.current.paperSource !== "r2-gated"))
@@ -1035,6 +1047,91 @@ export default function App() {
     config: TestConfig,
     returnTarget?: "mock-config" | "pyq-subject" | "pyq"
   ) => {
+    // Public Cloudflare R2 JEE Advanced path (2010–2026 via adv_index.json)
+    if (config.paperSource === "r2-adv-public" && config.advPaperKey) {
+      let paper: AdvIndexPaper | undefined;
+      try {
+        const papers = await loadAdvIndex();
+        paper = papers.find((p) => p.paper === config.advPaperKey);
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : "Could not load JEE Advanced paper index."
+        );
+        return;
+      }
+
+      if (!paper) {
+        showToast("Selected JEE Advanced paper was not found in the index.");
+        return;
+      }
+
+      const hasKey = hasAdvAnswerKey(paper);
+      setGatedMeta(null);
+      setGatedQuestions([]);
+      setGatedScoreResult(null);
+      setGatedError(null);
+      setSessionResponses({});
+      setSessionTimeSpent(0);
+      setReportReturnScreen(returnTarget ?? "mock-config");
+
+      if (paper.mode === "full_page_scan") {
+        setAdvActivePaper(paper);
+        setSessionQuestions([]);
+        setActiveConfig({
+          ...config,
+          exam: "JEE Advanced",
+          year: paper.year,
+          shift: `Paper ${paper.paperNumber}`,
+          subject: "All",
+          timed: false,
+          paperSource: "r2-adv-public",
+          advPaperKey: paper.paper,
+          advMode: "full_page_scan",
+          advWithAns: paper.with_ans,
+          practiceOnly: true,
+          totalPrinted: paper.count,
+          toAttempt: paper.count,
+          keyStatus: "missing",
+        });
+        navigateTo("adv-scan");
+        return;
+      }
+
+      const questions = mapAdvPaperToQuestions(paper, config.subject);
+      if (questions.length === 0) {
+        showToast(
+          `No ${
+            config.subject === "All" ? "" : `${config.subject} `
+          }questions found in ${paper.year} Paper ${paper.paperNumber}.`
+        );
+        return;
+      }
+
+      setAdvActivePaper(paper);
+      setSessionQuestions(questions);
+      setActiveConfig({
+        ...config,
+        exam: "JEE Advanced",
+        year: paper.year,
+        shift: `Paper ${paper.paperNumber}`,
+        paperSource: "r2-adv-public",
+        advPaperKey: paper.paper,
+        advMode: "cropped",
+        advWithAns: paper.with_ans,
+        practiceOnly: !hasKey,
+        totalPrinted: questions.length,
+        toAttempt: questions.length,
+        keyStatus: hasKey ? "verified" : "missing",
+        paperNotice: !hasKey
+          ? "Key pending — Practice Mode enabled. Auto-grading and scoring are disabled."
+          : undefined,
+      });
+      navigateTo("cbt");
+      return;
+    }
+
     // Gated R2 paper path: fetch meta first (free papers open without login/pass)
     if (config.paperSource === "r2-gated" && config.gatedPaperId) {
       const paperId = config.gatedPaperId.trim().replace(/\/+$/, "");
@@ -1448,6 +1545,18 @@ export default function App() {
     async (responses: Record<string, QuestionResponse>, timeSpentSeconds: number) => {
       if (!activeConfig) return;
 
+      // Practice Mode (key pending): never auto-grade or record a fake score
+      if (
+        activeConfig.paperSource === "r2-adv-public" &&
+        activeConfig.practiceOnly
+      ) {
+        showToast(
+          "Practice session finished · Answer key pending (not auto-graded)."
+        );
+        navigateTo(reportReturnScreen || "mock-config");
+        return;
+      }
+
       if (activeConfig.paperSource === "r2-gated" && activeConfig.gatedPaperId) {
         setIsSubmittingGated(true);
         try {
@@ -1547,6 +1656,7 @@ export default function App() {
       showToast,
       sessionQuestions,
       logAttemptAndOpenReport,
+      reportReturnScreen,
     ]
   );
 
@@ -1768,6 +1878,7 @@ export default function App() {
             {screen === "mock-config" && (
               <MockConfigScreen
                 exam={selectedExam}
+                onSelectExam={setSelectedExam}
                 onBack={() => navigateTo("exam-select")}
                 onStartTest={handleStartTest}
                 onOpenImportJson={(exam, year, shift) =>
@@ -1832,6 +1943,15 @@ export default function App() {
               />
             )}
 
+            {screen === "adv-scan" && activeConfig && advActivePaper && (
+              <AdvScanViewerScreen
+                config={activeConfig}
+                paper={advActivePaper}
+                onExit={() => navigateTo(reportReturnScreen || "mock-config")}
+                reducedMotion={reducedMotion}
+              />
+            )}
+
             {screen === "reader-omr" && activeConfig && (
               <ReaderOmrMockScreen
                 config={activeConfig}
@@ -1867,7 +1987,11 @@ export default function App() {
                 bookmarkedIds={bookmarkedIds}
                 onToggleBookmark={handleToggleBookmark}
                 onRetake={() => {
-                  if (activeConfig.timed || activeConfig.paperSource === "r2-gated") {
+                  if (
+                    activeConfig.timed ||
+                    activeConfig.paperSource === "r2-gated" ||
+                    activeConfig.paperSource === "r2-adv-public"
+                  ) {
                     handleStartTest(activeConfig, reportReturnScreen);
                   } else {
                     navigateTo("pyq");

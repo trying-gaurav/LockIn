@@ -1,17 +1,25 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
+  FileScan,
   Infinity as InfinityIcon,
   Lock,
   Play,
+  RotateCcw,
 } from "lucide-react";
 import { JEE_YEARS, buildPaperId } from "../../data/jeeData";
 import {
   PublicManifestPaper,
   loadPublicManifest,
 } from "../../data/gatedPapers";
+import {
+  AdvIndexPaper,
+  hasAdvAnswerKey,
+  loadAdvIndex,
+} from "../../data/advR2Papers";
 import { getExamPatternSpec } from "../../data/paperEngine";
 import {
   ExamType,
@@ -27,6 +35,7 @@ import { PIECE_MOTION } from "../swiftpieces/motion";
 
 interface MockConfigScreenProps {
   exam: ExamType;
+  onSelectExam?: (exam: ExamType) => void;
   onBack: () => void;
   onStartTest: (config: TestConfig) => void;
   onOpenImportJson?: (exam: ExamType, year: number, shift: string) => void;
@@ -44,7 +53,7 @@ const CAROUSEL_COLORS = ["#FF0000", "#2E8BFF", "#FFC21A", "#FF005C", "#00C4A7"];
 
 function deriveSessionLabel(exam: ExamType, date: string, shift: string): string {
   if (exam === "JEE Advanced") {
-    return /2/.test(shift) ? "Afternoon" : "Morning";
+    return /2/.test(shift) ? "Paper 2" : "Paper 1";
   }
   if (/\bjan\b/i.test(date)) return "Jan Session";
   if (/\bapr\b/i.test(date)) return "Apr Session";
@@ -79,6 +88,40 @@ function manifestPaperToSlot(
     slotKind: paper.available ? "cbt" : "coming-soon",
     questionCount: paper.questionCount,
     toAttempt: paper.toAttempt,
+  };
+}
+
+function advPaperToSlot(paper: AdvIndexPaper): ShiftOption {
+  const hasKey = hasAdvAnswerKey(paper);
+  const shiftLabel = `Paper ${paper.paperNumber}`;
+  const slotKind =
+    paper.mode === "full_page_scan"
+      ? "adv-scan"
+      : hasKey
+      ? "cbt"
+      : "adv-practice";
+  return {
+    code: `${paper.year} · ${shiftLabel}`,
+    paperId: `adv/${paper.paper}`,
+    dateLabel: `${paper.year} · ${shiftLabel}`,
+    sessionLabel:
+      paper.mode === "full_page_scan"
+        ? "Full Page Scans (Practice)"
+        : hasKey
+        ? "Cropped CBT · Answer Key Ready"
+        : "Cropped Questions (Key Pending)",
+    shiftLabel:
+      paper.mode === "full_page_scan"
+        ? `${paper.count} pages`
+        : `${paper.count} Qs`,
+    available: true,
+    free: false,
+    slotKind,
+    questionCount: paper.count,
+    toAttempt: paper.count,
+    advPaperKey: paper.paper,
+    advMode: paper.mode,
+    withAns: paper.with_ans,
   };
 }
 
@@ -140,14 +183,34 @@ function buildYearShiftOptions(
   });
 }
 
+function buildAdvYearShiftOptions(
+  advPapers: AdvIndexPaper[],
+  year: number
+): ShiftOption[] {
+  return advPapers
+    .filter((p) => p.year === year)
+    .sort((a, b) => a.paperNumber - b.paperNumber)
+    .map(advPaperToSlot);
+}
+
 export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   exam,
+  onSelectExam,
   onBack,
   onStartTest,
   reducedMotion = false,
 }) => {
+  const isAdv = exam === "JEE Advanced";
+
+  // JEE Main (/api/manifest)
   const [manifest, setManifest] = useState<PublicManifestPaper[]>([]);
   const [manifestLoaded, setManifestLoaded] = useState(false);
+
+  // JEE Advanced (public R2 adv_index.json)
+  const [advPapers, setAdvPapers] = useState<AdvIndexPaper[]>([]);
+  const [advLoaded, setAdvLoaded] = useState(false);
+  const [advError, setAdvError] = useState<string | null>(null);
+
   const [year, setYear] = useState<number>(2026);
   const [shift, setShift] = useState<string>("");
   const [subject, setSubject] = useState<SubjectFilter>("All");
@@ -159,7 +222,43 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     didAutoFocusRef.current = false;
   }, [exam]);
 
+  const fetchAdvPapers = useCallback(
+    async (forceRefresh = false) => {
+      setAdvLoaded(false);
+      setAdvError(null);
+      try {
+        const list = await loadAdvIndex(forceRefresh);
+        setAdvPapers(list);
+        setAdvLoaded(true);
+        if (!didAutoFocusRef.current) {
+          didAutoFocusRef.current = true;
+          const firstWithKey =
+            list.find((p) => p.mode === "cropped" && hasAdvAnswerKey(p)) ??
+            list[0];
+          if (firstWithKey) {
+            setYear(firstWithKey.year);
+            setShift(advPaperToSlot(firstWithKey).code);
+          }
+        }
+      } catch (err) {
+        setAdvPapers([]);
+        setAdvError(
+          err instanceof Error
+            ? err.message
+            : "Could not load JEE Advanced papers."
+        );
+        setAdvLoaded(true);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
+    if (isAdv) {
+      void fetchAdvPapers(false);
+      return;
+    }
+
     let active = true;
     setManifestLoaded(false);
 
@@ -193,38 +292,52 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     return () => {
       active = false;
     };
-  }, [exam]);
+  }, [exam, isAdv, fetchAdvPapers]);
 
   const examManifest = useMemo(
     () => manifest.filter((p) => p.exam === exam),
     [manifest, exam]
   );
 
-  const isManifestEmpty = manifestLoaded && examManifest.length === 0;
+  const isDataLoaded = isAdv ? advLoaded : manifestLoaded;
+  const isDataEmpty = isAdv
+    ? advLoaded && advPapers.length === 0
+    : manifestLoaded && examManifest.length === 0;
 
   const preferredYear = useMemo<number>(() => {
+    if (isAdv) {
+      const firstKeyed = advPapers.find(
+        (p) => p.mode === "cropped" && hasAdvAnswerKey(p)
+      );
+      if (firstKeyed) return firstKeyed.year;
+      if (advPapers.length > 0) return advPapers[0].year;
+      return 2026;
+    }
     const firstAvail = examManifest.find((p) => p.available);
     if (firstAvail) return firstAvail.year;
     if (examManifest.length > 0) return examManifest[0].year;
     return 2026;
-  }, [examManifest]);
+  }, [isAdv, advPapers, examManifest]);
 
   const yearsList = useMemo<number[]>(() => {
+    if (isAdv) {
+      const distinct = Array.from(new Set(advPapers.map((p) => p.year))).sort(
+        (a, b) => b - a
+      );
+      return distinct.length > 0 ? distinct : JEE_YEARS;
+    }
     const distinct = Array.from(new Set(examManifest.map((p) => p.year))).sort(
       (a, b) => b - a
     );
     if (distinct.length === 0) {
-      // No papers reachable yet: keep all 2026–2010 years browsable as "Coming soon"
       return JEE_YEARS;
     }
-    // Keep 2026 visible as a "Coming soon" card only if no 2026 papers exist, without hiding available years
     if (!distinct.includes(2026)) {
       return [2026, ...distinct];
     }
     return distinct;
-  }, [examManifest]);
+  }, [isAdv, advPapers, examManifest]);
 
-  // Keep selected year within available years; fall back to latest year that actually has papers
   useEffect(() => {
     if (!yearsList.includes(year)) {
       setYear(yearsList.includes(preferredYear) ? preferredYear : yearsList[0]);
@@ -232,11 +345,13 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   }, [yearsList, year, preferredYear]);
 
   const shiftOptions: ShiftOption[] = useMemo(
-    () => buildYearShiftOptions(examManifest, exam, year),
-    [examManifest, exam, year]
+    () =>
+      isAdv
+        ? buildAdvYearShiftOptions(advPapers, year)
+        : buildYearShiftOptions(examManifest, exam, year),
+    [isAdv, advPapers, examManifest, exam, year]
   );
 
-  // Keep selected shift valid when year or manifest changes
   useEffect(() => {
     if (shiftOptions.length === 0) {
       if (shift !== "") setShift("");
@@ -253,9 +368,28 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     [shiftOptions, shift]
   );
 
-  const isSelectedAvailable = Boolean(
-    selectedShiftOption?.available && selectedShiftOption?.paperIdOverride
+  const selectedAdvPaper = useMemo(
+    () =>
+      isAdv && selectedShiftOption?.advPaperKey
+        ? advPapers.find((p) => p.paper === selectedShiftOption.advPaperKey) ??
+          null
+        : null,
+    [isAdv, selectedShiftOption, advPapers]
   );
+
+  const isSelectedAdvScan = Boolean(
+    isAdv && selectedAdvPaper?.mode === "full_page_scan"
+  );
+  const isSelectedAdvPractice = Boolean(
+    isAdv &&
+      selectedAdvPaper &&
+      !hasAdvAnswerKey(selectedAdvPaper)
+  );
+  const isSelectedAvailable = isAdv
+    ? Boolean(selectedAdvPaper)
+    : Boolean(
+        selectedShiftOption?.available && selectedShiftOption?.paperIdOverride
+      );
   const isSelectedFree = Boolean(selectedShiftOption?.free);
 
   const patternSpec = useMemo(
@@ -267,7 +401,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     const y = Number(newYearStr);
     if (!Number.isFinite(y)) return;
     setYear(y);
-    const nextSlots = buildYearShiftOptions(examManifest, exam, y);
+    const nextSlots = isAdv
+      ? buildAdvYearShiftOptions(advPapers, y)
+      : buildYearShiftOptions(examManifest, exam, y);
     const firstAvail = nextSlots.find((o) => o.available);
     setShift(firstAvail?.code ?? nextSlots[0]?.code ?? "");
   };
@@ -275,6 +411,38 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   const yearItems: DepthCarouselItem[] = useMemo(
     () =>
       yearsList.map((y, idx) => {
+        if (isAdv) {
+          const papersForYear = advPapers.filter((p) => p.year === y);
+          const hasAnyKey = papersForYear.some((p) => hasAdvAnswerKey(p));
+          const hasScan = papersForYear.some(
+            (p) => p.mode === "full_page_scan"
+          );
+          const hasCropped = papersForYear.some((p) => p.mode === "cropped");
+          const modeSummary =
+            hasCropped && hasScan
+              ? "Cropped + Scan"
+              : hasScan
+              ? "Full Page Scan"
+              : hasCropped
+              ? "Cropped"
+              : "No papers";
+          return {
+            id: String(y),
+            eyebrow: "IIT ADVANCED · R2",
+            topRightLabel: hasAnyKey
+              ? "KEY READY"
+              : papersForYear.length > 0
+              ? "KEY PENDING"
+              : "SOON",
+            title: String(y),
+            subtitle:
+              papersForYear.length > 0
+                ? `${papersForYear.length} papers · ${modeSummary}`
+                : "Coming soon",
+            accentColor: CAROUSEL_COLORS[idx % CAROUSEL_COLORS.length],
+          };
+        }
+
         const papersForYear = examManifest.filter((p) => p.year === y);
         const liveCount = papersForYear.filter((p) => p.available).length;
         const spec = getExamPatternSpec(exam, y);
@@ -289,7 +457,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           : `${spec.totalAttempt} Q pattern`;
         return {
           id: String(y),
-          eyebrow: exam === "JEE Advanced" ? "IIT ADVANCED" : "NTA / JEE MAIN",
+          eyebrow: "NTA / JEE MAIN",
           topRightLabel:
             liveCount > 0
               ? `${liveCount} LIVE`
@@ -306,10 +474,35 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           accentColor: CAROUSEL_COLORS[idx % CAROUSEL_COLORS.length],
         };
       }),
-    [exam, yearsList, examManifest]
+    [isAdv, advPapers, exam, yearsList, examManifest]
   );
 
   const handleLaunch = () => {
+    if (isAdv && selectedAdvPaper) {
+      const hasKey = hasAdvAnswerKey(selectedAdvPaper);
+      onStartTest({
+        exam: "JEE Advanced",
+        mode: "mock",
+        year: selectedAdvPaper.year,
+        shift: `Paper ${selectedAdvPaper.paperNumber}`,
+        subject: selectedAdvPaper.mode === "full_page_scan" ? "All" : subject,
+        timed: selectedAdvPaper.mode === "full_page_scan" ? false : timed,
+        durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
+        paperSource: "r2-adv-public",
+        advPaperKey: selectedAdvPaper.paper,
+        advMode: selectedAdvPaper.mode,
+        advWithAns: selectedAdvPaper.with_ans,
+        practiceOnly: !hasKey,
+        totalPrinted: selectedAdvPaper.count,
+        toAttempt: selectedAdvPaper.count,
+        keyStatus: hasKey ? "verified" : "missing",
+        paperNotice: !hasKey
+          ? "Key pending — Practice Mode enabled. Auto-grading and scoring are disabled until the official answer key is added."
+          : undefined,
+      });
+      return;
+    }
+
     if (!isSelectedAvailable || !selectedShiftOption?.paperIdOverride) return;
     onStartTest({
       exam,
@@ -337,17 +530,41 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       transition={PIECE_MOTION.calm}
       className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-24"
     >
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <MagneticBackButton
           label="Back to Mock Exams"
           onClick={onBack}
           reducedMotion={reducedMotion}
         />
+
+        {onSelectExam && (
+          <div className="inline-flex p-1 rounded-xl bg-black/6 dark:bg-white/8">
+            {(["JEE Main", "JEE Advanced"] as ExamType[]).map((opt) => {
+              const active = exam === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => onSelectExam(opt)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? "bg-white dark:bg-[#121214] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
+                      : "text-[#141414]/65 dark:text-[#F4F3EF]/65 hover:text-[#141414] dark:hover:text-[#F4F3EF]"
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="mb-7">
         <p className="text-xs font-semibold tracking-wider text-[#2E8BFF] mb-1.5">
-          Year-Wise Question Paper · Date-Wise Shifts ({availableInYearCount}{" "}
+          Year-Wise Question Paper ·{" "}
+          {isAdv ? "2010–2026 Archive" : "Date-Wise Shifts"} (
+          {availableInYearCount}{" "}
           {availableInYearCount === 1 ? "paper" : "papers"} available in {year})
         </p>
         <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]">
@@ -356,7 +573,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       </div>
 
       <div className="space-y-6">
-        {/* 1. Year-Wise Paper Carousel + Date-Wise Shift Picker (driven strictly from /api/manifest) */}
+        {/* 1. Year-Wise Paper Carousel + Shift/Paper Picker */}
         <div className="glass-panel rounded-[28px] p-5 sm:p-6 space-y-5">
           <DepthCarousel
             items={yearItems}
@@ -369,21 +586,34 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           <div className="pt-4 border-t border-black/8 dark:border-white/10 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
-                {exam === "JEE Advanced"
+                {isAdv
                   ? `Select ${year} Paper`
                   : `Select ${year} Exam Date & Shift`}
               </div>
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#00C4A7]" />
-                  <span>Full CBT</span>
+                  <span>Full CBT (Auto-Graded)</span>
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>Muted = Coming soon</span>
+                {isAdv && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#FFC21A]" />
+                      <span>Cropped / Scan (Key pending)</span>
+                    </span>
+                  </>
+                )}
+                {!isAdv && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>Muted = Coming soon</span>
+                  </>
+                )}
               </div>
             </div>
 
-            {!manifestLoaded ? (
+            {!isDataLoaded ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div
@@ -392,7 +622,25 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                   />
                 ))}
               </div>
-            ) : isManifestEmpty || shiftOptions.length === 0 ? (
+            ) : isAdv && advError ? (
+              <div className="rounded-2xl border border-[#FF2A1F]/35 bg-[#FF2A1F]/[0.06] p-6 text-center space-y-2.5">
+                <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#FF2A1F]">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Failed to load JEE Advanced papers</span>
+                </div>
+                <p className="text-xs text-[#141414]/70 dark:text-[#F4F3EF]/70">
+                  {advError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void fetchAdvPapers(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E8BFF] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : isDataEmpty || shiftOptions.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.03] p-6 text-center space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#141414] dark:text-[#F4F3EF]">
                   <Lock className="w-4 h-4 opacity-60" />
@@ -413,19 +661,70 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 
             {/* Official Pattern & Availability Status Strip */}
             <div className="rounded-2xl p-3.5 bg-black/4 dark:bg-white/5 border border-black/8 dark:border-white/10 flex flex-col gap-2 text-xs">
-              <div className="font-semibold text-[#141414] dark:text-[#F4F3EF]">
-                {selectedShiftOption?.questionCount
-                  ? selectedShiftOption.toAttempt &&
-                    selectedShiftOption.toAttempt <
-                      selectedShiftOption.questionCount
-                    ? `${year} Paper Pattern: ${selectedShiftOption.questionCount} Questions · Attempt ${selectedShiftOption.toAttempt}`
-                    : `${year} Paper Pattern: ${selectedShiftOption.questionCount} Questions`
-                  : `${year} Exam Pattern: ${patternSpec.label}`}
+              <div className="font-semibold text-[#141414] dark:text-[#F4F3EF] flex flex-wrap items-center gap-2">
+                <span>
+                  {isAdv && selectedAdvPaper
+                    ? selectedAdvPaper.mode === "full_page_scan"
+                      ? `${year} Paper ${selectedAdvPaper.paperNumber}: ${selectedAdvPaper.count} scanned pages`
+                      : `${year} Paper ${selectedAdvPaper.paperNumber}: ${selectedAdvPaper.count} cropped questions`
+                    : selectedShiftOption?.questionCount
+                    ? selectedShiftOption.toAttempt &&
+                      selectedShiftOption.toAttempt <
+                        selectedShiftOption.questionCount
+                      ? `${year} Paper Pattern: ${selectedShiftOption.questionCount} Questions · Attempt ${selectedShiftOption.toAttempt}`
+                      : `${year} Paper Pattern: ${selectedShiftOption.questionCount} Questions`
+                    : `${year} Exam Pattern: ${patternSpec.label}`}
+                </span>
+                {isAdv && selectedAdvPaper && (
+                  <>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#2E8BFF]/15 text-[#2E8BFF]">
+                      {selectedAdvPaper.mode === "full_page_scan"
+                        ? "full_page_scan"
+                        : "cropped"}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                        hasAdvAnswerKey(selectedAdvPaper)
+                          ? "bg-[#00C4A7]/18 text-[#00A88F] dark:text-[#00C4A7]"
+                          : "bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]"
+                      }`}
+                    >
+                      {hasAdvAnswerKey(selectedAdvPaper)
+                        ? `Key ready (${selectedAdvPaper.with_ans}/${selectedAdvPaper.count})`
+                        : "Key pending"}
+                    </span>
+                  </>
+                )}
               </div>
               <div className="font-mono-num text-[11px] text-[#141414]/70 dark:text-[#F4F3EF]/70 flex flex-wrap items-center gap-2">
-                {!manifestLoaded ? (
+                {!isDataLoaded ? (
                   <span>Checking paper availability…</span>
-                ) : isManifestEmpty ? (
+                ) : isAdv && advError ? (
+                  <span>Retry loading the index above.</span>
+                ) : isAdv && selectedAdvPaper ? (
+                  hasAdvAnswerKey(selectedAdvPaper) ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                      <span>
+                        Full CBT mode · Auto-grading enabled with official answer key
+                      </span>
+                    </span>
+                  ) : selectedAdvPaper.mode === "full_page_scan" ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <FileScan className="w-3.5 h-3.5 shrink-0 text-[#FFC21A]" />
+                      <span>
+                        Practice Mode (Page-wise scan viewer) · Auto-grade disabled (Key pending)
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#FFC21A]" />
+                      <span>
+                        Practice Mode (Question-by-question CBT) · Auto-grade disabled (Key pending)
+                      </span>
+                    </span>
+                  )
+                ) : isDataEmpty ? (
                   <span className="inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 shrink-0 text-[#141414]/45 dark:text-[#F4F3EF]/45" />
                     <span>Papers are being updated, please check back soon</span>
@@ -451,114 +750,122 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           </div>
         </div>
 
-        {/* 2. Subject Filter */}
-        <div className="glass-panel rounded-[26px] p-5 sm:p-6">
-          <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60 mb-3">
-            Select Subject Scope
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {SUBJECT_OPTIONS.map((opt) => {
-              const active = subject === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setSubject(opt.value)}
-                  className={`p-4 rounded-2xl text-left transition-all cursor-pointer border ${
-                    active
-                      ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#000000] border-transparent shadow-md"
-                      : "bg-white/50 dark:bg-white/4 border-black/8 dark:border-white/10 text-[#141414] dark:text-[#F4F3EF] hover:border-black/25 dark:hover:border-white/25"
-                  }`}
-                >
-                  <div className="font-display text-base font-bold">
-                    {opt.label}
-                  </div>
-                  <div
-                    className={`text-xs mt-0.5 ${
-                      active ? "opacity-75" : "opacity-60"
+        {/* 2. Subject Filter (hidden for full_page_scan booklets) */}
+        {!isSelectedAdvScan && (
+          <div className="glass-panel rounded-[26px] p-5 sm:p-6">
+            <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60 mb-3">
+              Select Subject Scope
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {SUBJECT_OPTIONS.map((opt) => {
+                const active = subject === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSubject(opt.value)}
+                    className={`p-4 rounded-2xl text-left transition-all cursor-pointer border ${
+                      active
+                        ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#000000] border-transparent shadow-md"
+                        : "bg-white/50 dark:bg-white/4 border-black/8 dark:border-white/10 text-[#141414] dark:text-[#F4F3EF] hover:border-black/25 dark:hover:border-white/25"
                     }`}
                   >
-                    {opt.detail}
-                  </div>
+                    <div className="font-display text-base font-bold">
+                      {opt.label}
+                    </div>
+                    <div
+                      className={`text-xs mt-0.5 ${
+                        active ? "opacity-75" : "opacity-60"
+                      }`}
+                    >
+                      {opt.detail}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 3. Timer Mode & ScrubStepper (hidden for full_page_scan booklets) */}
+        {!isSelectedAdvScan && (
+          <div className="glass-panel rounded-[26px] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                  Timer Exam Clock
+                </div>
+                <div className="font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
+                  {timed
+                    ? "Timed CBT Simulation"
+                    : "Without Timer (Untimed Practice)"}
+                </div>
+              </div>
+
+              <div className="inline-flex p-1 rounded-xl bg-black/6 dark:bg-white/8 self-start">
+                <button
+                  type="button"
+                  onClick={() => setTimed(true)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    timed
+                      ? "bg-white dark:bg-[#121214] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
+                      : "text-[#141414]/65 dark:text-[#F4F3EF]/65"
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Timed Mode</span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 3. Timer Mode & ScrubStepper (1–180 minutes) */}
-        <div className="glass-panel rounded-[26px] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
-                Timer Exam Clock
-              </div>
-              <div className="font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
-                {timed
-                  ? "Timed CBT Simulation"
-                  : "Without Timer (Untimed Practice)"}
+                <button
+                  type="button"
+                  onClick={() => setTimed(false)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    !timed
+                      ? "bg-white dark:bg-[#121214] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
+                      : "text-[#141414]/65 dark:text-[#F4F3EF]/65"
+                  }`}
+                >
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  <span>Without Timer</span>
+                </button>
               </div>
             </div>
 
-            <div className="inline-flex p-1 rounded-xl bg-black/6 dark:bg-white/8 self-start">
-              <button
-                type="button"
-                onClick={() => setTimed(true)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                  timed
-                    ? "bg-white dark:bg-[#121214] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
-                    : "text-[#141414]/65 dark:text-[#F4F3EF]/65"
-                }`}
+            {timed && (
+              <motion.div
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={PIECE_MOTION.responsive}
+                className="pt-4 border-t border-black/8 dark:border-white/10"
               >
-                <Clock className="w-3.5 h-3.5" />
-                <span>Timed Mode</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimed(false)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                  !timed
-                    ? "bg-white dark:bg-[#121214] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
-                    : "text-[#141414]/65 dark:text-[#F4F3EF]/65"
-                }`}
-              >
-                <InfinityIcon className="w-3.5 h-3.5" />
-                <span>Without Timer</span>
-              </button>
-            </div>
+                <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60 mb-3">
+                  Adjust Minutes (ScrubStepper · 1–180 min)
+                </div>
+                <ScrubStepper
+                  value={durationMinutes}
+                  onChange={setDurationMinutes}
+                  min={1}
+                  max={180}
+                  step={1}
+                  unit="min"
+                  presets={[15, 30, 60, 90, 180]}
+                  reducedMotion={reducedMotion}
+                />
+              </motion.div>
+            )}
           </div>
+        )}
 
-          {timed && (
-            <motion.div
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={PIECE_MOTION.responsive}
-              className="pt-4 border-t border-black/8 dark:border-white/10"
-            >
-              <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60 mb-3">
-                Adjust Minutes (ScrubStepper · 1–180 min)
-              </div>
-              <ScrubStepper
-                value={durationMinutes}
-                onChange={setDurationMinutes}
-                min={1}
-                max={180}
-                step={1}
-                unit="min"
-                presets={[15, 30, 60, 90, 180]}
-                reducedMotion={reducedMotion}
-              />
-            </motion.div>
-          )}
-        </div>
-
-        {/* Summary & Launch CBT Exam */}
+        {/* Summary & Launch */}
         <div className="glass-panel-strong rounded-[26px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              {isSelectedAvailable
-                ? "Ready to Launch · Auto-Scored CBT"
-                : "Coming soon"}
+              {!isSelectedAvailable
+                ? "Coming soon"
+                : isSelectedAdvScan
+                ? "Ready · Full Page Scan Viewer (Practice Mode · Key pending)"
+                : isSelectedAdvPractice
+                ? "Ready · Practice Mode CBT (Key pending)"
+                : "Ready to Launch · Auto-Scored CBT"}
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">
               {selectedShiftOption
@@ -566,8 +873,13 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                 : `${exam} · ${year}`}
             </div>
             <div className="mt-0.5 text-xs text-[#141414]/65 dark:text-[#F4F3EF]/65 font-mono-num">
-              {subject === "All" ? "Physics + Chemistry + Maths" : subject} ·{" "}
-              {timed ? `${durationMinutes} min countdown` : "Untimed practice"}
+              {isSelectedAdvScan
+                ? `Page-wise scan booklet · ${selectedAdvPaper?.count ?? 0} pages`
+                : `${
+                    subject === "All" ? "Physics + Chemistry + Maths" : subject
+                  } · ${
+                    timed ? `${durationMinutes} min countdown` : "Untimed practice"
+                  }`}
             </div>
           </div>
 
@@ -584,15 +896,29 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
             transition={PIECE_MOTION.tight}
             className={`px-6 py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 ${
               isSelectedAvailable
-                ? "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
+                ? isSelectedAdvScan || isSelectedAdvPractice
+                  ? "bg-[#FFC21A] text-[#141414] shadow-[0_10px_28px_rgba(255,194,26,0.32)] hover:brightness-105 cursor-pointer"
+                  : "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
                 : "bg-black/10 dark:bg-white/10 text-[#141414]/45 dark:text-[#F4F3EF]/40 cursor-not-allowed"
             }`}
           >
             {isSelectedAvailable ? (
-              <>
-                <Play className="w-4 h-4 fill-current" />
-                <span>Start CBT Exam</span>
-              </>
+              isSelectedAdvScan ? (
+                <>
+                  <FileScan className="w-4 h-4" />
+                  <span>Open Scan Viewer</span>
+                </>
+              ) : isSelectedAdvPractice ? (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Start Practice Mode</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Start CBT Exam</span>
+                </>
+              )
             ) : (
               <>
                 <Lock className="w-4 h-4" />

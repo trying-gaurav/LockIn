@@ -200,6 +200,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   getAuthHeaders,
 }) => {
   const isGatedMode = config.paperSource === "r2-gated";
+  const isAdvPublicMode = config.paperSource === "r2-adv-public";
+  const isPracticeOnly = Boolean(config.practiceOnly);
 
   // Map gated public questions into uniform JeeQuestion view objects in memory only
   const safeQuestions = useMemo<JeeQuestion[]>(() => {
@@ -1185,6 +1187,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#00C4A7]/18 text-[#00C4A7]">
                   {gatedMeta?.free ? "Free Preview" : "Official Paper"}
                 </span>
+              ) : isAdvPublicMode ? (
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                    isPracticeOnly
+                      ? "bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]"
+                      : "bg-[#00C4A7]/18 text-[#00A88F] dark:text-[#00C4A7]"
+                  }`}
+                >
+                  {isPracticeOnly
+                    ? "Key pending · Practice Mode"
+                    : "Cropped · Auto-Graded"}
+                </span>
               ) : (
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#00C4A7]/18 text-[#00C4A7]">
                   {config.paperSource === "official-json"
@@ -1245,10 +1259,12 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               onClick={() => setShowSubmitModal(true)}
               whileTap={reducedMotion ? undefined : { scale: 0.96 }}
               transition={PIECE_MOTION.tight}
-              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[#00C4A7] text-[#141414] text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:brightness-105 transition cursor-pointer whitespace-nowrap"
+              className={`h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl text-[#141414] text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:brightness-105 transition cursor-pointer whitespace-nowrap ${
+                isPracticeOnly ? "bg-[#FFC21A]" : "bg-[#00C4A7]"
+              }`}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Submit Test</span>
+              <span>{isPracticeOnly ? "Finish Practice" : "Submit Test"}</span>
             </motion.button>
           </div>
         </div>
@@ -1553,7 +1569,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     src={currentQuestion.imageUrl}
                     alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     maxHeightClassName="max-h-[420px] sm:max-h-[480px]"
-                    hideAnswerBanner={true}
+                    hideAnswerBanner={!isAdvPublicMode}
                     cropBottomPx={currentQuestion.answerCropBottomPx ?? 0}
                     forceBottomMaskPct={maskImageFooter ? 12 : 0}
                   />
@@ -2054,14 +2070,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   <AlertTriangle className="w-5 h-5" />
                 )}
                 <h3 className="font-display text-xl font-bold text-[#141414] dark:text-[#F4F3EF]">
-                  {allQuestionsAnswered
+                  {isPracticeOnly
+                    ? `Finish ${config.exam} Practice?`
+                    : allQuestionsAnswered
                     ? `All Questions Done — Submit ${config.exam}?`
                     : `Submit ${config.exam} Test?`}
                 </h3>
               </div>
 
               <p className="mt-2 text-sm text-[#141414]/70 dark:text-[#F4F3EF]/70">
-                {allQuestionsAnswered
+                {isPracticeOnly
+                  ? "Answer key is pending for this paper. Auto-grading and scoring are disabled — finish to return to the paper selector."
+                  : allQuestionsAnswered
                   ? "Every question in this mock has been answered. Submit now to lock in your score and view your report."
                   : "Review your response summary before locking in your score."}
               </p>
@@ -2131,12 +2151,16 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     setShowSubmitModal(false);
                     onSubmitTest(responses, elapsedSeconds);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-[#00C4A7] text-[#141414] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  className={`px-5 py-2.5 rounded-xl text-[#141414] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                    isPracticeOnly ? "bg-[#FFC21A]" : "bg-[#00C4A7]"
+                  }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
                     {isSubmittingGated
                       ? "Grading…"
+                      : isPracticeOnly
+                      ? "Finish & Exit"
                       : "Confirm & View Report"}
                   </span>
                 </button>
