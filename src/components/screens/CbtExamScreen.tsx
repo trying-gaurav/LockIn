@@ -12,10 +12,12 @@ import {
   Eraser,
   Eye,
   EyeOff,
+  FileText,
   Flag,
   Grid,
   Infinity as InfinityIcon,
   Lightbulb,
+  ListChecks,
   Maximize2,
   Minimize2,
   Send,
@@ -156,6 +158,22 @@ function sanitizeActiveQuestionText(raw?: string): string {
     .filter((line) => !LEAKED_ANSWER_LINE_RE.test(line))
     .join("\n")
     .trim();
+}
+
+const SOLUTION_IMAGE_PATH_RE =
+  /(?:^|[/_-])(solutions?|sol|answer[-_]?keys?|ans[-_]?keys?|answers?)(?:[/_.-]|$)/i;
+
+function isSolutionImagePath(raw?: string): boolean {
+  if (!raw) return false;
+  try {
+    const u = raw.includes("?") ? raw.slice(raw.indexOf("?")) : raw;
+    const params = new URLSearchParams(u);
+    const f = params.get("f") || params.get("file") || "";
+    if (f && SOLUTION_IMAGE_PATH_RE.test(f)) return true;
+  } catch {
+    // Fallback to raw path check below
+  }
+  return SOLUTION_IMAGE_PATH_RE.test(raw);
 }
 
 interface PaletteEntry {
@@ -1331,124 +1349,170 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             transition={{ duration: 0.12, ease: "easeOut" }}
             className="glass-panel-strong rounded-[26px] p-5 sm:p-7 space-y-6"
           >
-              {/* Question Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-num text-sm font-bold px-3 py-1 rounded-lg bg-[#2E8BFF]/15 text-[#2E8BFF]">
-                    Q{currentLocalNumber} of {activeSubjectEntries.length}
+              {/* Question Header (clean ExamGOAL-style layout matching reference) */}
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
+                <div className="flex items-start gap-3 min-w-0">
+                  <span
+                    aria-label={`Question ${currentLocalNumber} of ${activeSubjectEntries.length}`}
+                    className="w-10 h-10 rounded-xl bg-[#2E8BFF] text-white font-mono-num text-sm font-bold flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(46,139,255,0.28)]"
+                  >
+                    {currentLocalNumber}
                   </span>
-                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/8 text-[#141414]/70 dark:text-[#F4F3EF]/70">
-                    {config.exam} {config.year} · {config.shift}
-                  </span>
-                  {currentQuestion.section && (
-                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]">
-                      {formatSectionLabel(currentQuestion.section)}
-                    </span>
-                  )}
-                  {currentQuestionSectionRule &&
-                    currentQuestionSectionRule.attempt <
-                      currentQuestionSectionRule.count && (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#FFC21A]/18 text-[#9A6B00] dark:text-[#FFC21A]">
-                        Attempt any {currentQuestionSectionRule.attempt} of{" "}
-                        {currentQuestionSectionRule.count}
+
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] text-[#141414]/80 dark:text-[#F4F3EF]/85">
+                        <FileText className="w-3 h-3 opacity-65 shrink-0" />
+                        <span className="truncate">
+                          {config.exam} {config.year} · {config.shift}
+                        </span>
                       </span>
-                    )}
-                  {currentQuestion.isDropped && (
-                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#00C4A7]/18 text-[#00C4A7]">
-                      Dropped by NTA · Bonus +{currentQuestion.marksCorrect}
-                    </span>
-                  )}
-                  <span className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
-                    {currentQuestion.kind === "single"
-                      ? "Single Choice MCQ"
-                      : currentQuestion.kind === "multi"
-                      ? "Multiple Correct (Select all that apply)"
-                      : "Numerical Value"}
-                  </span>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] text-[#141414]/80 dark:text-[#F4F3EF]/85">
+                        <ListChecks className="w-3 h-3 opacity-65 shrink-0" />
+                        <span>
+                          {currentQuestion.kind === "single"
+                            ? "MCQ Single Answer"
+                            : currentQuestion.kind === "multi"
+                            ? "Multiple Correct"
+                            : "Numerical Value"}
+                        </span>
+                      </span>
+                      {currentQuestion.section && (
+                        <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] text-[#141414]/70 dark:text-[#F4F3EF]/75">
+                          {formatSectionLabel(currentQuestion.section)}
+                        </span>
+                      )}
+                      {currentQuestionSectionRule &&
+                        currentQuestionSectionRule.attempt <
+                          currentQuestionSectionRule.count && (
+                          <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-[#FFC21A]/18 text-[#9A6B00] dark:text-[#FFC21A]">
+                            Attempt any {currentQuestionSectionRule.attempt} of{" "}
+                            {currentQuestionSectionRule.count}
+                          </span>
+                        )}
+                      {currentQuestion.isDropped && (
+                        <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-[#00C4A7]/18 text-[#00C4A7]">
+                          Dropped by NTA · Bonus +{currentQuestion.marksCorrect}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num font-bold">
+                      <span
+                        title="Time spent on this question"
+                        className="inline-flex items-center gap-1 text-[#141414]/65 dark:text-[#F4F3EF]/70 font-medium"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-[#2E8BFF]" />
+                        <span>
+                          {formatClock(questionSecondsMap[currentQuestion.id] ?? 0)}
+                        </span>
+                      </span>
+                      <span title="Marking scheme" className="inline-flex items-center gap-1">
+                        <span className="text-[#00A88F] dark:text-[#00C4A7]">
+                          +{currentQuestion.marksCorrect}
+                        </span>
+                        <span className="opacity-35">/</span>
+                        <span className="text-[#FF2A1F]">
+                          {currentQuestion.marksWrong}
+                        </span>
+                      </span>
+                      <span className="text-[11px] font-sans font-medium text-[#141414]/45 dark:text-[#F4F3EF]/45">
+                        {currentLocalNumber} of {activeSubjectEntries.length}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Per-question timer + marking scheme badge */}
-                  <span
-                    title="Time spent on this question"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 font-mono-num text-xs font-bold text-[#141414]/80 dark:text-[#F4F3EF]/85"
-                  >
-                    <Clock className="w-3.5 h-3.5 text-[#2E8BFF]" />
-                    <span>
-                      {formatClock(questionSecondsMap[currentQuestion.id] ?? 0)}
-                    </span>
-                  </span>
-
-                  <span
-                    title="Marking scheme"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 font-mono-num text-xs font-bold"
-                  >
-                    <span className="text-[#00A88F] dark:text-[#00C4A7]">
-                      +{currentQuestion.marksCorrect}
-                    </span>
-                    <span className="opacity-40">/</span>
-                    <span className="text-[#FF2A1F]">
-                      {currentQuestion.marksWrong}
-                    </span>
-                  </span>
-
-                  {currentQuestion.imageUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setMaskImageFooter((v) => !v)}
-                      title="Toggle bottom mask to cover printed answer lines during the active test (full image always shown in review)"
-                      aria-pressed={maskImageFooter}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        maskImageFooter
-                          ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#0B0B0C]"
-                          : "bg-black/6 dark:bg-white/10 text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:text-[#141414] dark:hover:text-[#F4F3EF]"
-                      }`}
-                    >
-                      {maskImageFooter ? (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" />
-                          <span>Footer Masked</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Mask Footer</span>
-                        </>
-                      )}
-                    </button>
-                  )}
+                <div className="flex items-center gap-1 shrink-0">
+                  {currentQuestion.imageUrl &&
+                    !isSolutionImagePath(currentQuestion.imageUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => setMaskImageFooter((v) => !v)}
+                        title={
+                          maskImageFooter
+                            ? "Footer masked (click to reveal)"
+                            : "Mask bottom footer line during active test"
+                        }
+                        aria-label={
+                          maskImageFooter
+                            ? "Show bottom of question image"
+                            : "Mask bottom of question image"
+                        }
+                        aria-pressed={maskImageFooter}
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                          maskImageFooter
+                            ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#0B0B0C]"
+                            : "text-[#141414]/60 dark:text-[#F4F3EF]/65 hover:bg-black/6 dark:hover:bg-white/10"
+                        }`}
+                      >
+                        {maskImageFooter ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
 
                   {!config.timed && !isGatedMode && currentQuestion.formulaHint && (
                     <button
                       type="button"
                       onClick={() => setShowHintCard((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFC21A]/20 text-[#946800] dark:text-[#FFC21A] text-xs font-semibold cursor-pointer"
+                      title={showHintCard ? "Hide Hint" : "Formula Hint"}
+                      aria-label={showHintCard ? "Hide Hint" : "Formula Hint"}
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                        showHintCard
+                          ? "bg-[#FFC21A] text-[#141414]"
+                          : "text-[#946800] dark:text-[#FFC21A] hover:bg-[#FFC21A]/15"
+                      }`}
                     >
-                      <Lightbulb className="w-3.5 h-3.5" />
-                      <span>{showHintCard ? "Hide Hint" : "Formula Hint"}</span>
+                      <Lightbulb className="w-4 h-4" />
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={() => onToggleBookmark(currentQuestion.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    title={isBookmarked ? "Saved to bookmarks" : "Save question"}
+                    aria-label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                       isBookmarked
-                        ? "bg-[#FFC21A] text-[#141414]"
-                        : "bg-black/6 dark:bg-white/10 text-[#141414]/70 dark:text-[#F4F3EF]/70"
+                        ? "bg-[#FFC21A]/20 text-[#946800] dark:text-[#FFC21A]"
+                        : "text-[#141414]/60 dark:text-[#F4F3EF]/65 hover:bg-black/6 dark:hover:bg-white/10"
                     }`}
                   >
                     {isBookmarked ? (
-                      <>
-                        <BookmarkCheck className="w-3.5 h-3.5" />
-                        <span>Saved</span>
-                      </>
+                      <BookmarkCheck className="w-4 h-4" />
                     ) : (
-                      <>
-                        <Bookmark className="w-3.5 h-3.5" />
-                        <span>Save</span>
-                      </>
+                      <Bookmark className="w-4 h-4" />
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateCurrentResponse({
+                        markedForReview: !currentResp.markedForReview,
+                      })
+                    }
+                    title={
+                      currentResp.markedForReview
+                        ? "Unmark for review"
+                        : "Mark for review"
+                    }
+                    aria-label={
+                      currentResp.markedForReview
+                        ? "Unmark for review"
+                        : "Mark for review"
+                    }
+                    aria-pressed={currentResp.markedForReview}
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                      currentResp.markedForReview
+                        ? "bg-[#7C5CFF]/18 text-[#7C5CFF]"
+                        : "text-[#141414]/60 dark:text-[#F4F3EF]/65 hover:bg-black/6 dark:hover:bg-white/10"
+                    }`}
+                  >
+                    <Flag className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -1456,18 +1520,25 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               {/* Question Statement (text mode, stripped of any leaked answer lines during active test) */}
               {!isGatedMode &&
                 sanitizeActiveQuestionText(currentQuestion.prompt) && (
-                  <p className="text-base sm:text-lg font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed whitespace-pre-line">
-                    {sanitizeActiveQuestionText(currentQuestion.prompt)}
-                  </p>
+                  <div className="rounded-2xl border border-black/8 dark:border-white/10 bg-white dark:bg-white/[0.03] px-5 py-4 sm:px-6 sm:py-5">
+                    <p className="text-base sm:text-[17px] font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed whitespace-pre-line">
+                      {sanitizeActiveQuestionText(currentQuestion.prompt)}
+                    </p>
+                  </div>
                 )}
 
-              {/* Question Image (watermarked & answer-banner guarded during active test only; full image restored in review) */}
+              {/* Question Image (watermarked, capped height against full-page scans, solution paths blocked, full image restored in review) */}
               {currentQuestion.imageUrl &&
-                (isGatedMode ? (
+                (isSolutionImagePath(currentQuestion.imageUrl) ? (
+                  <div className="rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.03] px-5 py-6 text-center text-xs sm:text-sm font-medium text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                    Question image unavailable (solution/answer sheet hidden during active test).
+                  </div>
+                ) : isGatedMode ? (
                   <ProtectedQuestionImage
                     src={currentQuestion.imageUrl}
                     alt={`Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     watermarkText={userWatermark}
+                    maxHeightClassName="max-h-[420px] sm:max-h-[480px]"
                     hideAnswerBanner={true}
                     cropBottomPx={
                       currentQuestion.answerCropBottomPx ??
@@ -1481,6 +1552,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   <ProtectedQuestionImage
                     src={currentQuestion.imageUrl}
                     alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
+                    maxHeightClassName="max-h-[420px] sm:max-h-[480px]"
                     hideAnswerBanner={true}
                     cropBottomPx={currentQuestion.answerCropBottomPx ?? 0}
                     forceBottomMaskPct={maskImageFooter ? 12 : 0}
@@ -1649,51 +1721,100 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     </button>
                   </div>
                 </div>
-              ) : isGatedMode ? (
-                <div className="space-y-2.5">
-                  <div className="text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
-                    {currentQuestion.kind === "multi"
-                      ? "Select one or more options:"
-                      : "Select your answer:"}
-                  </div>
-                  {Array.isArray(currentQuestion.options) &&
-                  currentQuestion.options.length > 0 ? (
-                    <div
-                      className={
-                        currentQuestion.options.some(isImageOptionValue)
-                          ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
-                          : "space-y-2.5"
-                      }
-                    >
-                      {currentQuestion.options.map((opt, idx) => {
+              ) : isGatedMode ? (() => {
+                const rawOptions = Array.isArray(currentQuestion.options)
+                  ? currentQuestion.options
+                  : [];
+                const hasRealOptions = rawOptions.some(
+                  (opt) => typeof opt === "string" && opt.trim().length > 0
+                );
+                const anyOptionIsImage =
+                  hasRealOptions && rawOptions.some(isImageOptionValue);
+
+                if (!hasRealOptions) {
+                  // Empty opts: render clean 2x2 A/B/C/D selectable option cards (no blank boxes)
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                        {currentQuestion.kind === "multi"
+                          ? "Select one or more answers:"
+                          : "Select your answer:"}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {["A", "B", "C", "D"].map((letter, idx) => {
+                          const selected = currentResp.selectedIndices.includes(idx);
+                          return (
+                            <motion.button
+                              key={letter}
+                              type="button"
+                              onClick={() => toggleOption(idx)}
+                              aria-pressed={selected}
+                              whileTap={reducedMotion ? undefined : { scale: 0.985 }}
+                              transition={PIECE_MOTION.tight}
+                              className={`w-full min-h-[58px] px-4 py-3.5 rounded-2xl text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+                                selected
+                                  ? "bg-[#2E8BFF]/[0.08] dark:bg-[#2E8BFF]/15 border-2 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-[0_4px_16px_rgba(46,139,255,0.14)]"
+                                  : "bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/50"
+                              }`}
+                            >
+                              <span
+                                className={`w-9 h-9 rounded-full flex items-center justify-center font-mono-num text-sm font-bold shrink-0 transition-colors ${
+                                  selected
+                                    ? "bg-[#2E8BFF] text-white"
+                                    : "bg-black/[0.06] dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]"
+                                }`}
+                              >
+                                {letter}
+                              </span>
+                              <span className="text-[15px] font-medium">
+                                Option {letter}
+                              </span>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                      {currentQuestion.kind === "multi"
+                        ? "Select one or more options:"
+                        : "Select your answer:"}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {rawOptions.map((opt, idx) => {
                         const letter = String.fromCharCode(65 + idx);
                         const selected = currentResp.selectedIndices.includes(idx);
-                        const anyOptionIsImage = currentQuestion.options!.some(
-                          isImageOptionValue
-                        );
                         const optIsImage =
                           isImageOptionValue(opt) ||
                           (anyOptionIsImage && !opt.trim());
+                        const cleanText = optIsImage
+                          ? ""
+                          : sanitizeActiveQuestionText(opt);
                         return (
                           <motion.button
                             key={`${currentQuestion.id}-opt-${idx}`}
                             type="button"
                             onClick={() => toggleOption(idx)}
+                            aria-pressed={selected}
                             whileTap={reducedMotion ? undefined : { scale: 0.985 }}
                             transition={PIECE_MOTION.tight}
-                            className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left flex ${
+                            className={`w-full min-h-[58px] px-4 py-3.5 rounded-2xl text-left flex ${
                               optIsImage ? "items-start" : "items-center"
-                            } gap-3 transition-all cursor-pointer ${
+                            } gap-3.5 transition-all cursor-pointer ${
                               selected
-                                ? "bg-[#2E8BFF]/14 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-[0_6px_20px_rgba(46,139,255,0.18)]"
-                                : "bg-white/60 dark:bg-white/4 border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55 hover:bg-white/80 dark:hover:bg-white/8"
+                                ? "bg-[#2E8BFF]/[0.08] dark:bg-[#2E8BFF]/15 border-2 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-[0_4px_16px_rgba(46,139,255,0.14)]"
+                                : "bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/50"
                             }`}
                           >
                             <span
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center font-mono-num text-sm font-bold shrink-0 ${
+                              className={`w-9 h-9 rounded-full flex items-center justify-center font-mono-num text-sm font-bold shrink-0 transition-colors ${
                                 selected
                                   ? "bg-[#2E8BFF] text-white"
-                                  : "bg-black/8 dark:bg-white/12"
+                                  : "bg-black/[0.06] dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]"
                               }`}
                             >
                               {letter}
@@ -1708,66 +1829,47 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                                 />
                               </div>
                             ) : (
-                              <span className="text-sm sm:text-base font-medium leading-snug">
-                                {sanitizeActiveQuestionText(opt)}
+                              <span className="text-[15px] font-medium leading-snug">
+                                {cleanText || `Option ${letter}`}
                               </span>
                             )}
                           </motion.button>
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {["A", "B", "C", "D"].map((letter, idx) => {
-                        const selected = currentResp.selectedIndices.includes(idx);
-                        return (
-                          <motion.button
-                            key={letter}
-                            type="button"
-                            onClick={() => toggleOption(idx)}
-                            whileTap={reducedMotion ? undefined : { scale: 0.96 }}
-                            transition={PIECE_MOTION.tight}
-                            className={`h-12 rounded-2xl border font-mono-num text-base font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                              selected
-                                ? "bg-[#2E8BFF] border-[#2E8BFF] text-white shadow-[0_8px_20px_rgba(46,139,255,0.28)]"
-                                : "bg-white/65 dark:bg-white/6 border-black/12 dark:border-white/15 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55"
-                            }`}
-                          >
-                            <span>{letter}</span>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-2.5">
+                  </div>
+                );
+              })() : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(currentQuestion.options ?? []).map((opt, idx) => {
+                    const letter = String.fromCharCode(65 + idx);
                     const selected = currentResp.selectedIndices.includes(idx);
+                    const cleanText = sanitizeActiveQuestionText(opt);
                     return (
                       <motion.button
-                        key={opt}
+                        key={`${currentQuestion.id}-txt-${idx}`}
                         type="button"
                         onClick={() => toggleOption(idx)}
-                        whileTap={reducedMotion ? undefined : { scale: 0.99 }}
+                        aria-pressed={selected}
+                        whileTap={reducedMotion ? undefined : { scale: 0.985 }}
                         transition={PIECE_MOTION.tight}
-                        className={`w-full p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+                        className={`w-full min-h-[58px] px-4 py-3.5 rounded-2xl text-left flex items-center gap-3.5 transition-all cursor-pointer ${
                           selected
-                            ? "bg-[#2E8BFF]/15 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
-                            : "bg-white/60 dark:bg-white/4 border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-black/25 dark:hover:border-white/25"
+                            ? "bg-[#2E8BFF]/[0.08] dark:bg-[#2E8BFF]/15 border-2 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-[0_4px_16px_rgba(46,139,255,0.14)]"
+                            : "bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/50"
                         }`}
                       >
                         <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono-num text-xs font-bold shrink-0 ${
+                          className={`w-9 h-9 rounded-full flex items-center justify-center font-mono-num text-sm font-bold shrink-0 transition-colors ${
                             selected
                               ? "bg-[#2E8BFF] text-white"
-                              : "bg-black/8 dark:bg-white/12"
+                              : "bg-black/[0.06] dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]"
                           }`}
                         >
-                          {String.fromCharCode(65 + idx)}
+                          {letter}
                         </span>
-                        <span className="text-sm sm:text-base font-medium">
-                          {sanitizeActiveQuestionText(opt)}
+                        <span className="text-[15px] font-medium leading-snug">
+                          {cleanText || `Option ${letter}`}
                         </span>
                       </motion.button>
                     );

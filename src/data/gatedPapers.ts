@@ -628,14 +628,16 @@ export function mapSubjectPayloadToQuestions(
         : Array.isArray(q.options) && q.options.length > 0
         ? q.options
         : [];
-    const resolvedOptions =
-      rawOptList.length > 0
-        ? rawOptList.map((opt) => {
-            const val = typeof opt === "string" ? opt.trim() : "";
-            if (!val) return "";
-            return isImageOptionValue(val) ? resolveGatedImageUrl(paperId, val) : val;
-          })
-        : undefined;
+    const hasAnyNonEmptyOpt = rawOptList.some(
+      (opt) => typeof opt === "string" && opt.trim().length > 0
+    );
+    const resolvedOptions = hasAnyNonEmptyOpt
+      ? rawOptList.map((opt) => {
+          const val = typeof opt === "string" ? opt.trim() : "";
+          if (!val) return "";
+          return isImageOptionValue(val) ? resolveGatedImageUrl(paperId, val) : val;
+        })
+      : undefined;
     const resolvedStem = resolveGatedImageUrl(paperId, rawStemOrImg);
     const dropped =
       Boolean(q.isDropped) ||
