@@ -1737,7 +1737,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     </button>
                   </div>
                 </div>
-              ) : isGatedMode ? (() => {
+              ) : (() => {
                 const rawOptions = Array.isArray(currentQuestion.options)
                   ? currentQuestion.options
                   : [];
@@ -1748,7 +1748,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   hasRealOptions && rawOptions.some(isImageOptionValue);
 
                 if (!hasRealOptions) {
-                  // Empty opts: render clean 2x2 A/B/C/D selectable option cards (no blank boxes)
+                  // Options are inside the cropped image (or empty): render selectable 2x2 A/B/C/D buttons
                   return (
                     <div className="space-y-2.5">
                       <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
@@ -1761,10 +1761,11 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                           const selected = currentResp.selectedIndices.includes(idx);
                           return (
                             <motion.button
-                              key={letter}
+                              key={`${currentQuestion.id}-opt-btn-${letter}`}
                               type="button"
                               onClick={() => toggleOption(idx)}
                               aria-pressed={selected}
+                              aria-label={`Select Option ${letter}`}
                               whileTap={reducedMotion ? undefined : { scale: 0.985 }}
                               transition={PIECE_MOTION.tight}
                               className={`w-full min-h-[58px] px-4 py-3.5 rounded-2xl text-left flex items-center gap-3.5 transition-all cursor-pointer ${
@@ -1840,7 +1841,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                                 <ProtectedQuestionImage
                                   src={opt}
                                   alt={`Option ${letter}`}
-                                  getAuthHeaders={getAuthHeaders}
+                                  getAuthHeaders={isGatedMode ? getAuthHeaders : undefined}
                                   className="p-2 rounded-xl"
                                 />
                               </div>
@@ -1855,43 +1856,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     </div>
                   </div>
                 );
-              })() : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {(currentQuestion.options ?? []).map((opt, idx) => {
-                    const letter = String.fromCharCode(65 + idx);
-                    const selected = currentResp.selectedIndices.includes(idx);
-                    const cleanText = sanitizeActiveQuestionText(opt);
-                    return (
-                      <motion.button
-                        key={`${currentQuestion.id}-txt-${idx}`}
-                        type="button"
-                        onClick={() => toggleOption(idx)}
-                        aria-pressed={selected}
-                        whileTap={reducedMotion ? undefined : { scale: 0.985 }}
-                        transition={PIECE_MOTION.tight}
-                        className={`w-full min-h-[58px] px-4 py-3.5 rounded-2xl text-left flex items-center gap-3.5 transition-all cursor-pointer ${
-                          selected
-                            ? "bg-[#2E8BFF]/[0.08] dark:bg-[#2E8BFF]/15 border-2 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-[0_4px_16px_rgba(46,139,255,0.14)]"
-                            : "bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/50"
-                        }`}
-                      >
-                        <span
-                          className={`w-9 h-9 rounded-full flex items-center justify-center font-mono-num text-sm font-bold shrink-0 transition-colors ${
-                            selected
-                              ? "bg-[#2E8BFF] text-white"
-                              : "bg-black/[0.06] dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]"
-                          }`}
-                        >
-                          {letter}
-                        </span>
-                        <span className="text-[15px] font-medium leading-snug">
-                          {cleanText || `Option ${letter}`}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              )}
+              })()}
 
               {/* Desktop Bottom NTA CBT Control Bar */}
               <div className="hidden lg:flex pt-4 border-t border-black/8 dark:border-white/10 flex-wrap items-center justify-between gap-2.5">
