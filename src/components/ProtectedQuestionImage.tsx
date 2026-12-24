@@ -8,6 +8,7 @@ interface ProtectedQuestionImageProps {
   watermarkText?: string;
   className?: string;
   maxHeightClassName?: string;
+  hideAnswerBanner?: boolean;
   getAuthHeaders?: () => Promise<GatedAuthHeadersInput>;
 }
 
@@ -255,12 +256,115 @@ export function prefetchProtectedImages(
  * When `src` points to `/api/paper-image`, reads from the in-memory LRU blob
  * cache synchronously (0ms switch) and deduplicates authenticated fetches.
  */
+/**
+ * Conservatively detects a printed tinted/shaded footer strip (e.g. a colored
+ * "Correct Answer:" banner) at the very bottom of a question image, separated
+ * from the white question body above by a clean near-white horizontal gap.
+ * Returns the bottom height percentage (0 if none detected) so clean white
+ * question/diagram images are never clipped.
+ */
+function detectTintedBottomBannerPct(img: HTMLImageElement): number {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h || w < 120 || h < 80) return 0;
+
+  const sampleW = Math.min(240, w);
+  const scale = sampleW / w;
+  const sampleH = Math.max(40, Math.round(h * scale));
+
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = sampleW;
+    canvas.height = sampleH;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return 0;
+    ctx.drawImage(img, 0, 0, sampleW, sampleH);
+    const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+
+    const isWhitePixel = (idx: number) =>
+      data[idx] >= 246 && data[idx + 1] >= 246 && data[idx + 2] >= 246;
+    const isTintedBannerPixel = (idx: number) => {
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      // Exclude pure white and very dark text/lines; match soft green/blue/amber/grey banner fills
+      const isDark = maxC < 110;
+      if (isDark) return false;
+      const isColoredFill = maxC - minC >= 12 && minC >= 130 && maxC <= 253;
+      const isGrayFill = minC >= 180 && maxC <= 238 && maxC - minC < 12;
+      return isColoredFill || isGrayFill;
+    };
+
+    const rowStats = (y: number) => {
+      let whiteCount = 0;
+      let tintedCount = 0;
+      const base = y * sampleW * 4;
+      for (let x = 0; x < sampleW; x++) {
+        const i = base + x * 4;
+        if (isWhitePixel(i)) whiteCount += 1;
+        else if (isTintedBannerPixel(i)) tintedCount += 1;
+      }
+      return {
+        whiteRatio: whiteCount / sampleW,
+        tintedRatio: tintedCount / sampleW,
+      };
+    };
+
+    const maxScanRows = Math.floor(sampleH * 0.18);
+    const minBannerRows = Math.max(6, Math.floor(sampleH * 0.035));
+
+    // Allow up to a few white padding rows at the very bottom edge
+    let y = sampleH - 1;
+    let bottomPad = 0;
+    while (y >= sampleH - 8 && bottomPad < 6) {
+      const s = rowStats(y);
+      if (s.whiteRatio > 0.94) {
+        y -= 1;
+        bottomPad += 1;
+      } else {
+        break;
+      }
+    }
+
+    let bannerTop = -1;
+    let tintedRows = 0;
+    for (; y >= sampleH - maxScanRows; y--) {
+      const s = rowStats(y);
+      if (s.tintedRatio >= 0.72) {
+        tintedRows += 1;
+        bannerTop = y;
+      } else if (tintedRows > 0 && s.whiteRatio >= 0.9) {
+        // Clean white gap found directly above the tinted footer banner
+        break;
+      } else if (tintedRows === 0) {
+        return 0;
+      }
+    }
+
+    if (bannerTop === -1 || tintedRows < minBannerRows) return 0;
+
+    // Confirm a white gap row exists immediately above bannerTop
+    const gapY = bannerTop - 1;
+    if (gapY < 0 || rowStats(gapY).whiteRatio < 0.88) return 0;
+
+    const coveredPxFromBottom = sampleH - bannerTop + 1;
+    const pct = (coveredPxFromBottom / sampleH) * 100;
+    if (pct <= 0 || pct > 18) return 0;
+    return pct;
+  } catch {
+    return 0;
+  }
+}
+
 export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   src,
   alt,
   watermarkText,
   className = "",
   maxHeightClassName = "",
+  hideAnswerBanner = false,
   getAuthHeaders,
 }) => {
   const safeWatermark = (watermarkText || "").trim();
@@ -271,8 +375,10 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [maskedBottomPct, setMaskedBottomPct] = useState(0);
 
   useEffect(() => {
+    setMaskedBottomPct(0);
     const trimmed = (src || "").trim();
     if (!trimmed) {
       setResolvedSrc("");
@@ -335,20 +441,37 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
       }}
     >
       {resolvedSrc && !errorMessage ? (
-        <img
-          src={resolvedSrc}
-          alt={alt}
-          decoding="async"
-          draggable={false}
-          onError={() => {
-            if (src) markMissingUrl(src.trim());
-            setResolvedSrc("");
-            setErrorMessage("Image unavailable");
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-          onDragStart={(e) => e.preventDefault()}
-          className={`block mx-auto max-w-full h-auto ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
-        />
+        <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
+          <img
+            src={resolvedSrc}
+            alt={alt}
+            decoding="async"
+            draggable={false}
+            onLoad={(e) => {
+              if (!hideAnswerBanner) {
+                setMaskedBottomPct(0);
+                return;
+              }
+              setMaskedBottomPct(detectTintedBottomBannerPct(e.currentTarget));
+            }}
+            onError={() => {
+              if (src) markMissingUrl(src.trim());
+              setResolvedSrc("");
+              setMaskedBottomPct(0);
+              setErrorMessage("Image unavailable");
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            className={`block mx-auto max-w-full h-auto ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
+          />
+          {hideAnswerBanner && maskedBottomPct > 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 bg-white"
+              style={{ height: `${maskedBottomPct}%` }}
+            />
+          )}
+        </div>
       ) : errorMessage ? (
         <div className="w-full min-h-[5.5rem] py-5 rounded-lg bg-slate-100 text-slate-500 text-xs sm:text-sm flex flex-col items-center justify-center gap-2 px-4 text-center">
           <ImageOff className="w-5 h-5 text-slate-400" aria-hidden="true" />

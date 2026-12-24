@@ -88,6 +88,10 @@ Q_HEADER_RE = re.compile(
 )
 Q_TYPE_RE = re.compile(r"Question\s*Type\s*:\s*([A-Za-z]+)", re.IGNORECASE)
 TCS_META_TAIL_RE = re.compile(r"Correct\s*Marks\s*:\s*\d+\s*Wrong\s*Marks\s*:\s*\d+", re.IGNORECASE)
+ANSWER_BANNER_RE = re.compile(
+    r"^\s*(?:correct\s+answer|official\s+answer|answer\s*key|ans(?:wer)?)\s*[:\-–=]",
+    re.IGNORECASE,
+)
 ADV_Q_RE = re.compile(r"^\s*Q\.?\s*(\d{1,2})\s*[\.\):]", re.IGNORECASE)
 SUBJ_HEADER_RE = re.compile(
     r"\b(Mathematics|Physics|Chemistry)\s*(?:Section\s*[AB]|Part)?\b",
@@ -297,6 +301,15 @@ def extract_tcs_ion_questions(
             rect = page.rect
             y0 = max(rect.y0, start_y if p_idx == start_page else rect.y0 + 30)
             y1 = min(rect.y1 - 22, end_y if p_idx == end_page else rect.y1 - 22)
+            if y1 <= y0 + 8:
+                continue
+            # Stop crop above any printed "Correct Answer:" / "Answer Key:" footer line
+            for blk in page.get_text("blocks"):
+                by0, by1 = blk[1], blk[3]
+                if by0 >= y0 + 24 and by0 < y1:
+                    btxt = (blk[4] or "").strip()
+                    if any(ANSWER_BANNER_RE.match(ln) for ln in btxt.splitlines()):
+                        y1 = min(y1, by0 - 4)
             if y1 <= y0 + 8:
                 continue
             clip = fitz.Rect(rect.x0 + 18, y0, rect.x1 - 18, y1)

@@ -26,7 +26,6 @@ import {
   SubjectName,
   TestConfig,
 } from "../../data/jeeTypes";
-import { FlipCard } from "../swiftpieces/FlipCard";
 import { PIECE_MOTION } from "../swiftpieces/motion";
 import {
   ProtectedQuestionImage,
@@ -145,6 +144,18 @@ function sanitizeNumericInput(raw: string): string {
   return (isNegative ? "-" : "") + cleaned;
 }
 
+const LEAKED_ANSWER_LINE_RE =
+  /^\s*(?:correct\s+answer|official\s+answer|answer(?:\s*key)?|ans\.?|solution|explanation)\s*[:\-–=].*$/i;
+
+function sanitizeActiveQuestionText(raw?: string): string {
+  if (!raw) return "";
+  return raw
+    .split(/\r?\n/)
+    .filter((line) => !LEAKED_ANSWER_LINE_RE.test(line))
+    .join("\n")
+    .trim();
+}
+
 interface PaletteEntry {
   question: JeeQuestion;
   globalIndex: number;
@@ -252,6 +263,10 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   );
 
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [questionSecondsMap, setQuestionSecondsMap] = useState<
+    Record<string, number>
+  >({});
+  const activeStripRef = useRef<HTMLDivElement | null>(null);
   const totalAllowedSeconds = (config?.durationMinutes ?? 60) * 60;
   const remainingSeconds = Math.max(0, totalAllowedSeconds - elapsedSeconds);
 
@@ -288,13 +303,38 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     });
   }, [currentQuestion]);
 
-  // Countdown / Elapsed Clock
+  // Countdown / Elapsed Clock + per-question timer
+  const activeQIdRef = useRef<string | undefined>(undefined);
+  activeQIdRef.current = currentQuestion?.id;
   useEffect(() => {
     const id = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
+      const qid = activeQIdRef.current;
+      if (qid) {
+        setQuestionSecondsMap((prev) => ({
+          ...prev,
+          [qid]: (prev[qid] ?? 0) + 1,
+        }));
+      }
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Auto-scroll active chip into view in top horizontal question strip
+  useEffect(() => {
+    const strip = activeStripRef.current;
+    if (!strip || !currentQuestion?.id) return;
+    const safeId =
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape(currentQuestion.id)
+        : currentQuestion.id.replace(/["\\]/g, "\\$&");
+    const btn = strip.querySelector<HTMLButtonElement>(
+      `[data-strip-qid="${safeId}"]`
+    );
+    if (btn && typeof btn.scrollIntoView === "function") {
+      btn.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest", inline: "center" });
+    }
+  }, [currentQuestion?.id, reducedMotion]);
 
   // Sync fullscreen state with browser changes (e.g. Esc key)
   useEffect(() => {
@@ -1201,12 +1241,41 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
             <div className="flex items-center gap-2 text-xs font-semibold text-[#141414]/65 dark:text-[#F4F3EF]/65">
               <span>{currentQuestion.chapter}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-num">
-                +{currentQuestion.marksCorrect} / {currentQuestion.marksWrong}
-              </span>
             </div>
           </div>
+
+          {/* Top Horizontal Question Strip (synced with active subject Section A & B palette) */}
+          {activeSubjectEntries.length > 1 && (
+            <div
+              ref={activeStripRef}
+              aria-label={`${currentSubjectLabel} question strip`}
+              className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+            >
+              {activeSubjectEntries.map((entry) => {
+                const status = getPaletteStatus(responses[entry.question.id]);
+                const isCurrent = entry.globalIndex === currentIndex;
+                return (
+                  <button
+                    key={entry.question.id}
+                    type="button"
+                    data-strip-qid={entry.question.id}
+                    onClick={() => setCurrentIndex(entry.globalIndex)}
+                    aria-label={`Jump to question ${entry.localNumber}`}
+                    aria-current={isCurrent ? "true" : undefined}
+                    className={`h-8 min-w-[2.1rem] px-2 rounded-lg font-mono-num text-xs font-bold border shrink-0 transition-transform cursor-pointer ${paletteDotClass(
+                      status
+                    )} ${
+                      isCurrent
+                        ? "ring-2 ring-offset-1 ring-[#2E8BFF] dark:ring-offset-black scale-105"
+                        : "opacity-85 hover:opacity-100"
+                    }`}
+                  >
+                    {entry.localNumber}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Question Card (mounts immediately without exit blocking so cached images switch at 0ms) */}
           <motion.div
@@ -1249,8 +1318,32 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {!config.timed && !isGatedMode && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Per-question timer + marking scheme badge */}
+                  <span
+                    title="Time spent on this question"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 font-mono-num text-xs font-bold text-[#141414]/80 dark:text-[#F4F3EF]/85"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-[#2E8BFF]" />
+                    <span>
+                      {formatClock(questionSecondsMap[currentQuestion.id] ?? 0)}
+                    </span>
+                  </span>
+
+                  <span
+                    title="Marking scheme"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 font-mono-num text-xs font-bold"
+                  >
+                    <span className="text-[#00A88F] dark:text-[#00C4A7]">
+                      +{currentQuestion.marksCorrect}
+                    </span>
+                    <span className="opacity-40">/</span>
+                    <span className="text-[#FF2A1F]">
+                      {currentQuestion.marksWrong}
+                    </span>
+                  </span>
+
+                  {!config.timed && !isGatedMode && currentQuestion.formulaHint && (
                     <button
                       type="button"
                       onClick={() => setShowHintCard((v) => !v)}
@@ -1285,60 +1378,49 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 </div>
               </div>
 
-              {/* Question Statement (text mode) */}
-              {!isGatedMode && currentQuestion.prompt && (
-                <p className="text-base sm:text-lg font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed">
-                  {currentQuestion.prompt}
-                </p>
-              )}
+              {/* Question Statement (text mode, stripped of any leaked answer lines during active test) */}
+              {!isGatedMode &&
+                sanitizeActiveQuestionText(currentQuestion.prompt) && (
+                  <p className="text-base sm:text-lg font-medium text-[#141414] dark:text-[#F4F3EF] leading-relaxed whitespace-pre-line">
+                    {sanitizeActiveQuestionText(currentQuestion.prompt)}
+                  </p>
+                )}
 
-              {/* Question Image (watermarked & protected in gated R2 mode) */}
+              {/* Question Image (watermarked & answer-banner masked during active test only) */}
               {currentQuestion.imageUrl &&
                 (isGatedMode ? (
                   <ProtectedQuestionImage
                     src={currentQuestion.imageUrl}
-                    alt={`Question ${currentIndex + 1} (${currentQuestion.subject})`}
+                    alt={`Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     watermarkText={userWatermark}
+                    hideAnswerBanner={true}
                     getAuthHeaders={getAuthHeaders}
                   />
                 ) : (
-                  <div className="w-full rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3">
-                    <img
-                      src={currentQuestion.imageUrl}
-                      alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
-                      className="block mx-auto max-w-full h-auto object-contain rounded-lg"
-                    />
-                  </div>
+                  <ProtectedQuestionImage
+                    src={currentQuestion.imageUrl}
+                    alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
+                    hideAnswerBanner={true}
+                  />
                 ))}
 
-              {/* Optional Untimed Formula Hint FlipCard */}
-              {showHintCard && !config.timed && (
-                <FlipCard
-                  showHintPill={false}
-                  reducedMotion={reducedMotion}
-                  className="w-full h-[132px]"
-                  front={
-                    <div className="w-full h-full bg-[#FFC21A] text-[#141414] p-5 flex flex-col justify-center">
-                      <div className="text-[11px] font-bold uppercase tracking-wider opacity-75">
-                        Formula Hint · {currentQuestion.formulaHintTitle}
-                      </div>
-                      <div className="mt-1 font-mono-num text-sm font-semibold">
-                        {currentQuestion.formulaHint}
-                      </div>
+              {/* Optional Untimed Formula Hint (no solution/answer shown until submission or review mode) */}
+              {showHintCard &&
+                !config.timed &&
+                !isGatedMode &&
+                currentQuestion.formulaHint && (
+                  <div className="w-full rounded-2xl bg-[#FFC21A] text-[#141414] p-4 sm:p-5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                      Formula Hint
+                      {currentQuestion.formulaHintTitle
+                        ? ` · ${currentQuestion.formulaHintTitle}`
+                        : ""}
                     </div>
-                  }
-                  back={
-                    <div className="w-full h-full bg-[#2E8BFF] text-white p-5 flex flex-col justify-center">
-                      <div className="text-[11px] font-bold uppercase tracking-wider opacity-80">
-                        Quick Solution Preview
-                      </div>
-                      <div className="mt-1 text-sm font-medium">
-                        {currentQuestion.solution}
-                      </div>
+                    <div className="mt-1 font-mono-num text-sm font-semibold">
+                      {sanitizeActiveQuestionText(currentQuestion.formulaHint)}
                     </div>
-                  }
-                />
-              )}
+                  </div>
+                )}
 
               {/* Answer Input Area */}
               {currentQuestion.kind === "numeric" ? (
@@ -1544,7 +1626,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                               </div>
                             ) : (
                               <span className="text-sm sm:text-base font-medium leading-snug">
-                                {opt}
+                                {sanitizeActiveQuestionText(opt)}
                               </span>
                             )}
                           </motion.button>
@@ -1602,7 +1684,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                           {String.fromCharCode(65 + idx)}
                         </span>
                         <span className="text-sm sm:text-base font-medium">
-                          {opt}
+                          {sanitizeActiveQuestionText(opt)}
                         </span>
                       </motion.button>
                     );
