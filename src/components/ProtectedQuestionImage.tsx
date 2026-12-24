@@ -9,6 +9,8 @@ interface ProtectedQuestionImageProps {
   className?: string;
   maxHeightClassName?: string;
   hideAnswerBanner?: boolean;
+  cropBottomPx?: number;
+  forceBottomMaskPct?: number;
   getAuthHeaders?: () => Promise<GatedAuthHeadersInput>;
 }
 
@@ -365,6 +367,8 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   className = "",
   maxHeightClassName = "",
   hideAnswerBanner = false,
+  cropBottomPx = 0,
+  forceBottomMaskPct = 0,
   getAuthHeaders,
 }) => {
   const safeWatermark = (watermarkText || "").trim();
@@ -375,10 +379,12 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [maskedBottomPct, setMaskedBottomPct] = useState(0);
+  const [autoMaskedPct, setAutoMaskedPct] = useState(0);
+  const [naturalHeight, setNaturalHeight] = useState(0);
 
   useEffect(() => {
-    setMaskedBottomPct(0);
+    setAutoMaskedPct(0);
+    setNaturalHeight(0);
     const trimmed = (src || "").trim();
     if (!trimmed) {
       setResolvedSrc("");
@@ -440,39 +446,55 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
         WebkitTouchCallout: "none",
       }}
     >
-      {resolvedSrc && !errorMessage ? (
-        <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
-          <img
-            src={resolvedSrc}
-            alt={alt}
-            decoding="async"
-            draggable={false}
-            onLoad={(e) => {
-              if (!hideAnswerBanner) {
-                setMaskedBottomPct(0);
-                return;
-              }
-              setMaskedBottomPct(detectTintedBottomBannerPct(e.currentTarget));
-            }}
-            onError={() => {
-              if (src) markMissingUrl(src.trim());
-              setResolvedSrc("");
-              setMaskedBottomPct(0);
-              setErrorMessage("Image unavailable");
-            }}
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-            className={`block mx-auto max-w-full h-auto ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
-          />
-          {hideAnswerBanner && maskedBottomPct > 0 && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 bg-white"
-              style={{ height: `${maskedBottomPct}%` }}
+      {resolvedSrc && !errorMessage ? (() => {
+        const explicitCropPct =
+          cropBottomPx > 0 && naturalHeight > 0
+            ? Math.min(35, (cropBottomPx / naturalHeight) * 100)
+            : 0;
+        const manualMaskPct =
+          forceBottomMaskPct > 0 ? Math.min(30, forceBottomMaskPct) : 0;
+        const activeMaskPct = Math.max(
+          explicitCropPct,
+          manualMaskPct,
+          hideAnswerBanner ? autoMaskedPct : 0
+        );
+        return (
+          <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
+            <img
+              src={resolvedSrc}
+              alt={alt}
+              decoding="async"
+              draggable={false}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                setNaturalHeight(el.naturalHeight || 0);
+                if (!hideAnswerBanner) {
+                  setAutoMaskedPct(0);
+                  return;
+                }
+                setAutoMaskedPct(detectTintedBottomBannerPct(el));
+              }}
+              onError={() => {
+                if (src) markMissingUrl(src.trim());
+                setResolvedSrc("");
+                setAutoMaskedPct(0);
+                setNaturalHeight(0);
+                setErrorMessage("Image unavailable");
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+              className={`block mx-auto max-w-full h-auto ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
             />
-          )}
-        </div>
-      ) : errorMessage ? (
+            {activeMaskPct > 0 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 bg-white border-t border-slate-200/80"
+                style={{ height: `${activeMaskPct}%` }}
+              />
+            )}
+          </div>
+        );
+      })() : errorMessage ? (
         <div className="w-full min-h-[5.5rem] py-5 rounded-lg bg-slate-100 text-slate-500 text-xs sm:text-sm flex flex-col items-center justify-center gap-2 px-4 text-center">
           <ImageOff className="w-5 h-5 text-slate-400" aria-hidden="true" />
           <span className="font-medium">{alt ? `${alt} unavailable` : errorMessage}</span>

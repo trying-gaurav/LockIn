@@ -10,6 +10,8 @@ import {
   Clock,
   Delete,
   Eraser,
+  Eye,
+  EyeOff,
   Flag,
   Grid,
   Infinity as InfinityIcon,
@@ -219,6 +221,9 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         marksCorrect: gq.marksCorrect,
         marksWrong: gq.marksWrong,
         ...(gq.isDropped ? { isDropped: true } : {}),
+        ...(typeof (gq.answerCropBottomPx ?? gatedMeta?.answerCropBottomPx) === "number"
+          ? { answerCropBottomPx: gq.answerCropBottomPx ?? gatedMeta?.answerCropBottomPx }
+          : {}),
         imageUrl: gq.stem || gq.img,
         prompt: "",
         options: gq.type === "num" ? undefined : rawOpts,
@@ -229,7 +234,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       });
     }
     return Array.isArray(questions) ? questions : [];
-  }, [isGatedMode, gatedQuestions, questions, config.exam, config.year, config.shift]);
+  }, [isGatedMode, gatedQuestions, gatedMeta?.answerCropBottomPx, questions, config.exam, config.year, config.shift]);
 
   const safeBookmarkedIds = Array.isArray(bookmarkedIds) ? bookmarkedIds : [];
   const metaQuestionCount =
@@ -273,6 +278,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const [showPaletteMobile, setShowPaletteMobile] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showHintCard, setShowHintCard] = useState(false);
+  const [maskImageFooter, setMaskImageFooter] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [sectionBLockNotice, setSectionBLockNotice] = useState<string | null>(
     null
@@ -916,7 +922,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-sm font-bold text-[#141414] dark:text-[#F4F3EF] truncate">
-            {currentSubjectLabel} Palette
+            Question Map · {currentSubjectLabel}
           </h3>
           <p className="text-[11px] font-medium text-[#141414]/55 dark:text-[#F4F3EF]/55">
             {subjectAnsweredTotal} of {activeSubjectEntries.length} answered in{" "}
@@ -934,6 +940,34 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
           </button>
         )}
       </div>
+
+      {/* Subject Breakdown Switcher inside Question Map */}
+      {subjectSummaryList.length > 1 && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {subjectSummaryList.map((item) => {
+            const active = item.subject === currentSubjectLabel;
+            const shortName =
+              item.subject === "Mathematics" ? "Maths" : item.subject;
+            return (
+              <button
+                key={item.subject}
+                type="button"
+                onClick={() => jumpToSubject(item.subject)}
+                className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border transition-colors cursor-pointer text-center ${
+                  active
+                    ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#0B0B0C] border-transparent"
+                    : "bg-black/4 dark:bg-white/5 border-black/8 dark:border-white/10 text-[#141414]/75 dark:text-[#F4F3EF]/75 hover:border-black/20 dark:hover:border-white/25"
+                }`}
+              >
+                <div className="truncate">{shortName}</div>
+                <div className="font-mono-num opacity-75">
+                  {item.answered}/{item.total}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* NTA Status Legend (per-subject counts) */}
       <div className="grid grid-cols-2 gap-2 text-[11px] font-medium text-[#141414]/75 dark:text-[#F4F3EF]/75">
@@ -1245,7 +1279,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
           </div>
 
           {/* Top Horizontal Question Strip (synced with active subject Section A & B palette) */}
-          {activeSubjectEntries.length > 1 && (
+          {activeSubjectEntries.length >= 1 && (
             <div
               ref={activeStripRef}
               aria-label={`${currentSubjectLabel} question strip`}
@@ -1254,13 +1288,25 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               {activeSubjectEntries.map((entry) => {
                 const status = getPaletteStatus(responses[entry.question.id]);
                 const isCurrent = entry.globalIndex === currentIndex;
+                const statusLabel = isCurrent
+                  ? "Current"
+                  : status === "answered"
+                  ? "Answered"
+                  : status === "answered-marked"
+                  ? "Answered & Marked"
+                  : status === "marked"
+                  ? "Marked"
+                  : status === "not-answered"
+                  ? "Visited (Not Answered)"
+                  : "Not Visited";
                 return (
                   <button
                     key={entry.question.id}
                     type="button"
                     data-strip-qid={entry.question.id}
                     onClick={() => setCurrentIndex(entry.globalIndex)}
-                    aria-label={`Jump to question ${entry.localNumber}`}
+                    title={`Q${entry.localNumber} · ${statusLabel}`}
+                    aria-label={`Jump to question ${entry.localNumber} (${statusLabel})`}
                     aria-current={isCurrent ? "true" : undefined}
                     className={`h-8 min-w-[2.1rem] px-2 rounded-lg font-mono-num text-xs font-bold border shrink-0 transition-transform cursor-pointer ${paletteDotClass(
                       status
@@ -1289,7 +1335,10 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono-num text-sm font-bold px-3 py-1 rounded-lg bg-[#2E8BFF]/15 text-[#2E8BFF]">
-                    Question {currentLocalNumber} of {activeSubjectEntries.length}
+                    Q{currentLocalNumber} of {activeSubjectEntries.length}
+                  </span>
+                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/8 text-[#141414]/70 dark:text-[#F4F3EF]/70">
+                    {config.exam} {config.year} · {config.shift}
                   </span>
                   {currentQuestion.section && (
                     <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/10 text-[#141414] dark:text-[#F4F3EF]">
@@ -1343,6 +1392,32 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     </span>
                   </span>
 
+                  {currentQuestion.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setMaskImageFooter((v) => !v)}
+                      title="Toggle bottom mask to cover printed answer lines during the active test (full image always shown in review)"
+                      aria-pressed={maskImageFooter}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        maskImageFooter
+                          ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#0B0B0C]"
+                          : "bg-black/6 dark:bg-white/10 text-[#141414]/70 dark:text-[#F4F3EF]/70 hover:text-[#141414] dark:hover:text-[#F4F3EF]"
+                      }`}
+                    >
+                      {maskImageFooter ? (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5" />
+                          <span>Footer Masked</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Mask Footer</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
                   {!config.timed && !isGatedMode && currentQuestion.formulaHint && (
                     <button
                       type="button"
@@ -1386,7 +1461,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   </p>
                 )}
 
-              {/* Question Image (watermarked & answer-banner masked during active test only) */}
+              {/* Question Image (watermarked & answer-banner guarded during active test only; full image restored in review) */}
               {currentQuestion.imageUrl &&
                 (isGatedMode ? (
                   <ProtectedQuestionImage
@@ -1394,6 +1469,12 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     alt={`Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     watermarkText={userWatermark}
                     hideAnswerBanner={true}
+                    cropBottomPx={
+                      currentQuestion.answerCropBottomPx ??
+                      gatedMeta?.answerCropBottomPx ??
+                      0
+                    }
+                    forceBottomMaskPct={maskImageFooter ? 12 : 0}
                     getAuthHeaders={getAuthHeaders}
                   />
                 ) : (
@@ -1401,6 +1482,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     src={currentQuestion.imageUrl}
                     alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     hideAnswerBanner={true}
+                    cropBottomPx={currentQuestion.answerCropBottomPx ?? 0}
+                    forceBottomMaskPct={maskImageFooter ? 12 : 0}
                   />
                 ))}
 

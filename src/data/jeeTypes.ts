@@ -38,6 +38,7 @@ export interface JeeQuestion {
   marksWrong: number;
   partialMarksPerCorrect?: number;
   isDropped?: boolean;
+  answerCropBottomPx?: number;
   officialSource?: string;
   imageUrl?: string;
   optionImages?: (string | null)[];

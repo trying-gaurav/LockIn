@@ -43,6 +43,7 @@ export interface GatedPaperMeta {
   questionCount: number;
   free: boolean;
   dropped?: GatedDroppedSpec;
+  answerCropBottomPx?: number;
   isSample?: boolean;
   title?: string;
 }
@@ -65,6 +66,7 @@ export interface GatedQuestionPublic {
   marksCorrect: number;
   marksWrong: number;
   isDropped?: boolean;
+  answerCropBottomPx?: number;
 }
 
 export interface GatedSubjectPayload {
@@ -80,6 +82,7 @@ export interface GatedSubjectPayload {
     options?: string[];
     chapter?: string;
     isDropped?: boolean;
+    answerCropBottomPx?: number;
   }>;
 }
 
@@ -387,6 +390,9 @@ export function normalizeGatedPaperMeta(
     ...(obj.dropped !== undefined && obj.dropped !== null
       ? { dropped: obj.dropped as GatedDroppedSpec }
       : {}),
+    ...(Number.isFinite(Number(obj.answerCropBottomPx)) && Number(obj.answerCropBottomPx) > 0
+      ? { answerCropBottomPx: Math.min(400, Math.round(Number(obj.answerCropBottomPx))) }
+      : {}),
     ...(obj.isSample === true ? { isSample: true } : {}),
     ...(typeof obj.title === "string" && obj.title.trim()
       ? { title: obj.title.trim() }
@@ -634,6 +640,12 @@ export function mapSubjectPayloadToQuestions(
     const dropped =
       Boolean(q.isDropped) ||
       isDroppedInGatedMeta(meta, canonicalSubject, q.n, q.paperN);
+    const cropBottom =
+      typeof q.answerCropBottomPx === "number" && q.answerCropBottomPx > 0
+        ? Math.min(400, Math.round(q.answerCropBottomPx))
+        : typeof meta.answerCropBottomPx === "number" && meta.answerCropBottomPx > 0
+        ? Math.min(400, Math.round(meta.answerCropBottomPx))
+        : undefined;
     return {
       id: buildGatedQuestionKey(canonicalSubject, q.n),
       n: q.n,
@@ -648,6 +660,7 @@ export function mapSubjectPayloadToQuestions(
       marksCorrect: rule.correct,
       marksWrong: rule.wrong,
       ...(dropped ? { isDropped: true } : {}),
+      ...(cropBottom !== undefined ? { answerCropBottomPx: cropBottom } : {}),
     };
   });
 }

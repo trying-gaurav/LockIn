@@ -45,6 +45,7 @@ export interface PaperMeta {
   questionCount: number;
   free: boolean;
   dropped?: PaperDroppedSpec;
+  answerCropBottomPx?: number;
   isSample?: boolean;
   title?: string;
 }
@@ -62,6 +63,7 @@ export interface PaperQuestionRaw {
   chapter?: string;
   numericTolerance?: number;
   isDropped?: boolean;
+  answerCropBottomPx?: number;
 }
 
 export interface PaperQuestionPublic {
@@ -75,6 +77,7 @@ export interface PaperQuestionPublic {
   options?: string[];
   chapter?: string;
   isDropped?: boolean;
+  answerCropBottomPx?: number;
 }
 
 export interface PaperSubjectFileRaw {
@@ -443,6 +446,10 @@ export function normalizePaperMeta(
     meta.totalPrinted = Math.round(rawTotalPrinted);
   }
   if (dropped !== undefined) meta.dropped = dropped;
+  const rawCropBottom = Number(raw.answerCropBottomPx);
+  if (Number.isFinite(rawCropBottom) && rawCropBottom > 0) {
+    meta.answerCropBottomPx = Math.min(400, Math.round(rawCropBottom));
+  }
   if (raw.isSample === true) meta.isSample = true;
   if (typeof raw.title === "string" && raw.title.trim()) meta.title = raw.title.trim();
 
@@ -802,6 +809,10 @@ function normalizeRawQuestion(
   if (chapter) normalized.chapter = chapter;
   if (numericTolerance !== undefined) normalized.numericTolerance = numericTolerance;
   if (isDropped) normalized.isDropped = true;
+  const rawCropBottom = Number(item.answerCropBottomPx);
+  if (Number.isFinite(rawCropBottom) && rawCropBottom > 0) {
+    normalized.answerCropBottomPx = Math.min(400, Math.round(rawCropBottom));
+  }
   return normalized;
 }
 
@@ -952,6 +963,9 @@ export function stripAnswersFromSubject(
       isQuestionDroppedByMeta(meta, normalized.subject, q.n, q.paperN)
     ) {
       pub.isDropped = true;
+    }
+    if (typeof q.answerCropBottomPx === "number" && q.answerCropBottomPx > 0) {
+      pub.answerCropBottomPx = q.answerCropBottomPx;
     }
     return pub;
   });
