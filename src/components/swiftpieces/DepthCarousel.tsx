@@ -85,7 +85,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
       isProgrammaticScrollRef.current = false;
       unlockTimerRef.current = null;
     }, 450);
-  }, [selectedIndex, reducedMotion]);
+  }, [selectedIndex, safeItems.length, reducedMotion]);
 
   useEffect(() => {
     return () => {

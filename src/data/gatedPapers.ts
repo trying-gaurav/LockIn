@@ -172,33 +172,70 @@ function deriveClientSlugLabels(id: string): { date: string; shift: string } {
 }
 
 function parseManifestArray(raw: unknown): PublicManifestPaper[] {
-  const data = raw as { papers?: unknown };
-  if (!Array.isArray(data?.papers)) return [];
-  const valid: PublicManifestPaper[] = [];
-  for (const item of data.papers) {
-    if (!item || typeof item !== "object") continue;
-    const p = item as Partial<PublicManifestPaper>;
-    const id = normalizeGatedPaperId(p.id);
+  let rawList: unknown[] = [];
+  if (Array.isArray(raw)) {
+    rawList = raw;
+  } else if (raw && typeof raw === "object") {
+    const data = raw as Record<string, unknown>;
+    if (Array.isArray(data.papers)) rawList = data.papers;
+    else if (Array.isArray(data.items)) rawList = data.items;
+    else if (Array.isArray(data.entries)) rawList = data.entries;
+    else {
+      if (Array.isArray(data.main)) rawList.push(...data.main);
+      if (Array.isArray(data.advanced)) rawList.push(...data.advanced);
+    }
+  }
+  if (rawList.length === 0) return [];
+  const validById = new Map<string, PublicManifestPaper>();
+  for (const item of rawList) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const p = item as Record<string, unknown>;
+    const rawId =
+      typeof p.id === "string"
+        ? p.id
+        : typeof p.path === "string"
+        ? p.path
+        : typeof p.key === "string"
+        ? p.key
+        : "";
+    const id = normalizeGatedPaperId(rawId.replace(/\/meta\.json$/i, ""));
     if (!id) continue;
     const idYearMatch = id.match(/\/(\d{4})\//);
     const idYear = idYearMatch ? Number(idYearMatch[1]) : NaN;
-    const year =
-      typeof p.year === "number" && Number.isFinite(p.year)
+    const parsedYear =
+      typeof p.year === "number"
         ? p.year
-        : Number.isInteger(idYear)
+        : typeof p.year === "string" && p.year.trim()
+        ? Number(p.year)
+        : NaN;
+    const year =
+      Number.isInteger(parsedYear) && parsedYear >= 2010 && parsedYear <= 2030
+        ? parsedYear
+        : Number.isInteger(idYear) && idYear >= 2010 && idYear <= 2030
         ? idYear
         : NaN;
     if (!Number.isInteger(year)) continue;
     const fallback = deriveClientSlugLabels(id);
     const date = typeof p.date === "string" && p.date.trim() ? p.date.trim() : fallback.date;
     const shift = typeof p.shift === "string" && p.shift.trim() ? p.shift.trim() : fallback.shift;
+    const rawExam = String(p.exam ?? "").trim().toLowerCase();
     const exam: ExamType =
-      p.exam === "JEE Advanced" || p.exam === "JEE Main"
-        ? p.exam
+      rawExam === "jee advanced" || rawExam === "advanced" || rawExam === "adv"
+        ? "JEE Advanced"
+        : rawExam === "jee main" || rawExam === "main"
+        ? "JEE Main"
         : id.startsWith("advanced/")
         ? "JEE Advanced"
         : "JEE Main";
-    valid.push({
+    const qCountNum =
+      typeof p.questionCount === "number"
+        ? p.questionCount
+        : typeof p.totalPrinted === "number"
+        ? p.totalPrinted
+        : NaN;
+    const toAttemptNum =
+      typeof p.toAttempt === "number" ? p.toAttempt : NaN;
+    validById.set(id, {
       id,
       exam,
       year,
@@ -206,15 +243,11 @@ function parseManifestArray(raw: unknown): PublicManifestPaper[] {
       shift,
       free: Boolean(p.free),
       available: p.available === true,
-      ...(typeof p.questionCount === "number" && Number.isFinite(p.questionCount)
-        ? { questionCount: Math.round(p.questionCount) }
-        : {}),
-      ...(typeof p.toAttempt === "number" && Number.isFinite(p.toAttempt)
-        ? { toAttempt: Math.round(p.toAttempt) }
-        : {}),
+      ...(Number.isFinite(qCountNum) ? { questionCount: Math.round(qCountNum) } : {}),
+      ...(Number.isFinite(toAttemptNum) ? { toAttempt: Math.round(toAttemptNum) } : {}),
     });
   }
-  return valid;
+  return Array.from(validById.values());
 }
 
 export function normalizeGatedPaperMeta(
@@ -429,7 +462,9 @@ export async function loadPublicManifest(
       const list = parseManifestArray(await res.json()).sort(
         (a, b) => b.year - a.year || a.id.localeCompare(b.id)
       );
-      manifestCache = list;
+      if (list.length > 0) {
+        manifestCache = list;
+      }
       return list;
     })
     .catch(() => [])

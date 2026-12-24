@@ -99,13 +99,19 @@ export interface R2ListedObject {
 
 export interface R2ListResult {
   objects: R2ListedObject[];
+  delimitedPrefixes?: string[];
   truncated: boolean;
   cursor?: string;
 }
 
 export interface R2BucketLike {
   get(key: string): Promise<R2ObjectLike | null>;
-  list?(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<R2ListResult>;
+  list?(options?: {
+    prefix?: string;
+    cursor?: string;
+    limit?: number;
+    delimiter?: string;
+  }): Promise<R2ListResult>;
 }
 
 export interface KVNamespaceLike {

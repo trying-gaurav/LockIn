@@ -7,7 +7,7 @@ import {
   Lock,
   Play,
 } from "lucide-react";
-import { buildPaperId } from "../../data/jeeData";
+import { JEE_YEARS, buildPaperId } from "../../data/jeeData";
 import {
   PublicManifestPaper,
   loadPublicManifest,
@@ -58,8 +58,8 @@ function manifestPaperToSlot(
 ): ShiftOption {
   const code =
     exam === "JEE Advanced"
-      ? paper.shift
-      : `${paper.date} · ${paper.shift}`;
+      ? paper.shift || paper.date || paper.id
+      : [paper.date, paper.shift].filter(Boolean).join(" · ") || paper.id;
   return {
     code,
     paperId: paper.id || buildPaperId(exam, paper.year, code),
@@ -68,9 +68,11 @@ function manifestPaperToSlot(
         ? paper.date
           ? `${paper.date} ${paper.year}`
           : `May ${paper.year}`
-        : `${paper.date} ${paper.year}`,
+        : paper.date
+        ? `${paper.date} ${paper.year}`
+        : String(paper.year),
     sessionLabel: deriveSessionLabel(exam, paper.date, paper.shift),
-    shiftLabel: paper.shift,
+    shiftLabel: paper.shift || (exam === "JEE Advanced" ? "Paper" : "Main"),
     available: paper.available === true,
     free: paper.free === true,
     paperIdOverride: paper.available ? paper.id : undefined,
@@ -109,6 +111,33 @@ function getSlotSortKey(opt: ShiftOption): [number, number, number, number] {
   const sm = `${opt.shiftLabel} ${opt.code}`.match(/(?:shift|paper|set)\s*(\d+)/i);
   const shiftNum = sm ? Number(sm[1]) : 99;
   return [sessRank, mon, day, shiftNum];
+}
+
+function buildYearShiftOptions(
+  examManifest: PublicManifestPaper[],
+  exam: ExamType,
+  year: number
+): ShiftOption[] {
+  const yearPapers = examManifest.filter((p) => p.year === year);
+  if (yearPapers.length === 0) return [];
+  const seenCodes = new Set<string>();
+  const list: ShiftOption[] = [];
+  for (const paper of yearPapers) {
+    const slot = manifestPaperToSlot(paper, exam);
+    const uniqueCode = seenCodes.has(slot.code)
+      ? `${slot.code} (${paper.id})`
+      : slot.code;
+    seenCodes.add(uniqueCode);
+    list.push(uniqueCode === slot.code ? slot : { ...slot, code: uniqueCode });
+  }
+  return list.sort((a, b) => {
+    const ka = getSlotSortKey(a);
+    const kb = getSlotSortKey(b);
+    for (let i = 0; i < ka.length; i++) {
+      if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    }
+    return a.code.localeCompare(b.code);
+  });
 }
 
 export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
@@ -173,44 +202,39 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 
   const isManifestEmpty = manifestLoaded && examManifest.length === 0;
 
+  const preferredYear = useMemo<number>(() => {
+    const firstAvail = examManifest.find((p) => p.available);
+    if (firstAvail) return firstAvail.year;
+    if (examManifest.length > 0) return examManifest[0].year;
+    return 2026;
+  }, [examManifest]);
+
   const yearsList = useMemo<number[]>(() => {
     const distinct = Array.from(new Set(examManifest.map((p) => p.year))).sort(
       (a, b) => b - a
     );
-    return distinct.length > 0 ? distinct : [2026];
+    if (distinct.length === 0) {
+      // No papers reachable yet: keep all 2026–2010 years browsable as "Coming soon"
+      return JEE_YEARS;
+    }
+    // Keep 2026 visible as a "Coming soon" card only if no 2026 papers exist, without hiding available years
+    if (!distinct.includes(2026)) {
+      return [2026, ...distinct];
+    }
+    return distinct;
   }, [examManifest]);
 
-  // Keep selected year within manifest years
+  // Keep selected year within available years; fall back to latest year that actually has papers
   useEffect(() => {
     if (!yearsList.includes(year)) {
-      setYear(yearsList[0]);
+      setYear(yearsList.includes(preferredYear) ? preferredYear : yearsList[0]);
     }
-  }, [yearsList, year]);
+  }, [yearsList, year, preferredYear]);
 
-  const shiftOptions: ShiftOption[] = useMemo(() => {
-    const yearPapers = examManifest.filter((p) => p.year === year);
-    if (yearPapers.length === 0) {
-      return [];
-    }
-    const seenCodes = new Set<string>();
-    const list: ShiftOption[] = [];
-    for (const paper of yearPapers) {
-      const slot = manifestPaperToSlot(paper, exam);
-      const uniqueCode = seenCodes.has(slot.code)
-        ? `${slot.code} (${paper.id})`
-        : slot.code;
-      seenCodes.add(uniqueCode);
-      list.push(uniqueCode === slot.code ? slot : { ...slot, code: uniqueCode });
-    }
-    return list.sort((a, b) => {
-      const ka = getSlotSortKey(a);
-      const kb = getSlotSortKey(b);
-      for (let i = 0; i < ka.length; i++) {
-        if (ka[i] !== kb[i]) return ka[i] - kb[i];
-      }
-      return a.code.localeCompare(b.code);
-    });
-  }, [examManifest, exam, year]);
+  const shiftOptions: ShiftOption[] = useMemo(
+    () => buildYearShiftOptions(examManifest, exam, year),
+    [examManifest, exam, year]
+  );
 
   // Keep selected shift valid when year or manifest changes
   useEffect(() => {
@@ -243,17 +267,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     const y = Number(newYearStr);
     if (!Number.isFinite(y)) return;
     setYear(y);
-    const nextSlots = examManifest
-      .filter((p) => p.year === y)
-      .map((p) => manifestPaperToSlot(p, exam))
-      .sort((a, b) => {
-        const ka = getSlotSortKey(a);
-        const kb = getSlotSortKey(b);
-        for (let i = 0; i < ka.length; i++) {
-          if (ka[i] !== kb[i]) return ka[i] - kb[i];
-        }
-        return a.code.localeCompare(b.code);
-      });
+    const nextSlots = buildYearShiftOptions(examManifest, exam, y);
     const firstAvail = nextSlots.find((o) => o.available);
     setShift(firstAvail?.code ?? nextSlots[0]?.code ?? "");
   };
