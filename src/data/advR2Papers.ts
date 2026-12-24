@@ -192,6 +192,48 @@ function mapSubjectCodeToName(code?: string, block?: number): SubjectName {
   return "Physics";
 }
 
+/**
+ * In the official JEE Advanced 2022–2026 booklets, sections are ordered
+ * Mathematics (block 0) -> Physics (block 1) -> Chemistry (block 2).
+ * Currently adv_index.json tags block 0/1/2 sequentially as phy/chem/math.
+ * Only remap when that exact sequential mismatch signature is detected so
+ * that if adv_index.json is later corrected upstream, we do not double-rotate.
+ */
+function hasMpcBlockSwap(paper: AdvIndexPaper): boolean {
+  if (paper.mode !== "cropped" || paper.year < 2022) return false;
+  const blockLabels = new Map<number, Set<string>>();
+  for (const item of paper.items) {
+    if (typeof item.block !== "number") continue;
+    const label = String(item.subject ?? "").trim().toLowerCase();
+    if (!label) continue;
+    const set = blockLabels.get(item.block) ?? new Set<string>();
+    set.add(label);
+    blockLabels.set(item.block, set);
+  }
+  const hasSingleLabel = (b: number, expected: string) => {
+    const set = blockLabels.get(b);
+    return Boolean(set && set.size === 1 && set.has(expected));
+  };
+  return (
+    hasSingleLabel(0, "phy") &&
+    hasSingleLabel(1, "chem") &&
+    hasSingleLabel(2, "math")
+  );
+}
+
+export function resolveAdvItemSubject(
+  paper: AdvIndexPaper,
+  item: AdvIndexItem,
+  mpcSwap = hasMpcBlockSwap(paper)
+): SubjectName {
+  if (mpcSwap && typeof item.block === "number") {
+    if (item.block === 0) return "Mathematics";
+    if (item.block === 1) return "Physics";
+    if (item.block === 2) return "Chemistry";
+  }
+  return mapSubjectCodeToName(item.subject, item.block);
+}
+
 function subjectRank(subject: SubjectName): number {
   if (subject === "Physics") return 0;
   if (subject === "Chemistry") return 1;
@@ -294,10 +336,11 @@ export function mapAdvPaperToQuestions(
 ): JeeQuestion[] {
   const hasKey = hasAdvAnswerKey(paper);
   const shiftLabel = `Paper ${paper.paperNumber}`;
+  const mpcSwap = hasMpcBlockSwap(paper);
 
   const sortedItems = [...paper.items].sort((a, b) => {
-    const sa = subjectRank(mapSubjectCodeToName(a.subject, a.block));
-    const sb = subjectRank(mapSubjectCodeToName(b.subject, b.block));
+    const sa = subjectRank(resolveAdvItemSubject(paper, a, mpcSwap));
+    const sb = subjectRank(resolveAdvItemSubject(paper, b, mpcSwap));
     if (sa !== sb) return sa - sb;
     const qa = a.q ?? a.page;
     const qb = b.q ?? b.page;
@@ -311,11 +354,13 @@ export function mapAdvPaperToQuestions(
 
   for (let i = 0; i < sortedItems.length; i++) {
     const item = sortedItems[i];
-    const subject = mapSubjectCodeToName(item.subject, item.block);
+    const subject = resolveAdvItemSubject(paper, item, mpcSwap);
     if (subjectFilter !== "All" && subject !== subjectFilter) continue;
 
     const qNum = item.q ?? i + 1;
-    const baseId = `adv-${paper.paper}-${(item.subject || subject.slice(0, 3)).toLowerCase()}-q${qNum}`;
+    const shortSubj =
+      subject === "Physics" ? "phy" : subject === "Chemistry" ? "chem" : "math";
+    const baseId = `adv-${paper.paper}-${shortSubj}-q${qNum}`;
     const id = seenIds.has(baseId) ? `${baseId}-${i}` : baseId;
     seenIds.add(id);
 
