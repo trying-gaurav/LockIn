@@ -156,6 +156,7 @@ export interface TestConfig {
   paperSource?: "official-json" | "sample-bank" | "custom-verified" | "r2-gated";
   gatedPaperId?: string;
   totalPrinted?: number;
+  toAttempt?: number;
   markingLabel?: string;
   paperMode?: PaperMode | null;
   keyStatus?: PaperKeyStatus | null;

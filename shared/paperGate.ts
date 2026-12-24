@@ -23,7 +23,13 @@ export type PaperSectionsMap = Partial<
   Record<"phy" | "chem" | "math", Record<string, PaperSectionRule>>
 >;
 
+export type PaperDroppedSpec =
+  | Array<string | number | { subject?: string; n?: number; paperN?: number }>
+  | Partial<Record<"phy" | "chem" | "math", Array<string | number>>>
+  | number;
+
 export interface PaperMeta {
+  id?: string;
   exam: "JEE Main" | "JEE Advanced";
   year: number;
   date: string;
@@ -38,6 +44,7 @@ export interface PaperMeta {
   sections: string[] | PaperSectionsMap;
   questionCount: number;
   free: boolean;
+  dropped?: PaperDroppedSpec;
   isSample?: boolean;
   title?: string;
 }
@@ -67,6 +74,7 @@ export interface PaperQuestionPublic {
   img: string;
   options?: string[];
   chapter?: string;
+  isDropped?: boolean;
 }
 
 export interface PaperSubjectFileRaw {
@@ -119,8 +127,15 @@ export interface ParsedMarkingRule {
   wrong: number;
 }
 
+export function normalizePaperId(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim().replace(/\/+$/, "");
+  if (!PAPER_ID_REGEX.test(cleaned)) return null;
+  return cleaned;
+}
+
 export function isValidPaperId(id: unknown): id is string {
-  return typeof id === "string" && PAPER_ID_REGEX.test(id);
+  return normalizePaperId(id) !== null;
 }
 
 export function isValidPaperPart(part: unknown): part is PaperPart {
@@ -153,7 +168,8 @@ export function sanitizeWebpFileParam(raw: unknown): string | null {
 }
 
 export function buildR2Key(id: string, part: PaperPart): string {
-  return `${id}/${part}.json`;
+  const cleanId = id.trim().replace(/\/+$/, "");
+  return `${cleanId}/${part}.json`;
 }
 
 export function subjectToPartKey(subject: string): "phy" | "chem" | "math" {
@@ -197,6 +213,291 @@ export function getSectionRuleForMeta(
     return null;
   }
   return { count: Math.max(0, Math.round(rule.count)), attempt: Math.max(0, Math.round(rule.attempt)) };
+}
+
+function deriveDateShiftFromSlug(id: string): { date: string; shift: string } {
+  const slug = id.split("/").pop() || "";
+  const advMatch = slug.match(/^paper[-_]?(\d+)$/i);
+  if (advMatch) {
+    return { date: "", shift: `Paper ${advMatch[1]}` };
+  }
+  const shiftMatch = slug.match(/(?:^|-)s(\d+)$/i);
+  const shift = shiftMatch ? `Shift ${shiftMatch[1]}` : "";
+  const datePart = shiftMatch ? slug.slice(0, shiftMatch.index) : slug;
+  const dateTokens = datePart
+    .split("-")
+    .filter(Boolean)
+    .map((tok) => (/^[a-z]+$/i.test(tok) ? tok[0].toUpperCase() + tok.slice(1).toLowerCase() : tok));
+  return { date: dateTokens.join(" "), shift };
+}
+
+function normalizeMarkingString(
+  rawVal: unknown,
+  fallback: string
+): string {
+  if (typeof rawVal === "string" && rawVal.trim()) {
+    return rawVal.trim();
+  }
+  if (isPlainRecord(rawVal)) {
+    const corr = rawVal.correct ?? rawVal.pos ?? rawVal.plus;
+    const wrong = rawVal.wrong ?? rawVal.neg ?? rawVal.minus;
+    if (typeof corr === "number" && Number.isFinite(corr)) {
+      const wNum = typeof wrong === "number" && Number.isFinite(wrong) ? wrong : 0;
+      const wStr = wNum > 0 ? `-${wNum}` : String(wNum);
+      return `+${corr}/${wStr}`;
+    }
+  }
+  return fallback;
+}
+
+function normalizePaperSections(raw: unknown): string[] | PaperSectionsMap {
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+      .map((s) => s.trim());
+  }
+  if (!isPlainRecord(raw)) {
+    return [];
+  }
+  const map: PaperSectionsMap = {};
+  for (const [rawSubjKey, rawSubjVal] of Object.entries(raw)) {
+    if (!isPlainRecord(rawSubjVal)) continue;
+    const sLow = rawSubjKey.trim().toLowerCase();
+    let partKey: "phy" | "chem" | "math" | null = null;
+    if (sLow === "phy" || sLow === "physics" || sLow.startsWith("phys")) partKey = "phy";
+    else if (sLow === "chem" || sLow === "chemistry" || sLow.startsWith("chem")) partKey = "chem";
+    else if (sLow === "math" || sLow === "maths" || sLow === "mathematics" || sLow.startsWith("math")) partKey = "math";
+    if (!partKey) continue;
+
+    const secMap: Record<string, PaperSectionRule> = {};
+    for (const [rawSecKey, rawRule] of Object.entries(rawSubjVal)) {
+      if (!isPlainRecord(rawRule)) continue;
+      const secCode = normalizeSectionCode(rawSecKey);
+      const rawCount = Number(rawRule.count);
+      const rawAttempt = Number(rawRule.attempt);
+      const count = Number.isFinite(rawCount) && rawCount >= 0 ? Math.round(rawCount) : 0;
+      const attempt =
+        Number.isFinite(rawAttempt) && rawAttempt >= 0
+          ? Math.round(rawAttempt)
+          : count;
+      secMap[secCode] = { count, attempt };
+    }
+    if (Object.keys(secMap).length > 0) {
+      map[partKey] = secMap;
+    }
+  }
+  return Object.keys(map).length > 0 ? map : [];
+}
+
+function normalizeDroppedSpec(raw: unknown): PaperDroppedSpec | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
+    return Math.round(raw);
+  }
+  if (Array.isArray(raw)) {
+    const cleaned: Array<string | number | { subject?: string; n?: number; paperN?: number }> = [];
+    for (const entry of raw) {
+      if (typeof entry === "number" && Number.isFinite(entry) && entry > 0) {
+        cleaned.push(Math.round(entry));
+      } else if (typeof entry === "string" && entry.trim()) {
+        cleaned.push(entry.trim());
+      } else if (isPlainRecord(entry)) {
+        const subj = typeof entry.subject === "string" ? entry.subject.trim() : undefined;
+        const nNum = Number(entry.n);
+        const pnNum = Number(entry.paperN ?? entry.paper_n);
+        const item: { subject?: string; n?: number; paperN?: number } = {};
+        if (subj) item.subject = subj;
+        if (Number.isFinite(nNum) && nNum > 0) item.n = Math.round(nNum);
+        if (Number.isFinite(pnNum) && pnNum > 0) item.paperN = Math.round(pnNum);
+        if (item.n !== undefined || item.paperN !== undefined) {
+          cleaned.push(item);
+        }
+      }
+    }
+    return cleaned;
+  }
+  if (isPlainRecord(raw)) {
+    const out: Partial<Record<"phy" | "chem" | "math", Array<string | number>>> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!Array.isArray(v)) continue;
+      const pk = subjectToPartKey(k);
+      const list = v
+        .map((x) => {
+          if (typeof x === "number" && Number.isFinite(x) && x > 0) return Math.round(x);
+          if (typeof x === "string" && x.trim()) return x.trim();
+          return null;
+        })
+        .filter((x): x is string | number => x !== null);
+      out[pk] = list;
+    }
+    return out;
+  }
+  return undefined;
+}
+
+/**
+ * Safely normalizes a paper's `meta.json` object against the R2 `main/` schema
+ * with resilient fallbacks when optional fields are absent.
+ */
+export function normalizePaperMeta(
+  raw: unknown,
+  fallbackId?: string
+): PaperMeta | null {
+  if (!isPlainRecord(raw)) return null;
+
+  const cleanFallbackId = fallbackId ? normalizePaperId(fallbackId) : null;
+  const rawId = normalizePaperId(raw.id);
+  const resolvedId = rawId ?? cleanFallbackId ?? undefined;
+
+  const rawExam = String(raw.exam ?? "").trim().toLowerCase();
+  const exam: "JEE Main" | "JEE Advanced" =
+    rawExam === "jee advanced" || rawExam === "advanced" || rawExam === "adv"
+      ? "JEE Advanced"
+      : rawExam === "jee main" || rawExam === "main"
+      ? "JEE Main"
+      : resolvedId?.startsWith("advanced/")
+      ? "JEE Advanced"
+      : "JEE Main";
+
+  const idYearMatch = resolvedId?.match(/\/(\d{4})\//);
+  const idYear = idYearMatch ? Number(idYearMatch[1]) : NaN;
+  const rawYear = Number(raw.year);
+  const year =
+    Number.isInteger(rawYear) && rawYear >= 2010 && rawYear <= 2030
+      ? rawYear
+      : Number.isInteger(idYear)
+      ? idYear
+      : 2025;
+
+  const slugFallback = resolvedId ? deriveDateShiftFromSlug(resolvedId) : { date: "", shift: "" };
+  const date = typeof raw.date === "string" && raw.date.trim() ? raw.date.trim() : slugFallback.date;
+  const shift = typeof raw.shift === "string" && raw.shift.trim() ? raw.shift.trim() : slugFallback.shift;
+
+  const sections = normalizePaperSections(raw.sections);
+
+  let derivedCount = 0;
+  let derivedAttempt = 0;
+  if (!Array.isArray(sections)) {
+    for (const subjMap of Object.values(sections)) {
+      if (!subjMap) continue;
+      for (const rule of Object.values(subjMap)) {
+        derivedCount += rule.count;
+        derivedAttempt += rule.attempt;
+      }
+    }
+  }
+
+  const rawQCount = Number(raw.questionCount);
+  const rawTotalPrinted = Number(raw.totalPrinted);
+  const questionCount =
+    Number.isFinite(rawQCount) && rawQCount >= 0
+      ? Math.round(rawQCount)
+      : derivedCount > 0
+      ? derivedCount
+      : Number.isFinite(rawTotalPrinted) && rawTotalPrinted >= 0
+      ? Math.round(rawTotalPrinted)
+      : 0;
+
+  const rawToAttempt = Number(raw.toAttempt);
+  const toAttempt =
+    Number.isFinite(rawToAttempt) && rawToAttempt >= 0
+      ? Math.round(rawToAttempt)
+      : derivedAttempt > 0
+      ? derivedAttempt
+      : questionCount;
+
+  const rawMarking = isPlainRecord(raw.marking) ? raw.marking : {};
+  const mcq = normalizeMarkingString(rawMarking.mcq, "+4/-1");
+  const num = normalizeMarkingString(rawMarking.num, "+4/-1");
+  const multi =
+    rawMarking.multi !== undefined
+      ? normalizeMarkingString(rawMarking.multi, mcq)
+      : undefined;
+
+  const dropped = normalizeDroppedSpec(raw.dropped);
+
+  const meta: PaperMeta = {
+    exam,
+    year,
+    date,
+    shift,
+    toAttempt,
+    marking: {
+      mcq,
+      num,
+      ...(multi ? { multi } : {}),
+    },
+    sections,
+    questionCount,
+    free: Boolean(raw.free),
+  };
+
+  if (resolvedId) meta.id = resolvedId;
+  if (Number.isFinite(rawTotalPrinted) && rawTotalPrinted >= 0) {
+    meta.totalPrinted = Math.round(rawTotalPrinted);
+  }
+  if (dropped !== undefined) meta.dropped = dropped;
+  if (raw.isSample === true) meta.isSample = true;
+  if (typeof raw.title === "string" && raw.title.trim()) meta.title = raw.title.trim();
+
+  return meta;
+}
+
+export function isQuestionDroppedByMeta(
+  meta: PaperMeta | undefined | null,
+  subject: string,
+  n: number,
+  paperN?: number
+): boolean {
+  const dropped = meta?.dropped;
+  if (!dropped || typeof dropped === "number") return false;
+  const partKey = subjectToPartKey(subject);
+  const canonicalKey = `${partKey}-${n}`.toLowerCase();
+
+  if (Array.isArray(dropped)) {
+    for (const item of dropped) {
+      if (typeof item === "number") {
+        if (paperN !== undefined ? item === paperN : item === n) return true;
+        continue;
+      }
+      if (typeof item === "string") {
+        const s = item.trim().toLowerCase();
+        if (!s) continue;
+        if (s === canonicalKey || s === `${partKey}:${n}` || s === `${partKey}/${n}`) {
+          return true;
+        }
+        if (/^\d+$/.test(s)) {
+          const numVal = Number(s);
+          if (paperN !== undefined ? numVal === paperN : numVal === n) return true;
+        }
+        continue;
+      }
+      if (item && typeof item === "object") {
+        const subjMatch = !item.subject || subjectToPartKey(item.subject) === partKey;
+        if (!subjMatch) continue;
+        if (item.n !== undefined && item.n === n) return true;
+        if (item.paperN !== undefined && paperN !== undefined && item.paperN === paperN) return true;
+      }
+    }
+    return false;
+  }
+
+  if (typeof dropped === "object") {
+    const list = dropped[partKey];
+    if (!Array.isArray(list)) return false;
+    for (const entry of list) {
+      if (typeof entry === "number" && (entry === n || (paperN !== undefined && entry === paperN))) {
+        return true;
+      }
+      if (typeof entry === "string") {
+        const s = entry.trim().toLowerCase();
+        if (s === String(n) || s === canonicalKey || (paperN !== undefined && s === String(paperN))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 export function parseMarkingRule(
@@ -613,7 +914,8 @@ export function inspectSafeTopLevelKeys(raw: unknown): string[] {
 
 export function stripAnswersFromSubject(
   raw: unknown,
-  partHint?: PaperPart
+  partHint?: PaperPart,
+  meta?: PaperMeta
 ): PaperSubjectFilePublic {
   const normalized = normalizeSubjectFileRaw(raw, partHint);
   const safeQuestions: PaperQuestionPublic[] = normalized.questions.map((q) => {
@@ -637,6 +939,13 @@ export function stripAnswersFromSubject(
     }
     if (typeof q.chapter === "string" && q.chapter.trim()) {
       pub.chapter = q.chapter.trim();
+    }
+    if (
+      q.isDropped ||
+      q.ans.trim().toUpperCase() === "DROPPED" ||
+      isQuestionDroppedByMeta(meta, normalized.subject, q.n, q.paperN)
+    ) {
+      pub.isDropped = true;
     }
     return pub;
   });
@@ -1118,7 +1427,12 @@ export function scorePaperResponses(
         const qKey = buildQuestionKey(subj, q.n);
         const rawResp = responses[qKey] ?? responses[String(q.n)];
         const userAnswerText = extractUserAnswerText(q, rawResp);
-        const evalRes = evaluateRawQuestionAnswer(q, userAnswerText, rule);
+        const droppedByMeta = isQuestionDroppedByMeta(meta, subj, q.n, q.paperN);
+        const evalRes = evaluateRawQuestionAnswer(
+          droppedByMeta && !q.isDropped ? { ...q, isDropped: true } : q,
+          userAnswerText,
+          rule
+        );
 
         let counted = true;
         let effectiveMarks = evalRes.marks;

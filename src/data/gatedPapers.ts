@@ -21,7 +21,13 @@ export type GatedSectionsMap = Partial<
   Record<"phy" | "chem" | "math", Record<string, GatedSectionRule>>
 >;
 
+export type GatedDroppedSpec =
+  | Array<string | number | { subject?: string; n?: number; paperN?: number }>
+  | Partial<Record<"phy" | "chem" | "math", Array<string | number>>>
+  | number;
+
 export interface GatedPaperMeta {
+  id?: string;
   exam: ExamType;
   year: number;
   date: string;
@@ -36,6 +42,7 @@ export interface GatedPaperMeta {
   sections: string[] | GatedSectionsMap;
   questionCount: number;
   free: boolean;
+  dropped?: GatedDroppedSpec;
   isSample?: boolean;
   title?: string;
 }
@@ -57,6 +64,7 @@ export interface GatedQuestionPublic {
   chapter?: string;
   marksCorrect: number;
   marksWrong: number;
+  isDropped?: boolean;
 }
 
 export interface GatedSubjectPayload {
@@ -71,6 +79,7 @@ export interface GatedSubjectPayload {
     img?: string;
     options?: string[];
     chapter?: string;
+    isDropped?: boolean;
   }>;
 }
 
@@ -139,6 +148,29 @@ export interface GatedAuthHeadersInput {
 let manifestCache: PublicManifestPaper[] | null = null;
 let manifestPromise: Promise<PublicManifestPaper[]> | null = null;
 
+export function normalizeGatedPaperId(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.trim().replace(/\/+$/, "");
+}
+
+function deriveClientSlugLabels(id: string): { date: string; shift: string } {
+  const slug = id.split("/").pop() || "";
+  const advMatch = slug.match(/^paper[-_]?(\d+)$/i);
+  if (advMatch) {
+    return { date: "", shift: `Paper ${advMatch[1]}` };
+  }
+  const shiftMatch = slug.match(/(?:^|-)s(\d+)$/i);
+  const shift = shiftMatch ? `Shift ${shiftMatch[1]}` : "";
+  const datePart = shiftMatch ? slug.slice(0, shiftMatch.index) : slug;
+  const dateTokens = datePart
+    .split("-")
+    .filter(Boolean)
+    .map((tok) =>
+      /^[a-z]+$/i.test(tok) ? tok[0].toUpperCase() + tok.slice(1).toLowerCase() : tok
+    );
+  return { date: dateTokens.join(" "), shift };
+}
+
 function parseManifestArray(raw: unknown): PublicManifestPaper[] {
   const data = raw as { papers?: unknown };
   if (!Array.isArray(data?.papers)) return [];
@@ -146,27 +178,236 @@ function parseManifestArray(raw: unknown): PublicManifestPaper[] {
   for (const item of data.papers) {
     if (!item || typeof item !== "object") continue;
     const p = item as Partial<PublicManifestPaper>;
-    if (
-      typeof p.id === "string" &&
-      (p.exam === "JEE Main" || p.exam === "JEE Advanced") &&
-      typeof p.year === "number" &&
-      typeof p.date === "string" &&
-      typeof p.shift === "string"
-    ) {
-      valid.push({
-        id: p.id.trim(),
-        exam: p.exam,
-        year: p.year,
-        date: p.date.trim(),
-        shift: p.shift.trim(),
-        free: Boolean(p.free),
-        available: p.available === true,
-        ...(typeof p.questionCount === "number" ? { questionCount: p.questionCount } : {}),
-        ...(typeof p.toAttempt === "number" ? { toAttempt: p.toAttempt } : {}),
-      });
-    }
+    const id = normalizeGatedPaperId(p.id);
+    if (!id) continue;
+    const idYearMatch = id.match(/\/(\d{4})\//);
+    const idYear = idYearMatch ? Number(idYearMatch[1]) : NaN;
+    const year =
+      typeof p.year === "number" && Number.isFinite(p.year)
+        ? p.year
+        : Number.isInteger(idYear)
+        ? idYear
+        : NaN;
+    if (!Number.isInteger(year)) continue;
+    const fallback = deriveClientSlugLabels(id);
+    const date = typeof p.date === "string" && p.date.trim() ? p.date.trim() : fallback.date;
+    const shift = typeof p.shift === "string" && p.shift.trim() ? p.shift.trim() : fallback.shift;
+    const exam: ExamType =
+      p.exam === "JEE Advanced" || p.exam === "JEE Main"
+        ? p.exam
+        : id.startsWith("advanced/")
+        ? "JEE Advanced"
+        : "JEE Main";
+    valid.push({
+      id,
+      exam,
+      year,
+      date,
+      shift,
+      free: Boolean(p.free),
+      available: p.available === true,
+      ...(typeof p.questionCount === "number" && Number.isFinite(p.questionCount)
+        ? { questionCount: Math.round(p.questionCount) }
+        : {}),
+      ...(typeof p.toAttempt === "number" && Number.isFinite(p.toAttempt)
+        ? { toAttempt: Math.round(p.toAttempt) }
+        : {}),
+    });
   }
   return valid;
+}
+
+export function normalizeGatedPaperMeta(
+  raw: unknown,
+  fallbackPaperId?: string
+): GatedPaperMeta {
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+  const resolvedId =
+    normalizeGatedPaperId(obj.id) || normalizeGatedPaperId(fallbackPaperId);
+  const rawExam = String(obj.exam ?? "").trim().toLowerCase();
+  const exam: ExamType =
+    rawExam === "jee advanced" || rawExam === "advanced" || rawExam === "adv"
+      ? "JEE Advanced"
+      : rawExam === "jee main" || rawExam === "main"
+      ? "JEE Main"
+      : resolvedId.startsWith("advanced/")
+      ? "JEE Advanced"
+      : "JEE Main";
+  const idYearMatch = resolvedId.match(/\/(\d{4})\//);
+  const idYear = idYearMatch ? Number(idYearMatch[1]) : NaN;
+  const rawYear = Number(obj.year);
+  const year =
+    Number.isInteger(rawYear) && rawYear >= 2010 && rawYear <= 2030
+      ? rawYear
+      : Number.isInteger(idYear)
+      ? idYear
+      : 2025;
+  const slugFallback = resolvedId
+    ? deriveClientSlugLabels(resolvedId)
+    : { date: "", shift: "" };
+  const date =
+    typeof obj.date === "string" && obj.date.trim()
+      ? obj.date.trim()
+      : slugFallback.date;
+  const shift =
+    typeof obj.shift === "string" && obj.shift.trim()
+      ? obj.shift.trim()
+      : slugFallback.shift;
+
+  let sections: string[] | GatedSectionsMap = [];
+  let derivedCount = 0;
+  let derivedAttempt = 0;
+  if (Array.isArray(obj.sections)) {
+    sections = obj.sections
+      .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+      .map((s) => s.trim());
+  } else if (obj.sections && typeof obj.sections === "object") {
+    const map: GatedSectionsMap = {};
+    for (const [k, v] of Object.entries(obj.sections as Record<string, unknown>)) {
+      if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+      const kl = k.trim().toLowerCase();
+      const pk: "phy" | "chem" | "math" | null =
+        kl.startsWith("phys") || kl === "phy"
+          ? "phy"
+          : kl.startsWith("chem")
+          ? "chem"
+          : kl.startsWith("math")
+          ? "math"
+          : null;
+      if (!pk) continue;
+      const secMap: Record<string, GatedSectionRule> = {};
+      for (const [sk, sv] of Object.entries(v as Record<string, unknown>)) {
+        if (!sv || typeof sv !== "object" || Array.isArray(sv)) continue;
+        const r = sv as { count?: unknown; attempt?: unknown };
+        const countNum = Number(r.count);
+        const attemptNum = Number(r.attempt);
+        const count = Number.isFinite(countNum) && countNum >= 0 ? Math.round(countNum) : 0;
+        const attempt =
+          Number.isFinite(attemptNum) && attemptNum >= 0
+            ? Math.round(attemptNum)
+            : count;
+        const secCode = sk.trim().replace(/^(?:section\s+)+/i, "").toUpperCase() || "A";
+        secMap[secCode] = { count, attempt };
+        derivedCount += count;
+        derivedAttempt += attempt;
+      }
+      if (Object.keys(secMap).length > 0) {
+        map[pk] = secMap;
+      }
+    }
+    if (Object.keys(map).length > 0) {
+      sections = map;
+    }
+  }
+
+  const rawQCount = Number(obj.questionCount);
+  const rawTotalPrinted = Number(obj.totalPrinted);
+  const questionCount =
+    Number.isFinite(rawQCount) && rawQCount >= 0
+      ? Math.round(rawQCount)
+      : derivedCount > 0
+      ? derivedCount
+      : Number.isFinite(rawTotalPrinted) && rawTotalPrinted >= 0
+      ? Math.round(rawTotalPrinted)
+      : 0;
+  const rawToAttempt = Number(obj.toAttempt);
+  const toAttempt =
+    Number.isFinite(rawToAttempt) && rawToAttempt >= 0
+      ? Math.round(rawToAttempt)
+      : derivedAttempt > 0
+      ? derivedAttempt
+      : questionCount;
+
+  const rawMarking =
+    obj.marking && typeof obj.marking === "object" && !Array.isArray(obj.marking)
+      ? (obj.marking as Record<string, unknown>)
+      : {};
+  const mcq =
+    typeof rawMarking.mcq === "string" && rawMarking.mcq.trim()
+      ? rawMarking.mcq.trim()
+      : "+4/-1";
+  const num =
+    typeof rawMarking.num === "string" && rawMarking.num.trim()
+      ? rawMarking.num.trim()
+      : "+4/-1";
+  const multi =
+    typeof rawMarking.multi === "string" && rawMarking.multi.trim()
+      ? rawMarking.multi.trim()
+      : undefined;
+
+  return {
+    ...(resolvedId ? { id: resolvedId } : {}),
+    exam,
+    year,
+    date,
+    shift,
+    ...(Number.isFinite(rawTotalPrinted) && rawTotalPrinted >= 0
+      ? { totalPrinted: Math.round(rawTotalPrinted) }
+      : {}),
+    toAttempt,
+    marking: { mcq, num, ...(multi ? { multi } : {}) },
+    sections,
+    questionCount,
+    free: Boolean(obj.free),
+    ...(obj.dropped !== undefined && obj.dropped !== null
+      ? { dropped: obj.dropped as GatedDroppedSpec }
+      : {}),
+    ...(obj.isSample === true ? { isSample: true } : {}),
+    ...(typeof obj.title === "string" && obj.title.trim()
+      ? { title: obj.title.trim() }
+      : {}),
+  };
+}
+
+function isDroppedInGatedMeta(
+  meta: GatedPaperMeta | undefined | null,
+  subject: SubjectName,
+  n: number,
+  paperN?: number
+): boolean {
+  const dropped = meta?.dropped;
+  if (!dropped || typeof dropped === "number") return false;
+  const pk = subject === "Physics" ? "phy" : subject === "Chemistry" ? "chem" : "math";
+  const canonicalKey = `${pk}-${n}`;
+  if (Array.isArray(dropped)) {
+    for (const item of dropped) {
+      if (typeof item === "number") {
+        if (paperN !== undefined ? item === paperN : item === n) return true;
+        continue;
+      }
+      if (typeof item === "string") {
+        const s = item.trim().toLowerCase();
+        if (s === canonicalKey || s === `${pk}:${n}` || s === `${pk}/${n}`) return true;
+        if (/^\d+$/.test(s)) {
+          const val = Number(s);
+          if (paperN !== undefined ? val === paperN : val === n) return true;
+        }
+        continue;
+      }
+      if (item && typeof item === "object") {
+        const subjMatch = !item.subject || normalizeGatedSubjectName(item.subject) === subject;
+        if (!subjMatch) continue;
+        if (item.n === n) return true;
+        if (item.paperN !== undefined && paperN !== undefined && item.paperN === paperN) return true;
+      }
+    }
+    return false;
+  }
+  if (typeof dropped === "object") {
+    const list = dropped[pk];
+    if (!Array.isArray(list)) return false;
+    return list.some((entry) => {
+      if (typeof entry === "number") return entry === n || (paperN !== undefined && entry === paperN);
+      if (typeof entry === "string") {
+        const s = entry.trim().toLowerCase();
+        return s === String(n) || s === canonicalKey || (paperN !== undefined && s === String(paperN));
+      }
+      return false;
+    });
+  }
+  return false;
 }
 
 /**
@@ -297,14 +538,15 @@ export function resolveGatedImageUrl(
   ) {
     return trimmed;
   }
-  if (!paperId) return trimmed;
+  const cleanPaperId = normalizeGatedPaperId(paperId);
+  if (!cleanPaperId) return "";
   const cleaned = trimmed.replace(/^\/+/, "");
   if (STRICT_WEBP_PATH.test(cleaned) && !cleaned.includes("..")) {
-    return `/api/paper/img?id=${encodeURIComponent(paperId)}&f=${encodeURIComponent(
+    return `/api/paper/img?id=${encodeURIComponent(cleanPaperId)}&f=${encodeURIComponent(
       cleaned
     )}`;
   }
-  return `/api/paper-image?id=${encodeURIComponent(paperId)}&file=${encodeURIComponent(
+  return `/api/paper-image?id=${encodeURIComponent(cleanPaperId)}&file=${encodeURIComponent(
     cleaned
   )}`;
 }
@@ -347,11 +589,16 @@ export function mapSubjectPayloadToQuestions(
         : [];
     const resolvedOptions =
       rawOptList.length > 0
-        ? rawOptList.map((opt) =>
-            isImageOptionValue(opt) ? resolveGatedImageUrl(paperId, opt) : opt
-          )
+        ? rawOptList.map((opt) => {
+            const val = typeof opt === "string" ? opt.trim() : "";
+            if (!val) return "";
+            return isImageOptionValue(val) ? resolveGatedImageUrl(paperId, val) : val;
+          })
         : undefined;
     const resolvedStem = resolveGatedImageUrl(paperId, rawStemOrImg);
+    const dropped =
+      Boolean(q.isDropped) ||
+      isDroppedInGatedMeta(meta, canonicalSubject, q.n, q.paperN);
     return {
       id: buildGatedQuestionKey(canonicalSubject, q.n),
       n: q.n,
@@ -365,6 +612,7 @@ export function mapSubjectPayloadToQuestions(
       chapter: q.chapter,
       marksCorrect: rule.correct,
       marksWrong: rule.wrong,
+      ...(dropped ? { isDropped: true } : {}),
     };
   });
 }
@@ -451,7 +699,8 @@ export async function fetchGatedPaperPart<T>(
   auth?: GatedAuthHeadersInput,
   timeoutMs = 25000
 ): Promise<T> {
-  const url = `/api/paper?id=${encodeURIComponent(paperId)}&part=${encodeURIComponent(part)}`;
+  const cleanPaperId = normalizeGatedPaperId(paperId);
+  const url = `/api/paper?id=${encodeURIComponent(cleanPaperId)}&part=${encodeURIComponent(part)}`;
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -467,7 +716,11 @@ export async function fetchGatedPaperPart<T>(
       console.warn(`[paper] GET ${part} failed (${res.status}):`, err.code);
       throw err;
     }
-    return (await res.json()) as T;
+    const json = await res.json();
+    if (part === "meta") {
+      return normalizeGatedPaperMeta(json, cleanPaperId) as T;
+    }
+    return json as T;
   } catch (err) {
     if (err instanceof GatedPaperError) throw err;
     if (err instanceof Error && err.name === "AbortError") {
@@ -528,7 +781,7 @@ export async function scoreGatedPaper(
     },
     credentials: "same-origin",
     body: JSON.stringify({
-      id: paperId,
+      id: normalizeGatedPaperId(paperId),
       responses: buildScorePayloadResponses(questions, responses),
     }),
   });

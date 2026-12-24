@@ -1,6 +1,6 @@
 import {
-  PAPER_ID_REGEX,
   PaperEdgeEnv,
+  normalizePaperId,
 } from "../../shared/paperGate";
 
 interface ManifestContext {
@@ -30,12 +30,30 @@ function manifestResponse(papers: ManifestEntry[]): Response {
   });
 }
 
+function deriveSlugLabels(id: string): { date: string; shift: string } {
+  const slug = id.split("/").pop() || "";
+  const advMatch = slug.match(/^paper[-_]?(\d+)$/i);
+  if (advMatch) {
+    return { date: "", shift: `Paper ${advMatch[1]}` };
+  }
+  const shiftMatch = slug.match(/(?:^|-)s(\d+)$/i);
+  const shift = shiftMatch ? `Shift ${shiftMatch[1]}` : "";
+  const datePart = shiftMatch ? slug.slice(0, shiftMatch.index) : slug;
+  const dateTokens = datePart
+    .split("-")
+    .filter(Boolean)
+    .map((tok) =>
+      /^[a-z]+$/i.test(tok) ? tok[0].toUpperCase() + tok.slice(1).toLowerCase() : tok
+    );
+  return { date: dateTokens.join(" "), shift };
+}
+
 function sanitizeManifestEntry(item: unknown): ManifestEntry | null {
   if (!item || typeof item !== "object" || Array.isArray(item)) return null;
   const p = item as Record<string, unknown>;
 
-  const id = typeof p.id === "string" ? p.id.trim() : "";
-  if (!PAPER_ID_REGEX.test(id)) return null;
+  const id = normalizePaperId(p.id);
+  if (!id) return null;
 
   const rawExam = String(p.exam || "").trim().toLowerCase();
   const exam: "JEE Main" | "JEE Advanced" =
@@ -47,11 +65,20 @@ function sanitizeManifestEntry(item: unknown): ManifestEntry | null {
       ? "JEE Advanced"
       : "JEE Main";
 
-  const year = typeof p.year === "number" && Number.isFinite(p.year) ? p.year : NaN;
-  if (!Number.isInteger(year) || year < 2010 || year > 2026) return null;
+  const idYearMatch = id.match(/\/(\d{4})\//);
+  const idYear = idYearMatch ? Number(idYearMatch[1]) : NaN;
+  const rawYear = typeof p.year === "number" && Number.isFinite(p.year) ? p.year : NaN;
+  const year =
+    Number.isInteger(rawYear) && rawYear >= 2010 && rawYear <= 2026
+      ? rawYear
+      : Number.isInteger(idYear) && idYear >= 2010 && idYear <= 2026
+      ? idYear
+      : NaN;
+  if (!Number.isInteger(year)) return null;
 
-  const date = typeof p.date === "string" ? p.date.trim() : "";
-  const shift = typeof p.shift === "string" ? p.shift.trim() : "";
+  const fallback = deriveSlugLabels(id);
+  const date = typeof p.date === "string" && p.date.trim() ? p.date.trim() : fallback.date;
+  const shift = typeof p.shift === "string" && p.shift.trim() ? p.shift.trim() : fallback.shift;
   if (!date && !shift) return null;
 
   // Strictly allow-list metadata fields only — never expose questions or answers

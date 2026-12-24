@@ -207,6 +207,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         difficulty: "Moderate",
         marksCorrect: gq.marksCorrect,
         marksWrong: gq.marksWrong,
+        ...(gq.isDropped ? { isDropped: true } : {}),
         imageUrl: gq.stem || gq.img,
         prompt: "",
         options: gq.type === "num" ? undefined : rawOpts,
@@ -222,9 +223,14 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const safeBookmarkedIds = Array.isArray(bookmarkedIds) ? bookmarkedIds : [];
   const metaQuestionCount =
     gatedMeta?.questionCount ||
-    gatedMeta?.toAttempt ||
     gatedMeta?.totalPrinted ||
+    config.totalPrinted ||
+    gatedMeta?.toAttempt ||
     0;
+  const metaToAttempt =
+    gatedMeta?.toAttempt ||
+    config.toAttempt ||
+    metaQuestionCount;
   const expectedPaletteCount =
     isGatedMode && config.subject === "All" && metaQuestionCount > 0
       ? Math.max(metaQuestionCount, safeQuestions.length)
@@ -540,10 +546,17 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     overallCounts.answered + overallCounts.answeredMarked;
   const isStillLoadingSubjects =
     isGatedMode && (gatedLoadingPhy || gatedLoadingSubjects.length > 0);
+  const targetAttemptCount =
+    isGatedMode &&
+    config.subject === "All" &&
+    metaToAttempt > 0 &&
+    metaToAttempt < expectedPaletteCount
+      ? metaToAttempt
+      : expectedPaletteCount;
   const allQuestionsAnswered =
     !isStillLoadingSubjects &&
-    expectedPaletteCount > 0 &&
-    totalAnsweredCount >= expectedPaletteCount;
+    targetAttemptCount > 0 &&
+    totalAnsweredCount >= targetAttemptCount;
 
   useEffect(() => {
     if (!allQuestionsAnswered) {
@@ -957,7 +970,13 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
           <div className="space-y-2">
             <div className="space-y-0.5">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
-                <span>Section B (Numerical)</span>
+                <span>
+                  {sectionBEntries.every((e) => e.question.kind === "numeric")
+                    ? "Section B (Numerical)"
+                    : sectionBEntries.every((e) => e.question.kind !== "numeric")
+                    ? "Section B (MCQ)"
+                    : "Section B"}
+                </span>
                 <span className="font-mono-num">
                   {currentSectionBRule?.count ?? sectionBEntries.length} Qs
                 </span>
@@ -1062,7 +1081,13 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 {config.subject === "All"
                   ? "Physics · Chemistry · Mathematics"
                   : config.subject}{" "}
-                · {expectedPaletteCount} Questions
+                ·{" "}
+                {isGatedMode &&
+                config.subject === "All" &&
+                metaToAttempt > 0 &&
+                metaToAttempt < expectedPaletteCount
+                  ? `${expectedPaletteCount} Questions · Attempt ${metaToAttempt}`
+                  : `${expectedPaletteCount} Questions`}
               </span>
               {isGatedMode ? (
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#00C4A7]/18 text-[#00C4A7]">
@@ -1202,9 +1227,17 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                       {formatSectionLabel(currentQuestion.section)}
                     </span>
                   )}
+                  {currentQuestionSectionRule &&
+                    currentQuestionSectionRule.attempt <
+                      currentQuestionSectionRule.count && (
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#FFC21A]/18 text-[#9A6B00] dark:text-[#FFC21A]">
+                        Attempt any {currentQuestionSectionRule.attempt} of{" "}
+                        {currentQuestionSectionRule.count}
+                      </span>
+                    )}
                   {currentQuestion.isDropped && (
                     <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#00C4A7]/18 text-[#00C4A7]">
-                      NTA Dropped · Bonus +{currentQuestion.marksCorrect}
+                      Dropped by NTA · Bonus +{currentQuestion.marksCorrect}
                     </span>
                   )}
                   <span className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
@@ -1470,7 +1503,12 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                       {currentQuestion.options.map((opt, idx) => {
                         const letter = String.fromCharCode(65 + idx);
                         const selected = currentResp.selectedIndices.includes(idx);
-                        const optIsImage = isImageOptionValue(opt);
+                        const anyOptionIsImage = currentQuestion.options!.some(
+                          isImageOptionValue
+                        );
+                        const optIsImage =
+                          isImageOptionValue(opt) ||
+                          (anyOptionIsImage && !opt.trim());
                         return (
                           <motion.button
                             key={`${currentQuestion.id}-opt-${idx}`}

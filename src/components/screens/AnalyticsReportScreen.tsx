@@ -23,6 +23,7 @@ import { EstimatedPercentileCard } from "./EstimatedPercentileCard";
 import { ProtectedQuestionImage } from "../ProtectedQuestionImage";
 import {
   GatedAuthHeadersInput,
+  GatedPaperMeta,
   GatedQuestionPublic,
   GatedScoredPaperPayload,
   buildGatedQuestionKey,
@@ -39,6 +40,7 @@ interface AnalyticsReportScreenProps {
   onRetake: () => void;
   onBackHome: () => void;
   reducedMotion?: boolean;
+  gatedMeta?: GatedPaperMeta | null;
   gatedScoreResult?: GatedScoredPaperPayload | null;
   gatedQuestions?: GatedQuestionPublic[];
   userWatermark?: string;
@@ -130,6 +132,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
   onRetake,
   onBackHome,
   reducedMotion = false,
+  gatedMeta = null,
   gatedScoreResult = null,
   gatedQuestions = [],
   userWatermark = "",
@@ -357,6 +360,11 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
       <div className="mb-8">
         <p className="text-xs font-semibold tracking-wider text-[#00C4A7] mb-1">
           CBT Performance Report · {config.exam} {config.year} ({config.shift})
+          {gatedMeta &&
+          gatedMeta.toAttempt > 0 &&
+          gatedMeta.questionCount > gatedMeta.toAttempt
+            ? ` · ${gatedMeta.questionCount} Q (Attempt ${gatedMeta.toAttempt})`
+            : ""}
         </p>
         <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#141414] dark:text-[#F4F3EF]">
           Score & Accuracy Breakdown
@@ -776,7 +784,10 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                       const letter = String.fromCharCode(65 + idx);
                       const isCorrectOpt = correctLetterSet.has(letter);
                       const isUserOpt = userLetterSet.has(letter);
-                      const optIsImage = isImageOptionValue(opt);
+                      const anyOptionIsImage = q.options!.some(isImageOptionValue);
+                      const optIsImage =
+                        isImageOptionValue(opt) ||
+                        (anyOptionIsImage && !opt.trim());
                       const cardClass = isCorrectOpt
                         ? "bg-[#00C4A7]/12 border-[#00C4A7] shadow-[0_0_18px_rgba(0,196,167,0.12)]"
                         : isUserOpt

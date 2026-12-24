@@ -2,7 +2,8 @@ import {
   PaperEdgeEnv,
   PaperMeta,
   buildR2Key,
-  isValidPaperId,
+  normalizePaperId,
+  normalizePaperMeta,
   sanitizeWebpFileParam,
   verifyPaidPassAccess,
 } from "../../../shared/paperGate";
@@ -41,10 +42,10 @@ function setBounded<K, V>(map: Map<K, V>, key: K, value: V): void {
  */
 export async function onRequestGet(context: PaperImgContext): Promise<Response> {
   const url = new URL(context.request.url);
-  const id = (url.searchParams.get("id") || "").trim();
+  const id = normalizePaperId(url.searchParams.get("id") || "");
   const f = sanitizeWebpFileParam(url.searchParams.get("f") || "");
 
-  if (!isValidPaperId(id) || !f) {
+  if (!id || !f) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
@@ -64,7 +65,11 @@ export async function onRequestGet(context: PaperImgContext): Promise<Response> 
       return jsonResponse({ error: "not_available" }, 404);
     }
     try {
-      meta = await metaObj.json<PaperMeta>();
+      const normalized = normalizePaperMeta(await metaObj.json(), id);
+      if (!normalized) {
+        return jsonResponse({ error: "not_available" }, 404);
+      }
+      meta = normalized;
       setBounded(metaCache, id, { meta, expiresAt: now + META_CACHE_TTL_MS });
     } catch {
       return jsonResponse({ error: "not_available" }, 404);

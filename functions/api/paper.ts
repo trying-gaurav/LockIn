@@ -1,11 +1,11 @@
 import {
   PaperEdgeEnv,
-  PaperMeta,
   buildR2Key,
   enforceOptionalRateLimit,
   inspectSafeTopLevelKeys,
-  isValidPaperId,
   isValidPaperPart,
+  normalizePaperId,
+  normalizePaperMeta,
   privateJsonResponse,
   stripAnswersFromSubject,
   verifyPaidPassAccess,
@@ -19,10 +19,10 @@ interface PaperContext {
 
 export async function onRequestGet(context: PaperContext): Promise<Response> {
   const url = new URL(context.request.url);
-  const id = (url.searchParams.get("id") || "").trim();
+  const id = normalizePaperId(url.searchParams.get("id") || "");
   const part = (url.searchParams.get("part") || "").trim();
 
-  if (!isValidPaperId(id) || !isValidPaperPart(part)) {
+  if (!id || !isValidPaperPart(part)) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
@@ -37,14 +37,19 @@ export async function onRequestGet(context: PaperContext): Promise<Response> {
     return jsonResponse({ error: "not_available" }, 404);
   }
 
-  let meta: PaperMeta;
+  let rawMeta: unknown;
   try {
-    meta = await metaObj.json<PaperMeta>();
+    rawMeta = await metaObj.json();
   } catch {
     return jsonResponse({ error: "not_available" }, 404);
   }
 
-  const isFree = Boolean(meta?.free);
+  const meta = normalizePaperMeta(rawMeta, id);
+  if (!meta) {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+
+  const isFree = Boolean(meta.free);
 
   if (!isFree) {
     const access = await verifyPaidPassAccess(context.request, context.env);
@@ -73,7 +78,7 @@ export async function onRequestGet(context: PaperContext): Promise<Response> {
   }
 
   // Strip all answer keys before sending questions to the browser
-  const sanitized = stripAnswersFromSubject(rawSubject, part);
+  const sanitized = stripAnswersFromSubject(rawSubject, part, meta);
   if (sanitized.questions.length === 0) {
     return jsonResponse(
       {

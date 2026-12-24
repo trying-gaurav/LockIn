@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ImageOff } from "lucide-react";
 import { GatedAuthHeadersInput } from "../data/gatedPapers";
 
 interface ProtectedQuestionImageProps {
@@ -24,10 +25,19 @@ const MAX_PREFETCH_CONCURRENCY = 4;
 const IMAGE_FETCH_TIMEOUT_MS = 20000;
 
 const imageBlobCache = new Map<string, string>();
+const missingImageUrls = new Set<string>();
 const inflightImageFetches = new Map<string, Promise<string>>();
 const prefetchQueue: string[] = [];
 const queuedPrefetchSet = new Set<string>();
 let activePrefetchCount = 0;
+
+function markMissingUrl(src: string): void {
+  if (missingImageUrls.size > MAX_CACHE_ENTRIES) {
+    const oldest = missingImageUrls.values().next().value;
+    if (oldest !== undefined) missingImageUrls.delete(oldest);
+  }
+  missingImageUrls.add(src);
+}
 
 function touchCacheEntry(src: string, blobUrl: string): void {
   if (imageBlobCache.has(src)) {
@@ -64,6 +74,7 @@ export function getCachedProtectedImageUrl(src: string): string {
 export function clearProtectedImageCache(): void {
   prefetchQueue.length = 0;
   queuedPrefetchSet.clear();
+  missingImageUrls.clear();
   for (const url of imageBlobCache.values()) {
     if (url && url.startsWith("blob:")) {
       try {
@@ -91,6 +102,9 @@ function fetchProtectedImageToCache(
 ): Promise<string> {
   const cached = getCachedProtectedImageUrl(src);
   if (cached) return Promise.resolve(cached);
+  if (missingImageUrls.has(src)) {
+    return Promise.reject(new ImageLoadHttpError(404, "Image unavailable"));
+  }
 
   const existing = inflightImageFetches.get(src);
   if (existing) return existing;
@@ -132,10 +146,8 @@ function fetchProtectedImageToCache(
           );
         }
         if (res.status === 404) {
-          throw new ImageLoadHttpError(
-            404,
-            "Question image file was not found in R2 storage."
-          );
+          markMissingUrl(src);
+          throw new ImageLoadHttpError(404, "Image unavailable");
         }
         throw new ImageLoadHttpError(
           res.status,
@@ -208,7 +220,13 @@ export function prefetchProtectedImages(
   for (const raw of ordered) {
     const url = (raw || "").trim();
     if (!url || !isProtectedApiImageUrl(url)) continue;
-    if (getCachedProtectedImageUrl(url) || inflightImageFetches.has(url)) continue;
+    if (
+      missingImageUrls.has(url) ||
+      getCachedProtectedImageUrl(url) ||
+      inflightImageFetches.has(url)
+    ) {
+      continue;
+    }
     if (queuedPrefetchSet.has(url)) {
       if (front) {
         const idx = prefetchQueue.indexOf(url);
@@ -255,13 +273,24 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    const trimmed = (src || "").trim();
+    if (!trimmed) {
+      setResolvedSrc("");
+      setErrorMessage("Image unavailable");
+      return;
+    }
     if (!needsAuthFetch) {
-      setResolvedSrc(src);
+      setResolvedSrc(trimmed);
       setErrorMessage(null);
       return;
     }
+    if (missingImageUrls.has(trimmed)) {
+      setResolvedSrc("");
+      setErrorMessage("Image unavailable");
+      return;
+    }
 
-    const immediate = getCachedProtectedImageUrl(src);
+    const immediate = getCachedProtectedImageUrl(trimmed);
     if (immediate) {
       setResolvedSrc(immediate);
       setErrorMessage(null);
@@ -272,7 +301,7 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
     setErrorMessage(null);
     setResolvedSrc("");
 
-    fetchProtectedImageToCache(src, getAuthHeaders, "high")
+    fetchProtectedImageToCache(trimmed, getAuthHeaders, "high")
       .then((blobUrl) => {
         if (!cancelled) {
           setResolvedSrc(blobUrl);
@@ -283,9 +312,9 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
         if (err instanceof ImageLoadHttpError) {
           setErrorMessage(err.message);
         } else if (err instanceof Error && err.name === "AbortError") {
-          setErrorMessage("Question image timed out. Please retry.");
+          setErrorMessage("Image timed out. Tap retry.");
         } else {
-          setErrorMessage("Unable to load question image (network error).");
+          setErrorMessage("Image unavailable");
         }
       });
 
@@ -305,29 +334,37 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
         WebkitTouchCallout: "none",
       }}
     >
-      {resolvedSrc ? (
+      {resolvedSrc && !errorMessage ? (
         <img
           src={resolvedSrc}
           alt={alt}
           decoding="async"
           draggable={false}
+          onError={() => {
+            if (src) markMissingUrl(src.trim());
+            setResolvedSrc("");
+            setErrorMessage("Image unavailable");
+          }}
           onContextMenu={(e) => e.preventDefault()}
           onDragStart={(e) => e.preventDefault()}
           className={`block mx-auto max-w-full h-auto ${maxHeightClassName} object-contain rounded-lg pointer-events-none select-none`}
         />
       ) : errorMessage ? (
-        <div className="w-full h-44 rounded-lg bg-slate-100 text-slate-600 text-sm flex flex-col items-center justify-center gap-2.5 px-4 text-center">
-          <span>{errorMessage}</span>
-          {needsAuthFetch && (
+        <div className="w-full min-h-[5.5rem] py-5 rounded-lg bg-slate-100 text-slate-500 text-xs sm:text-sm flex flex-col items-center justify-center gap-2 px-4 text-center">
+          <ImageOff className="w-5 h-5 text-slate-400" aria-hidden="true" />
+          <span className="font-medium">{alt ? `${alt} unavailable` : errorMessage}</span>
+          {needsAuthFetch && src?.trim() && (
             <button
               type="button"
               onClick={() => {
-                imageBlobCache.delete(src);
+                const clean = src.trim();
+                missingImageUrls.delete(clean);
+                imageBlobCache.delete(clean);
                 setRetryCount((n) => n + 1);
               }}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold hover:bg-slate-800 cursor-pointer"
             >
-              Retry Image
+              Retry
             </button>
           )}
         </div>

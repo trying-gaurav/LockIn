@@ -1,10 +1,10 @@
 import {
   IncomingAnswerItem,
   PaperEdgeEnv,
-  PaperMeta,
   PaperSubjectFileRaw,
   buildR2Key,
-  isValidPaperId,
+  normalizePaperId,
+  normalizePaperMeta,
   normalizeSubjectFileRaw,
   scorePaperResponses,
   verifyPaidPassAccess,
@@ -30,8 +30,8 @@ export async function onRequestPost(context: PaperContext): Promise<Response> {
     return jsonResponse({ error: "invalid_json" }, 400);
   }
 
-  const id = typeof body?.id === "string" ? body.id.trim() : "";
-  if (!isValidPaperId(id)) {
+  const id = normalizePaperId(body?.id);
+  if (!id) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
@@ -50,10 +50,14 @@ export async function onRequestPost(context: PaperContext): Promise<Response> {
     return jsonResponse({ error: "not_available" }, 404);
   }
 
-  let meta: PaperMeta;
+  let rawMeta: unknown;
   try {
-    meta = await metaObj.json<PaperMeta>();
+    rawMeta = await metaObj.json();
   } catch {
+    return jsonResponse({ error: "not_available" }, 404);
+  }
+  const meta = normalizePaperMeta(rawMeta, id);
+  if (!meta) {
     return jsonResponse({ error: "not_available" }, 404);
   }
 

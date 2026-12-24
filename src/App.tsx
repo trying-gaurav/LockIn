@@ -1037,7 +1037,7 @@ export default function App() {
   ) => {
     // Gated R2 paper path: fetch meta first (free papers open without login/pass)
     if (config.paperSource === "r2-gated" && config.gatedPaperId) {
-      const paperId = config.gatedPaperId;
+      const paperId = config.gatedPaperId.trim().replace(/\/+$/, "");
       const runId = ++gatedLoadIdRef.current;
       const authHeaders = await getGatedAuthHeaders();
 
@@ -1062,7 +1062,7 @@ export default function App() {
       if (gatedLoadIdRef.current !== runId) return;
 
       const pattern = getExamPatternSpec(config.exam, config.year);
-      const targetSubjects: Array<{ part: "phy" | "chem" | "math"; subject: SubjectName }> =
+      const baseSubjects: Array<{ part: "phy" | "chem" | "math"; subject: SubjectName }> =
         config.subject === "Physics"
           ? [{ part: "phy", subject: "Physics" }]
           : config.subject === "Chemistry"
@@ -1075,12 +1075,25 @@ export default function App() {
               { part: "math", subject: "Mathematics" },
             ];
 
+      // Skip parts explicitly declared with count === 0 in meta.sections to avoid unnecessary 404s
+      const targetSubjects = baseSubjects.filter((item) => {
+        if (!meta.sections || Array.isArray(meta.sections)) return true;
+        const secObj = meta.sections[item.part];
+        if (!secObj) return true;
+        const totalForPart = Object.values(secObj).reduce(
+          (sum, rule) => sum + (rule?.count ?? 0),
+          0
+        );
+        return totalForPart > 0;
+      });
+      const resolvedSubjects = targetSubjects.length > 0 ? targetSubjects : baseSubjects;
+
       setGatedMeta(meta);
       setGatedQuestions([]);
       setGatedScoreResult(null);
       setGatedError(null);
       setGatedLoadingPhy(true);
-      setGatedLoadingSubjects(targetSubjects.slice(1).map((t) => t.subject));
+      setGatedLoadingSubjects(resolvedSubjects.slice(1).map((t) => t.subject));
       setSessionQuestions([]);
       setSessionResponses({});
       setSessionTimeSpent(0);
@@ -1092,8 +1105,9 @@ export default function App() {
             : pattern.numericalLimitPerSubject,
         paperSource: "r2-gated",
         gatedPaperId: paperId,
-        totalPrinted: meta.totalPrinted,
-        markingLabel: meta.marking.mcq,
+        totalPrinted: meta.totalPrinted ?? meta.questionCount,
+        toAttempt: meta.toAttempt || meta.questionCount,
+        markingLabel: meta.marking?.mcq ?? "+4/-1",
       });
       setReportReturnScreen(returnTarget ?? "mock-config");
       navigateTo("cbt");
@@ -1101,7 +1115,7 @@ export default function App() {
       const loadedByPart: Partial<Record<"phy" | "chem" | "math", GatedQuestionPublic[]>> = {};
       const flushOrdered = () => {
         const merged: GatedQuestionPublic[] = [];
-        for (const t of targetSubjects) {
+        for (const t of resolvedSubjects) {
           if (loadedByPart[t.part]) {
             merged.push(...loadedByPart[t.part]!);
           }
@@ -1110,8 +1124,8 @@ export default function App() {
       };
 
       // Load primary (`phy`) and secondary (`chem`, `math`) subjects in parallel
-      const first = targetSubjects[0];
-      const rest = targetSubjects.slice(1);
+      const first = resolvedSubjects[0];
+      const rest = resolvedSubjects.slice(1);
 
       const restPromise =
         rest.length > 0
@@ -1870,6 +1884,7 @@ export default function App() {
                   )
                 }
                 reducedMotion={reducedMotion}
+                gatedMeta={gatedMeta}
                 gatedScoreResult={gatedScoreResult}
                 gatedQuestions={gatedQuestions}
                 userWatermark={

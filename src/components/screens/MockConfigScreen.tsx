@@ -264,6 +264,15 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
         const papersForYear = examManifest.filter((p) => p.year === y);
         const liveCount = papersForYear.filter((p) => p.available).length;
         const spec = getExamPatternSpec(exam, y);
+        const sampleWithCounts = papersForYear.find(
+          (p) => typeof p.questionCount === "number" && p.questionCount > 0
+        );
+        const countLabel = sampleWithCounts?.questionCount
+          ? sampleWithCounts.toAttempt &&
+            sampleWithCounts.toAttempt < sampleWithCounts.questionCount
+            ? `${sampleWithCounts.questionCount} Q · Attempt ${sampleWithCounts.toAttempt}`
+            : `${sampleWithCounts.questionCount} Q pattern`
+          : `${spec.totalAttempt} Q pattern`;
         return {
           id: String(y),
           eyebrow: exam === "JEE Advanced" ? "IIT ADVANCED" : "NTA / JEE MAIN",
@@ -276,7 +285,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           title: String(y),
           subtitle:
             liveCount > 0
-              ? `${liveCount} ready · ${spec.totalAttempt} Q pattern`
+              ? `${liveCount} ready · ${countLabel}`
               : papersForYear.length > 0
               ? "Coming soon"
               : "Papers are being updated",
@@ -300,6 +309,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       paperSource: "r2-gated",
       gatedPaperId: selectedShiftOption.paperIdOverride,
       totalPrinted: selectedShiftOption.questionCount,
+      toAttempt: selectedShiftOption.toAttempt,
     });
   };
 
