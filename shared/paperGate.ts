@@ -9,23 +9,33 @@ export const DAILY_PAPER_RATE_LIMIT = 40;
  */
 export const PAPER_ID_REGEX = /^(main|advanced)\/(201\d|202[0-6])\/[a-z0-9][a-z0-9-]{0,39}$/;
 export const PAPER_PART_REGEX = /^(meta|phy|chem|math)$/;
+export const WEBP_FILE_REGEX = /^[a-z0-9][a-z0-9/_-]{0,140}\.webp$/;
 
 export type PaperPart = "meta" | "phy" | "chem" | "math";
 export type PaperQuestionType = "mcq" | "num" | "multi";
+
+export interface PaperSectionRule {
+  count: number;
+  attempt: number;
+}
+
+export type PaperSectionsMap = Partial<
+  Record<"phy" | "chem" | "math", Record<string, PaperSectionRule>>
+>;
 
 export interface PaperMeta {
   exam: "JEE Main" | "JEE Advanced";
   year: number;
   date: string;
   shift: string;
-  totalPrinted: number;
+  totalPrinted?: number;
   toAttempt: number;
   marking: {
     mcq: string;
     num: string;
     multi?: string;
   };
-  sections: string[];
+  sections: string[] | PaperSectionsMap;
   questionCount: number;
   free: boolean;
   isSample?: boolean;
@@ -34,8 +44,11 @@ export interface PaperMeta {
 
 export interface PaperQuestionRaw {
   n: number;
+  paperN?: number;
   section: string;
   type: PaperQuestionType;
+  stem?: string;
+  opts?: string[];
   img: string;
   ans: string;
   options?: string[];
@@ -46,8 +59,11 @@ export interface PaperQuestionRaw {
 
 export interface PaperQuestionPublic {
   n: number;
+  paperN?: number;
   section: string;
   type: PaperQuestionType;
+  stem?: string;
+  opts?: string[];
   img: string;
   options?: string[];
   chapter?: string;
@@ -111,8 +127,76 @@ export function isValidPaperPart(part: unknown): part is PaperPart {
   return typeof part === "string" && PAPER_PART_REGEX.test(part);
 }
 
+/**
+ * Strict allow-list validator for `/api/paper/img?id=...&f=...`.
+ * Rejects "..", leading "/", backslashes, double slashes, and any character
+ * outside `[a-z0-9/_-]` plus a `.webp` extension.
+ */
+export function sanitizeWebpFileParam(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+  if (
+    cleaned.startsWith("/") ||
+    cleaned.includes("..") ||
+    cleaned.includes("\\") ||
+    cleaned.includes("//") ||
+    cleaned.includes("?") ||
+    cleaned.includes("#")
+  ) {
+    return null;
+  }
+  if (!WEBP_FILE_REGEX.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
 export function buildR2Key(id: string, part: PaperPart): string {
   return `${id}/${part}.json`;
+}
+
+export function subjectToPartKey(subject: string): "phy" | "chem" | "math" {
+  const canonical = normalizeSubjectName(subject);
+  if (canonical === "Physics") return "phy";
+  if (canonical === "Chemistry") return "chem";
+  return "math";
+}
+
+export function normalizeSectionCode(raw: string | undefined): string {
+  const cleaned = String(raw ?? "")
+    .trim()
+    .replace(/^(?:section\s+)+/i, "")
+    .trim();
+  return cleaned.toUpperCase() || "A";
+}
+
+export function getSectionRuleForMeta(
+  meta: PaperMeta,
+  subject: string,
+  section: string
+): PaperSectionRule | null {
+  const sections = meta?.sections;
+  if (!sections || Array.isArray(sections) || typeof sections !== "object") {
+    return null;
+  }
+  const subjKey = subjectToPartKey(subject);
+  const subjMap = sections[subjKey];
+  if (!subjMap || typeof subjMap !== "object") return null;
+
+  const secCode = normalizeSectionCode(section);
+  const rule = subjMap[secCode] ?? subjMap[section] ?? subjMap[secCode.toLowerCase()];
+  if (
+    !rule ||
+    typeof rule !== "object" ||
+    typeof rule.count !== "number" ||
+    typeof rule.attempt !== "number" ||
+    !Number.isFinite(rule.count) ||
+    !Number.isFinite(rule.attempt)
+  ) {
+    return null;
+  }
+  return { count: Math.max(0, Math.round(rule.count)), attempt: Math.max(0, Math.round(rule.attempt)) };
 }
 
 export function parseMarkingRule(
@@ -188,6 +272,7 @@ function isPlainRecord(v: unknown): v is Record<string, unknown> {
 
 function hasQuestionLikeField(obj: Record<string, unknown>): boolean {
   return (
+    "stem" in obj ||
     "img" in obj ||
     "image" in obj ||
     "imageUrl" in obj ||
@@ -347,6 +432,14 @@ function normalizeRawQuestion(
       ? "num"
       : "mcq";
 
+  const rawPaperN = item.paperN ?? item.paper_n;
+  const parsedPaperN = Number(rawPaperN);
+  const paperN =
+    Number.isFinite(parsedPaperN) && parsedPaperN > 0
+      ? Math.round(parsedPaperN)
+      : undefined;
+
+  const rawStem = typeof item.stem === "string" ? item.stem.trim() : "";
   const rawImg =
     item.img ??
     item.image ??
@@ -360,6 +453,7 @@ function normalizeRawQuestion(
     item.src ??
     "";
   const img = typeof rawImg === "string" ? rawImg.trim() : "";
+  const effectiveImg = rawStem || img;
 
   const rawSec = item.section ?? item.sec ?? fallbackSection;
   const section =
@@ -379,12 +473,25 @@ function normalizeRawQuestion(
   const numericTolerance =
     typeof rawTol === "number" && Number.isFinite(rawTol) ? rawTol : undefined;
 
-  const isDropped = Boolean(
-    item.isDropped ?? item.dropped ?? item.isBonus ?? false
-  );
+  const isDropped =
+    Boolean(item.isDropped ?? item.dropped ?? item.isBonus ?? false) ||
+    ans.toUpperCase() === "DROPPED";
 
-  const normalized: PaperQuestionRaw = { n, section, type: qType, img, ans };
-  if (options && options.length > 0) normalized.options = options;
+  const normalized: PaperQuestionRaw = {
+    n,
+    section,
+    type: qType,
+    img: effectiveImg,
+    ans,
+  };
+  if (paperN !== undefined) normalized.paperN = paperN;
+  if (rawStem) normalized.stem = rawStem;
+  if (options && options.length > 0) {
+    normalized.options = options;
+    if (Array.isArray(item.opts) || rawStem) {
+      normalized.opts = options;
+    }
+  }
   if (chapter) normalized.chapter = chapter;
   if (numericTolerance !== undefined) normalized.numericTolerance = numericTolerance;
   if (isDropped) normalized.isDropped = true;
@@ -516,6 +623,15 @@ export function stripAnswersFromSubject(
       type: q.type,
       img: q.img,
     };
+    if (q.paperN !== undefined) {
+      pub.paperN = q.paperN;
+    }
+    if (q.stem) {
+      pub.stem = q.stem;
+    }
+    if (Array.isArray(q.opts) && q.opts.length > 0) {
+      pub.opts = q.opts;
+    }
     if (Array.isArray(q.options) && q.options.length > 0) {
       pub.options = q.options;
     }
@@ -739,6 +855,7 @@ export interface IncomingAnswerItem {
 
 export interface ScoredQuestionResult {
   n: number;
+  paperN?: number;
   subject: "Physics" | "Chemistry" | "Mathematics";
   section: string;
   type: PaperQuestionType;
@@ -749,6 +866,9 @@ export interface ScoredQuestionResult {
   userAnswer: string;
   correctAnswer: string;
   isBonus?: boolean;
+  isDropped?: boolean;
+  counted: boolean;
+  sectionAttemptLimit?: number;
 }
 
 export interface ScoredPaperPayload {
@@ -795,6 +915,143 @@ export function buildQuestionKey(subject: string, n: number): string {
   return `${prefix}-${n}`;
 }
 
+function extractUserAnswerText(
+  q: PaperQuestionRaw,
+  rawResp: IncomingAnswerItem | string | undefined
+): string {
+  if (typeof rawResp === "string") {
+    return rawResp.trim();
+  }
+  if (rawResp && typeof rawResp === "object") {
+    if (q.type === "num") {
+      return typeof rawResp.value === "string" ? rawResp.value.trim() : "";
+    }
+    if (Array.isArray(rawResp.selected)) {
+      return rawResp.selected
+        .map((s) => String(s).trim().toUpperCase())
+        .filter(Boolean)
+        .sort()
+        .join(",");
+    }
+    if (typeof rawResp.value === "string") {
+      return rawResp.value.trim();
+    }
+  }
+  return "";
+}
+
+function evaluateRawQuestionAnswer(
+  q: PaperQuestionRaw,
+  userAnswerText: string,
+  rule: ParsedMarkingRule
+): {
+  status: "correct" | "incorrect" | "unattempted";
+  marks: number;
+  isBonus: boolean;
+  isDropped: boolean;
+  officialAns: string;
+} {
+  const officialAns = String(q.ans ?? "").trim();
+  const upperAns = officialAns.toUpperCase();
+
+  // "DROPPED" (or isDropped flag): everyone receives full marks
+  if (q.isDropped || upperAns === "DROPPED") {
+    return {
+      status: "correct",
+      marks: rule.correct,
+      isBonus: true,
+      isDropped: true,
+      officialAns: "DROPPED",
+    };
+  }
+
+  if (!userAnswerText) {
+    return {
+      status: "unattempted",
+      marks: 0,
+      isBonus: false,
+      isDropped: false,
+      officialAns,
+    };
+  }
+
+  // "ANY": any valid finite numerical answer is accepted
+  if (upperAns === "ANY") {
+    const userNum = Number(userAnswerText.trim());
+    if (Number.isFinite(userNum)) {
+      return {
+        status: "correct",
+        marks: rule.correct,
+        isBonus: false,
+        isDropped: false,
+        officialAns: "ANY",
+      };
+    }
+    return {
+      status: "incorrect",
+      marks: rule.wrong,
+      isBonus: false,
+      isDropped: false,
+      officialAns: "ANY",
+    };
+  }
+
+  // Numerical: supports single value or pipe-separated alternatives ("41|42"), tolerance 0.01
+  if (q.type === "num") {
+    const userNum = Number(userAnswerText.trim());
+    const tol = typeof q.numericTolerance === "number" ? q.numericTolerance : 0.01;
+    const candidates = officialAns
+      .split("|")
+      .map((part) => Number(part.trim()))
+      .filter((num) => Number.isFinite(num));
+    const matched =
+      Number.isFinite(userNum) &&
+      candidates.some((targetNum) => Math.abs(userNum - targetNum) <= tol);
+    return {
+      status: matched ? "correct" : "incorrect",
+      marks: matched ? rule.correct : rule.wrong,
+      isBonus: false,
+      isDropped: false,
+      officialAns,
+    };
+  }
+
+  // Multiple correct ("C,D") or multi-letter ans on mcq: exact set match required
+  const isMultiTarget = q.type === "multi" || officialAns.includes(",");
+  if (isMultiTarget) {
+    const userNorm = normalizeMultiAnswer(userAnswerText);
+    const targetNorm = normalizeMultiAnswer(officialAns);
+    if (!userNorm) {
+      return {
+        status: "unattempted",
+        marks: 0,
+        isBonus: false,
+        isDropped: false,
+        officialAns,
+      };
+    }
+    const matched = userNorm === targetNorm;
+    return {
+      status: matched ? "correct" : "incorrect",
+      marks: matched ? rule.correct : rule.wrong,
+      isBonus: false,
+      isDropped: false,
+      officialAns,
+    };
+  }
+
+  // Single-choice letter ("B")
+  const userOpt = userAnswerText.trim().toUpperCase();
+  const matched = userOpt === upperAns;
+  return {
+    status: matched ? "correct" : "incorrect",
+    marks: matched ? rule.correct : rule.wrong,
+    isBonus: false,
+    isDropped: false,
+    officialAns,
+  };
+}
+
 export function scorePaperResponses(
   id: string,
   meta: PaperMeta,
@@ -819,105 +1076,120 @@ export function scorePaperResponses(
     const normalizedFile = normalizeSubjectFileRaw(subjFile);
     const subj = normalizedFile.subject;
     const bucket = subjectSummary[subj];
-    const qs = normalizedFile.questions;
 
-    for (const q of qs) {
-      const rule = getMarkingForType(meta, q.type);
-      const qKey = buildQuestionKey(subj, q.n);
-      // Accept keyed by "phy-1" or bare question number "1"
-      const rawResp = responses[qKey] ?? responses[String(q.n)];
+    // Group questions by normalized section while preserving section order
+    const bySection = new Map<string, PaperQuestionRaw[]>();
+    for (const q of normalizedFile.questions) {
+      const secCode = normalizeSectionCode(q.section);
+      const list = bySection.get(secCode) ?? [];
+      list.push(q);
+      bySection.set(secCode, list);
+    }
 
-      let userAnswerText = "";
-      if (typeof rawResp === "string") {
-        userAnswerText = rawResp.trim();
-      } else if (rawResp && typeof rawResp === "object") {
-        if (q.type === "num") {
-          userAnswerText = typeof rawResp.value === "string" ? rawResp.value.trim() : "";
-        } else if (Array.isArray(rawResp.selected)) {
-          userAnswerText = rawResp.selected
-            .map((s) => String(s).trim().toUpperCase())
-            .filter(Boolean)
-            .sort()
-            .join(",");
-        } else if (typeof rawResp.value === "string") {
-          userAnswerText = rawResp.value.trim();
-        }
-      }
+    for (const [secCode, secQuestions] of bySection.entries()) {
+      // Evaluate in ascending question-number order
+      const ordered = [...secQuestions].sort((a, b) => a.n - b.n);
+      const secRule = getSectionRuleForMeta(meta, subj, secCode);
+      const hasOptionalLimit =
+        secRule !== null && secRule.attempt > 0 && secRule.attempt < ordered.length;
+      const attemptLimit = hasOptionalLimit ? secRule!.attempt : ordered.length;
 
-      const officialAns = String(q.ans ?? "").trim();
-      let status: "correct" | "incorrect" | "unattempted" = "unattempted";
-      let marks = 0;
-      let isBonus = false;
+      // Section max score respects attempt limit (e.g. attempt any 5 of 10 => max 20 marks, not 40)
+      const secFirstRule = ordered[0]
+        ? getMarkingForType(meta, ordered[0].type)
+        : { correct: 4, wrong: -1 };
+      const sectionMaxMarks = ordered
+        .slice(0, attemptLimit)
+        .reduce(
+          (sum, q) => sum + getMarkingForType(meta, q.type).correct,
+          0
+        ) || attemptLimit * secFirstRule.correct;
 
-      if (q.isDropped) {
-        status = "correct";
-        marks = rule.correct;
-        isBonus = true;
-      } else if (!userAnswerText) {
-        status = "unattempted";
-        marks = 0;
-      } else if (q.type === "num") {
-        const userNum = Number(userAnswerText);
-        const targetNum = Number(officialAns);
-        const tol = typeof q.numericTolerance === "number" ? q.numericTolerance : 0.05;
-        if (Number.isFinite(userNum) && Number.isFinite(targetNum) && Math.abs(userNum - targetNum) <= tol) {
-          status = "correct";
-          marks = rule.correct;
-        } else {
-          status = "incorrect";
-          marks = rule.wrong;
-        }
-      } else if (q.type === "multi") {
-        const userNorm = normalizeMultiAnswer(userAnswerText);
-        const targetNorm = normalizeMultiAnswer(officialAns);
-        if (!userNorm) {
-          status = "unattempted";
-          marks = 0;
-        } else if (userNorm === targetNorm) {
-          status = "correct";
-          marks = rule.correct;
-        } else {
-          status = "incorrect";
-          marks = rule.wrong;
-        }
-      } else {
-        const userOpt = userAnswerText.toUpperCase();
-        const targetOpt = officialAns.toUpperCase();
-        if (userOpt === targetOpt) {
-          status = "correct";
-          marks = rule.correct;
-        } else {
-          status = "incorrect";
-          marks = rule.wrong;
-        }
-      }
-
-      maxScore += rule.correct;
-      totalScore += marks;
+      maxScore += sectionMaxMarks;
       if (bucket) {
-        bucket.count += 1;
-        bucket.max += rule.correct;
-        bucket.score += marks;
-        if (status === "correct") bucket.correct += 1;
+        bucket.max += sectionMaxMarks;
+        bucket.count += attemptLimit;
       }
 
-      if (status === "correct") correctCount += 1;
-      else if (status === "incorrect") incorrectCount += 1;
-      else unattemptedCount += 1;
+      let attemptedCountedSoFar = 0;
 
-      results.push({
-        n: q.n,
-        subject: subj,
-        section: q.section,
-        type: q.type,
-        chapter: q.chapter,
-        status,
-        marks,
-        maxMarks: rule.correct,
-        userAnswer: userAnswerText || "Unattempted",
-        correctAnswer: officialAns,
-        ...(isBonus ? { isBonus: true } : {}),
-      });
+      for (const q of ordered) {
+        const rule = getMarkingForType(meta, q.type);
+        const qKey = buildQuestionKey(subj, q.n);
+        const rawResp = responses[qKey] ?? responses[String(q.n)];
+        const userAnswerText = extractUserAnswerText(q, rawResp);
+        const evalRes = evaluateRawQuestionAnswer(q, userAnswerText, rule);
+
+        let counted = true;
+        let effectiveMarks = evalRes.marks;
+
+        if (evalRes.isDropped) {
+          // Dropped by NTA: everyone receives full marks
+          counted = true;
+          effectiveMarks = rule.correct;
+        } else if (hasOptionalLimit) {
+          if (userAnswerText) {
+            if (attemptedCountedSoFar < attemptLimit) {
+              counted = true;
+              attemptedCountedSoFar += 1;
+            } else {
+              counted = false;
+              effectiveMarks = 0;
+            }
+          } else {
+            counted = false;
+            effectiveMarks = 0;
+          }
+        }
+
+        if (counted) {
+          totalScore += effectiveMarks;
+          if (bucket) {
+            bucket.score += effectiveMarks;
+            if (evalRes.status === "correct") bucket.correct += 1;
+          }
+          if (evalRes.status === "correct") correctCount += 1;
+          else if (evalRes.status === "incorrect") incorrectCount += 1;
+          else unattemptedCount += 1;
+        } else if (!hasOptionalLimit) {
+          unattemptedCount += 1;
+        }
+
+        const item: ScoredQuestionResult = {
+          n: q.n,
+          subject: subj,
+          section: q.section,
+          type: q.type,
+          chapter: q.chapter,
+          status: evalRes.status,
+          marks: effectiveMarks,
+          maxMarks: rule.correct,
+          userAnswer: userAnswerText || "Unattempted",
+          correctAnswer: evalRes.officialAns,
+          counted,
+          ...(q.paperN !== undefined ? { paperN: q.paperN } : {}),
+          ...(hasOptionalLimit ? { sectionAttemptLimit: attemptLimit } : {}),
+          ...(evalRes.isBonus ? { isBonus: true } : {}),
+          ...(evalRes.isDropped ? { isDropped: true } : {}),
+        };
+        results.push(item);
+      }
+
+      // Track unattempted slots left open within optional sections
+      if (hasOptionalLimit) {
+        const remainingSlots = Math.max(
+          0,
+          attemptLimit -
+            attemptedCountedSoFar -
+            results.filter(
+              (r) =>
+                r.subject === subj &&
+                normalizeSectionCode(r.section) === secCode &&
+                r.isDropped
+            ).length
+        );
+        unattemptedCount += remainingSlots;
+      }
     }
   }
 

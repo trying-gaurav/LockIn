@@ -160,6 +160,12 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
       const evaluated = gatedScoreResult.results.map((r) => {
         const id = buildGatedQuestionKey(r.subject, r.n);
         const gq = gatedByKey.get(id);
+        const rawOpts =
+          Array.isArray(gq?.opts) && gq.opts.length > 0
+            ? gq.opts
+            : Array.isArray(gq?.options) && gq.options.length > 0
+            ? gq.options
+            : undefined;
         const q: JeeQuestion = {
           id,
           exam: gatedScoreResult.exam,
@@ -177,8 +183,9 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           difficulty: "Moderate",
           marksCorrect: r.maxMarks,
           marksWrong: r.status === "incorrect" ? r.marks : -1,
-          imageUrl: gq?.img,
-          options: gq?.options,
+          isDropped: Boolean(r.isDropped),
+          imageUrl: gq?.stem || gq?.img,
+          options: rawOpts,
           prompt: "",
           formulaHintTitle: "",
           formulaHint: "",
@@ -192,6 +199,9 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
           marks: r.marks,
           isPartial: false,
           isBonus: Boolean(r.isBonus),
+          isDropped: Boolean(r.isDropped),
+          counted: r.counted,
+          sectionAttemptLimit: r.sectionAttemptLimit,
           serverUserAnswer: r.userAnswer,
           serverCorrectAnswer: r.correctAnswer,
         };
@@ -246,6 +256,9 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
         questionNumber: origIdx + 1,
         response: resp,
         ...res,
+        isDropped: Boolean(q.isDropped),
+        counted: true as boolean | undefined,
+        sectionAttemptLimit: undefined as number | undefined,
         serverUserAnswer: undefined as string | undefined,
         serverCorrectAnswer: undefined as string | undefined,
       };
@@ -541,17 +554,41 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
               marks,
               isPartial,
               isBonus,
+              isDropped,
+              counted,
+              sectionAttemptLimit,
               serverUserAnswer,
               serverCorrectAnswer,
             },
           ) => {
           const isBookmarked = safeBookmarkedIds.includes(q.id);
+          const parseOptionLetters = (rawVal: string | undefined): Set<string> => {
+            const set = new Set<string>();
+            if (!rawVal || rawVal === "Unattempted") return set;
+            const upper = rawVal.trim().toUpperCase();
+            if (upper === "DROPPED" || upper === "ANY") return set;
+            for (const token of upper.split(/[,\s]+/).filter(Boolean)) {
+              if (/^[A-D]$/.test(token)) set.add(token);
+            }
+            return set;
+          };
           const formatAnswerWithOption = (rawVal: string | undefined): string => {
             if (!rawVal || rawVal === "Unattempted") return "—";
-            if (q.kind === "numeric" || !Array.isArray(q.options) || q.options.length === 0) {
-              return rawVal;
+            const trimmed = rawVal.trim();
+            const upper = trimmed.toUpperCase();
+            if (upper === "DROPPED") return "Dropped by NTA";
+            if (upper === "ANY") return "Any numerical value";
+            if (q.kind === "numeric" || trimmed.includes("|")) {
+              return trimmed
+                .split("|")
+                .map((p) => p.trim())
+                .filter(Boolean)
+                .join(" or ");
             }
-            const parts = rawVal.split(/[,\s]+/).filter(Boolean);
+            if (!Array.isArray(q.options) || q.options.length === 0) {
+              return trimmed;
+            }
+            const parts = trimmed.split(/[,\s]+/).filter(Boolean);
             return parts
               .map((token) => {
                 const optIdx = token.toUpperCase().charCodeAt(0) - 65;
@@ -561,24 +598,31 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                     return `${token.toUpperCase()} · ${text}`;
                   }
                 }
-                return token;
+                return token.toUpperCase();
               })
               .join(", ");
           };
-          const displayUserAnswer =
+          const rawUserVal =
             serverUserAnswer !== undefined && serverUserAnswer.trim() !== ""
-              ? formatAnswerWithOption(serverUserAnswer)
+              ? serverUserAnswer.trim()
               : q.kind === "numeric"
-              ? response?.numericValue.trim() || "—"
+              ? response?.numericValue.trim() || ""
               : response?.selectedIndices.length
-              ? formatAnswerWithOption(
-                  response.selectedIndices
-                    .map((i) => String.fromCharCode(65 + i))
-                    .join(", ")
-                )
-              : "—";
+              ? response.selectedIndices
+                  .map((i) => String.fromCharCode(65 + i))
+                  .join(", ")
+              : "";
+          const wasAttempted =
+            Boolean(rawUserVal) && rawUserVal !== "Unattempted";
+          const displayUserAnswer = wasAttempted
+            ? formatAnswerWithOption(rawUserVal)
+            : "—";
           const rawCorrectAnswer =
-            isBonus || q.isDropped
+            isDropped ||
+            q.isDropped ||
+            String(serverCorrectAnswer ?? "").trim().toUpperCase() === "DROPPED"
+              ? "DROPPED"
+              : isBonus
               ? "Bonus (All Correct)"
               : serverCorrectAnswer !== undefined &&
                 String(serverCorrectAnswer).trim() !== ""
@@ -594,11 +638,28 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                   .join(", ")
               : "";
           const displayCorrectAnswer =
-            rawCorrectAnswer === "Bonus (All Correct)"
+            rawCorrectAnswer === "DROPPED"
+              ? "Dropped by NTA"
+              : rawCorrectAnswer === "Bonus (All Correct)"
               ? rawCorrectAnswer
               : rawCorrectAnswer
               ? formatAnswerWithOption(rawCorrectAnswer)
               : "—";
+          const correctLetterSet =
+            q.kind !== "numeric"
+              ? parseOptionLetters(rawCorrectAnswer)
+              : new Set<string>();
+          const userLetterSet =
+            q.kind !== "numeric" && wasAttempted
+              ? parseOptionLetters(rawUserVal)
+              : new Set<string>();
+          const isDroppedFinal =
+            isDropped || q.isDropped || rawCorrectAnswer === "DROPPED";
+          const isExtraNotCounted =
+            sectionAttemptLimit !== undefined &&
+            counted === false &&
+            wasAttempted &&
+            !isDroppedFinal;
 
           return (
             <div
@@ -606,13 +667,20 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
               className="glass-panel perf-card rounded-[26px] p-6 sm:p-7 space-y-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  {status === "correct" ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  {isExtraNotCounted ? (
+                    <span className="inline-flex items-center gap-1 text-[#9A6B00] dark:text-[#FFC21A]">
+                      <MinusCircle className="w-4 h-4" />
+                      <span>Extra · Not Counted (0)</span>
+                    </span>
+                  ) : status === "correct" ? (
                     <span className="inline-flex items-center gap-1 text-[#00C4A7]">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>
-                        {isBonus
-                          ? `NTA Bonus (+${marks})`
+                        {isDroppedFinal
+                          ? `Dropped by NTA (+${marks})`
+                          : isBonus
+                          ? `Bonus (+${marks})`
                           : isPartial
                           ? `Partial (+${marks})`
                           : `Correct (+${marks})`}
@@ -633,6 +701,16 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                   <span className="text-[#141414]/65 dark:text-[#F4F3EF]/65">
                     Q{questionNumber} · {q.subject} · {q.section ? formatSectionLabel(q.section) : q.chapter}
                   </span>
+                  {sectionAttemptLimit !== undefined &&
+                    (counted === true ? (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#00C4A7]/15 text-[#00A88F] dark:text-[#00C4A7]">
+                        Counted
+                      </span>
+                    ) : wasAttempted && !isDroppedFinal ? (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#FFC21A]/18 text-[#9A6B00] dark:text-[#FFC21A]">
+                        Not Counted
+                      </span>
+                    ) : null)}
                 </div>
 
                 <button
@@ -682,6 +760,91 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                     />
                   </div>
                 ))}
+
+              {/* Option Review Cards (marks correct option and student's choice) */}
+              {q.kind !== "numeric" &&
+                Array.isArray(q.options) &&
+                q.options.length > 0 && (
+                  <div
+                    className={
+                      q.options.some(isImageOptionValue)
+                        ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
+                        : "space-y-2"
+                    }
+                  >
+                    {q.options.map((opt, idx) => {
+                      const letter = String.fromCharCode(65 + idx);
+                      const isCorrectOpt = correctLetterSet.has(letter);
+                      const isUserOpt = userLetterSet.has(letter);
+                      const optIsImage = isImageOptionValue(opt);
+                      const cardClass = isCorrectOpt
+                        ? "bg-[#00C4A7]/12 border-[#00C4A7] shadow-[0_0_18px_rgba(0,196,167,0.12)]"
+                        : isUserOpt
+                        ? "bg-[#FF2A1F]/12 border-[#FF2A1F]"
+                        : "bg-black/[0.025] dark:bg-white/[0.03] border-black/10 dark:border-white/12";
+                      const badgeClass = isCorrectOpt
+                        ? "bg-[#00C4A7] text-[#141414]"
+                        : isUserOpt
+                        ? "bg-[#FF2A1F] text-white"
+                        : "bg-black/8 dark:bg-white/12 text-[#141414] dark:text-[#F4F3EF]";
+                      return (
+                        <div
+                          key={`${q.id}-rev-opt-${idx}`}
+                          className={`rounded-2xl border-2 p-3 flex flex-col gap-2 ${cardClass}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono-num text-xs font-bold shrink-0 ${badgeClass}`}
+                            >
+                              {letter}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isCorrectOpt && (
+                                <span className="px-2 py-0.5 rounded-md bg-[#00C4A7]/20 text-[#00A88F] dark:text-[#00C4A7] text-[10px] font-bold uppercase tracking-wider">
+                                  Correct
+                                </span>
+                              )}
+                              {isUserOpt && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                                    isCorrectOpt
+                                      ? "bg-[#00C4A7]/20 text-[#00A88F] dark:text-[#00C4A7]"
+                                      : "bg-[#FF2A1F]/20 text-[#FF2A1F]"
+                                  }`}
+                                >
+                                  Your Choice
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {optIsImage ? (
+                            isGatedReport ? (
+                              <ProtectedQuestionImage
+                                src={opt}
+                                alt={`Option ${letter}`}
+                                getAuthHeaders={getAuthHeaders}
+                                className="p-1.5 rounded-xl"
+                              />
+                            ) : (
+                              <div className="rounded-xl bg-white p-2 border border-black/10">
+                                <img
+                                  src={opt}
+                                  alt={`Option ${letter}`}
+                                  loading="lazy"
+                                  className="block mx-auto max-w-full h-auto object-contain rounded-lg"
+                                />
+                              </div>
+                            )
+                          ) : (
+                            <span className="text-sm font-medium text-[#141414] dark:text-[#F4F3EF]">
+                              {opt}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
               {/* Highlighted & Generously Spaced Answer Comparison */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-1">

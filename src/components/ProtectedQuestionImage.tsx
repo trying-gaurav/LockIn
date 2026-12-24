@@ -11,7 +11,12 @@ interface ProtectedQuestionImageProps {
 }
 
 export function isProtectedApiImageUrl(src: string): boolean {
-  return src.startsWith("/api/paper-image") || src.includes("/api/paper-image?");
+  return (
+    src.startsWith("/api/paper/img") ||
+    src.includes("/api/paper/img?") ||
+    src.startsWith("/api/paper-image") ||
+    src.includes("/api/paper-image?")
+  );
 }
 
 const MAX_CACHE_ENTRIES = 140;

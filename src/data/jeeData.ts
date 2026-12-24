@@ -5,9 +5,6 @@ import {
   SubjectFilter,
   SubjectName,
 } from "./jeeTypes";
-import { CHEMISTRY_QUESTIONS } from "./questionsChemistry";
-import { MATHS_QUESTIONS } from "./questionsMaths";
-import { PHYSICS_QUESTIONS } from "./questionsPhysics";
 
 export {
   NTA_CHAPTER_CATALOG,
@@ -178,11 +175,7 @@ export function getShiftsForExamYear(exam: ExamType, year: number): string[] {
   return getShiftOptionsForExamYear(exam, year).map((s) => s.code);
 }
 
-export const JEE_QUESTIONS: JeeQuestion[] = [
-  ...PHYSICS_QUESTIONS,
-  ...CHEMISTRY_QUESTIONS,
-  ...MATHS_QUESTIONS,
-];
+export const JEE_QUESTIONS: JeeQuestion[] = [];
 
 /** Exact real count of verified questions currently shipped in the website bank. */
 export const TOTAL_BANK_QUESTIONS: number = JEE_QUESTIONS.length;

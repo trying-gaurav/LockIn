@@ -8,21 +8,32 @@ export interface PublicManifestPaper {
   shift: string;
   free: boolean;
   available: boolean;
+  questionCount?: number;
+  toAttempt?: number;
 }
+
+export interface GatedSectionRule {
+  count: number;
+  attempt: number;
+}
+
+export type GatedSectionsMap = Partial<
+  Record<"phy" | "chem" | "math", Record<string, GatedSectionRule>>
+>;
 
 export interface GatedPaperMeta {
   exam: ExamType;
   year: number;
   date: string;
   shift: string;
-  totalPrinted: number;
+  totalPrinted?: number;
   toAttempt: number;
   marking: {
     mcq: string;
     num: string;
     multi?: string;
   };
-  sections: string[];
+  sections: string[] | GatedSectionsMap;
   questionCount: number;
   free: boolean;
   isSample?: boolean;
@@ -35,10 +46,13 @@ export interface GatedQuestionPublic {
   /** Keyed as "<prefix>-<n>" (e.g. "phy-1", "chem-3", "math-5") */
   id: string;
   n: number;
+  paperN?: number;
   subject: SubjectName;
   section: string;
   type: GatedQuestionType;
   img: string;
+  stem?: string;
+  opts?: string[];
   options?: string[];
   chapter?: string;
   marksCorrect: number;
@@ -49,9 +63,12 @@ export interface GatedSubjectPayload {
   subject: SubjectName;
   questions: Array<{
     n: number;
+    paperN?: number;
     section: string;
     type: GatedQuestionType;
-    img: string;
+    stem?: string;
+    opts?: string[];
+    img?: string;
     options?: string[];
     chapter?: string;
   }>;
@@ -59,6 +76,7 @@ export interface GatedSubjectPayload {
 
 export interface GatedScoredQuestionResult {
   n: number;
+  paperN?: number;
   subject: SubjectName;
   section: string;
   type: GatedQuestionType;
@@ -69,6 +87,9 @@ export interface GatedScoredQuestionResult {
   userAnswer: string;
   correctAnswer: string;
   isBonus?: boolean;
+  isDropped?: boolean;
+  counted?: boolean;
+  sectionAttemptLimit?: number;
 }
 
 export interface GatedScoredPaperPayload {
@@ -139,7 +160,9 @@ function parseManifestArray(raw: unknown): PublicManifestPaper[] {
         date: p.date.trim(),
         shift: p.shift.trim(),
         free: Boolean(p.free),
-        available: Boolean(p.available),
+        available: p.available === true,
+        ...(typeof p.questionCount === "number" ? { questionCount: p.questionCount } : {}),
+        ...(typeof p.toAttempt === "number" ? { toAttempt: p.toAttempt } : {}),
       });
     }
   }
@@ -147,8 +170,9 @@ function parseManifestArray(raw: unknown): PublicManifestPaper[] {
 }
 
 /**
- * Loads live `/api/manifest` (auto-discovered from R2) merged with static `/manifest.json`
- * once and caches it in memory. Contains ONLY metadata — zero questions or answers.
+ * Loads live `/api/manifest` directly from R2 (`manifest.json`).
+ * Cached in memory for the session; never crashes if missing, empty, or invalid.
+ * Contains ONLY metadata — zero questions or answers.
  */
 export async function loadPublicManifest(
   forceRefresh = false
@@ -156,23 +180,12 @@ export async function loadPublicManifest(
   if (manifestCache && !forceRefresh) return manifestCache;
   if (manifestPromise && !forceRefresh) return manifestPromise;
 
-  manifestPromise = Promise.allSettled([
-    fetch("/manifest.json", { cache: "no-cache" }).then(async (res) =>
-      res.ok ? parseManifestArray(await res.json()) : []
-    ),
-    fetch("/api/manifest", { cache: "default" }).then(async (res) =>
-      res.ok ? parseManifestArray(await res.json()) : []
-    ),
-  ])
-    .then(([staticRes, liveRes]) => {
-      const merged = new Map<string, PublicManifestPaper>();
-      if (staticRes.status === "fulfilled") {
-        for (const p of staticRes.value) merged.set(p.id, p);
-      }
-      if (liveRes.status === "fulfilled") {
-        for (const p of liveRes.value) merged.set(p.id, p);
-      }
-      const list = Array.from(merged.values()).sort(
+  manifestPromise = fetch("/api/manifest", { cache: "default" })
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!ct.includes("application/json")) return [];
+      const list = parseManifestArray(await res.json()).sort(
         (a, b) => b.year - a.year || a.id.localeCompare(b.id)
       );
       manifestCache = list;
@@ -269,6 +282,8 @@ export function parseClientMarkingRule(
   return { correct, wrong: wrongRaw > 0 ? -wrongRaw : wrongRaw };
 }
 
+const STRICT_WEBP_PATH = /^[a-z0-9][a-z0-9/_-]{0,140}\.webp$/;
+
 export function resolveGatedImageUrl(
   paperId: string | undefined,
   rawImg: string
@@ -284,6 +299,11 @@ export function resolveGatedImageUrl(
   }
   if (!paperId) return trimmed;
   const cleaned = trimmed.replace(/^\/+/, "");
+  if (STRICT_WEBP_PATH.test(cleaned) && !cleaned.includes("..")) {
+    return `/api/paper/img?id=${encodeURIComponent(paperId)}&f=${encodeURIComponent(
+      cleaned
+    )}`;
+  }
   return `/api/paper-image?id=${encodeURIComponent(paperId)}&file=${encodeURIComponent(
     cleaned
   )}`;
@@ -295,6 +315,7 @@ export function isImageOptionValue(val: string): boolean {
   return (
     /^data:image\//i.test(s) ||
     /^https?:\/\//i.test(s) ||
+    s.startsWith("/api/paper/img") ||
     s.startsWith("/api/paper-image") ||
     /\.(webp|png|jpe?g|gif|svg)$/i.test(s)
   );
@@ -317,20 +338,30 @@ export function mapSubjectPayloadToQuestions(
   return (Array.isArray(payload.questions) ? payload.questions : []).map((q) => {
     const rule =
       q.type === "num" ? numRule : q.type === "multi" ? multiRule : mcqRule;
+    const rawStemOrImg = (q.stem || q.img || "").trim();
+    const rawOptList =
+      Array.isArray(q.opts) && q.opts.length > 0
+        ? q.opts
+        : Array.isArray(q.options) && q.options.length > 0
+        ? q.options
+        : [];
     const resolvedOptions =
-      Array.isArray(q.options) && q.options.length > 0
-        ? q.options.map((opt) =>
+      rawOptList.length > 0
+        ? rawOptList.map((opt) =>
             isImageOptionValue(opt) ? resolveGatedImageUrl(paperId, opt) : opt
           )
         : undefined;
+    const resolvedStem = resolveGatedImageUrl(paperId, rawStemOrImg);
     return {
       id: buildGatedQuestionKey(canonicalSubject, q.n),
       n: q.n,
+      ...(q.paperN !== undefined ? { paperN: q.paperN } : {}),
       subject: canonicalSubject,
       section: q.section,
       type: q.type,
-      img: resolveGatedImageUrl(paperId, q.img),
-      ...(resolvedOptions ? { options: resolvedOptions } : {}),
+      img: resolvedStem,
+      ...(q.stem ? { stem: resolvedStem } : {}),
+      ...(resolvedOptions ? { options: resolvedOptions, opts: resolvedOptions } : {}),
       chapter: q.chapter,
       marksCorrect: rule.correct,
       marksWrong: rule.wrong,

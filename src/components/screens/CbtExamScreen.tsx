@@ -100,6 +100,36 @@ function formatSectionLabel(raw?: string): string {
   return `Section ${code}`;
 }
 
+function getGatedSectionRule(
+  meta: GatedPaperMeta | null,
+  subject: SubjectName | undefined,
+  sectionCode: string
+): { count: number; attempt: number } | null {
+  if (!meta || !subject || !meta.sections || Array.isArray(meta.sections)) {
+    return null;
+  }
+  const partKey =
+    subject === "Physics" ? "phy" : subject === "Chemistry" ? "chem" : "math";
+  const subjSecs = meta.sections[partKey];
+  if (!subjSecs || typeof subjSecs !== "object") return null;
+  const target = normalizeSectionCode(sectionCode).toUpperCase();
+  const matchedKey = Object.keys(subjSecs).find(
+    (k) => normalizeSectionCode(k).toUpperCase() === target
+  );
+  if (!matchedKey) return null;
+  const rule = subjSecs[matchedKey];
+  if (
+    !rule ||
+    typeof rule.count !== "number" ||
+    typeof rule.attempt !== "number" ||
+    !Number.isFinite(rule.count) ||
+    !Number.isFinite(rule.attempt)
+  ) {
+    return null;
+  }
+  return { count: rule.count, attempt: rule.attempt };
+}
+
 function sanitizeNumericInput(raw: string): string {
   const trimmed = raw.replace(/[^\d.-]/g, "");
   if (!trimmed) return "";
@@ -154,6 +184,12 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             : rawSec === "math" || rawSec === "maths" || rawSec === "mathematics"
             ? "Mathematics"
             : formatSectionLabel(gq.section) || gq.subject;
+        const rawOpts =
+          Array.isArray(gq.opts) && gq.opts.length > 0
+            ? gq.opts
+            : Array.isArray(gq.options) && gq.options.length > 0
+            ? gq.options
+            : undefined;
         return {
         id: gq.id,
         exam: config.exam,
@@ -171,14 +207,9 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         difficulty: "Moderate",
         marksCorrect: gq.marksCorrect,
         marksWrong: gq.marksWrong,
-        imageUrl: gq.img,
+        imageUrl: gq.stem || gq.img,
         prompt: "",
-        options:
-          gq.type === "num"
-            ? undefined
-            : Array.isArray(gq.options) && gq.options.length > 0
-            ? gq.options
-            : undefined,
+        options: gq.type === "num" ? undefined : rawOpts,
         formulaHintTitle: "",
         formulaHint: "",
         solution: "",
@@ -286,7 +317,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     }
   }, [config.timed, remainingSeconds, elapsedSeconds, onSubmitTest, totalAllowedSeconds]);
 
-  // Keyboard shortcuts: N next, P previous, M mark for review
+  // Keyboard shortcuts: N next, P previous, M mark for review, 1-4 / A-D select option
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (showSubmitModal) return;
@@ -324,6 +355,50 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             [activeQ.id]: {
               ...existing,
               markedForReview: !existing.markedForReview,
+              visited: true,
+            },
+          };
+        });
+      } else if (
+        key === "1" ||
+        key === "2" ||
+        key === "3" ||
+        key === "4" ||
+        key === "a" ||
+        key === "b" ||
+        key === "c" ||
+        key === "d"
+      ) {
+        const activeQ = safeQuestions[currentIndex];
+        if (!activeQ || activeQ.kind === "numeric") return;
+        const optIdx =
+          key >= "1" && key <= "4"
+            ? Number(key) - 1
+            : key.charCodeAt(0) - 97;
+        const maxOpts =
+          Array.isArray(activeQ.options) && activeQ.options.length > 0
+            ? activeQ.options.length
+            : 4;
+        if (optIdx < 0 || optIdx >= maxOpts) return;
+        e.preventDefault();
+        setResponses((prev) => {
+          const existing = prev[activeQ.id] ?? {
+            selectedIndices: [],
+            numericValue: "",
+            markedForReview: false,
+            visited: true,
+          };
+          const nextSelected =
+            activeQ.kind === "single"
+              ? [optIdx]
+              : existing.selectedIndices.includes(optIdx)
+              ? existing.selectedIndices.filter((i) => i !== optIdx)
+              : [...existing.selectedIndices, optIdx];
+          return {
+            ...prev,
+            [activeQ.id]: {
+              ...existing,
+              selectedIndices: nextSelected,
               visited: true,
             },
           };
@@ -434,7 +509,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     };
   }, [isGatedMode]);
 
-  // Priority authenticated prefetch of nearby questions, option images, and subject tab starts
+  // Lazy-load current question and prefetch ONLY the next 2 questions
   useEffect(() => {
     if (!isGatedMode || safeQuestions.length === 0) return;
 
@@ -450,67 +525,16 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       return urls;
     };
 
-    const priorityUrls: string[] = [];
-    // Current question option images (if any)
-    priorityUrls.push(...collectQuestionImages(safeQuestions[currentIndex]).slice(1));
-    // Next 8 questions
-    for (let offset = 1; offset <= 8; offset++) {
-      priorityUrls.push(...collectQuestionImages(safeQuestions[currentIndex + offset]));
-    }
-    // Previous 2 questions
+    const nextTwoUrls: string[] = [];
     for (let offset = 1; offset <= 2; offset++) {
-      priorityUrls.push(...collectQuestionImages(safeQuestions[currentIndex - offset]));
-    }
-    // First 2 questions of each subject tab so tab switches feel instant
-    const seenBySubject: Record<string, number> = {};
-    for (const q of safeQuestions) {
-      const count = seenBySubject[q.subject] ?? 0;
-      if (count < 2) {
-        seenBySubject[q.subject] = count + 1;
-        priorityUrls.push(...collectQuestionImages(q));
-      }
+      nextTwoUrls.push(...collectQuestionImages(safeQuestions[currentIndex + offset]));
     }
 
-    const gatedPriority = priorityUrls.filter(isProtectedApiImageUrl);
-    if (gatedPriority.length > 0) {
-      prefetchProtectedImages(gatedPriority, getAuthHeaders, true);
-    }
-
-    // Legacy/non-gated image decode warmup
-    for (let offset = 1; offset <= 3; offset++) {
-      const nextQ = safeQuestions[currentIndex + offset];
-      if (!nextQ?.imageUrl || isProtectedApiImageUrl(nextQ.imageUrl)) continue;
-      const img = new Image();
-      img.src = nextQ.imageUrl;
-      if (typeof img.decode === "function") {
-        img.decode().catch(() => undefined);
-      }
+    const gatedNextTwo = nextTwoUrls.filter(isProtectedApiImageUrl);
+    if (gatedNextTwo.length > 0) {
+      prefetchProtectedImages(gatedNextTwo, getAuthHeaders, true);
     }
   }, [isGatedMode, safeQuestions, currentIndex, getAuthHeaders]);
-
-  // Gentle background warmup of the rest of the CURRENT paper so jumping to any palette number is instant
-  useEffect(() => {
-    if (!isGatedMode || safeQuestions.length === 0) return;
-    const timer = window.setTimeout(() => {
-      const allUrls: string[] = [];
-      for (const q of safeQuestions) {
-        if (q.imageUrl && isProtectedApiImageUrl(q.imageUrl)) {
-          allUrls.push(q.imageUrl);
-        }
-        if (Array.isArray(q.options)) {
-          for (const opt of q.options) {
-            if (isImageOptionValue(opt) && isProtectedApiImageUrl(opt)) {
-              allUrls.push(opt);
-            }
-          }
-        }
-      }
-      if (allUrls.length > 0) {
-        prefetchProtectedImages(allUrls, getAuthHeaders, false);
-      }
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [isGatedMode, safeQuestions, getAuthHeaders]);
 
   const totalAnsweredCount =
     overallCounts.answered + overallCounts.answeredMarked;
@@ -679,11 +703,32 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     visited: true,
   };
 
+  const currentSectionARule = getGatedSectionRule(gatedMeta, activeSubject, "A");
+  const currentSectionBRule = getGatedSectionRule(gatedMeta, activeSubject, "B");
+  const hasGatedSectionMeta = Boolean(
+    isGatedMode &&
+      gatedMeta?.sections &&
+      !Array.isArray(gatedMeta.sections)
+  );
+  const currentQuestionSectionRule = getGatedSectionRule(
+    gatedMeta,
+    currentQuestion.subject,
+    currentQuestion.section || "A"
+  );
+  const effectiveNumericalLimit = hasGatedSectionMeta
+    ? currentSectionBRule && currentSectionBRule.attempt < currentSectionBRule.count
+      ? currentSectionBRule.attempt
+      : null
+    : numericalLimit;
+
+  // For gated papers with optional sections, server scores the first <attempt> attempted
+  // in question-number order — never hard-block typing so students can revise freely.
   const isNumericLockedByNta =
+    !hasGatedSectionMeta &&
     currentQuestion.kind === "numeric" &&
-    numericalLimit !== null &&
-    subjectNumericalStats.totalOffered > numericalLimit &&
-    subjectNumericalStats.attemptedOtherCount >= numericalLimit;
+    effectiveNumericalLimit !== null &&
+    subjectNumericalStats.totalOffered > effectiveNumericalLimit &&
+    subjectNumericalStats.attemptedOtherCount >= effectiveNumericalLimit;
 
   const updateCurrentResponse = (patch: Partial<QuestionResponse>) => {
     if (
@@ -865,9 +910,20 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       <div className="space-y-4 pt-3 border-t border-black/8 dark:border-white/10">
         {sectionAEntries.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              <span>Section A (MCQ)</span>
-              <span className="font-mono-num">{sectionAEntries.length} Qs</span>
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                <span>Section A (MCQ)</span>
+                <span className="font-mono-num">
+                  {currentSectionARule?.count ?? sectionAEntries.length} Qs
+                </span>
+              </div>
+              {currentSectionARule &&
+                currentSectionARule.attempt < currentSectionARule.count && (
+                  <p className="text-[11px] font-semibold text-[#FFC21A]">
+                    Attempt any {currentSectionARule.attempt} of{" "}
+                    {currentSectionARule.count}
+                  </p>
+                )}
             </div>
             <div className="grid grid-cols-5 gap-2">
               {sectionAEntries.map((entry) => {
@@ -899,9 +955,20 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
         {sectionBEntries.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
-              <span>Section B (Numerical)</span>
-              <span className="font-mono-num">{sectionBEntries.length} Qs</span>
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
+                <span>Section B (Numerical)</span>
+                <span className="font-mono-num">
+                  {currentSectionBRule?.count ?? sectionBEntries.length} Qs
+                </span>
+              </div>
+              {currentSectionBRule &&
+                currentSectionBRule.attempt < currentSectionBRule.count && (
+                  <p className="text-[11px] font-semibold text-[#FFC21A]">
+                    Attempt any {currentSectionBRule.attempt} of{" "}
+                    {currentSectionBRule.count}
+                  </p>
+                )}
             </div>
             <div className="grid grid-cols-5 gap-2">
               {sectionBEntries.map((entry) => {
@@ -940,7 +1007,13 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
       {/* Keyboard shortcut legend on desktop */}
       {!isDrawer && (
-        <div className="hidden lg:flex items-center justify-center gap-2.5 text-[10px] font-semibold text-[#141414]/45 dark:text-[#F4F3EF]/45 pt-1">
+        <div className="hidden lg:flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[10px] font-semibold text-[#141414]/45 dark:text-[#F4F3EF]/45 pt-1">
+          <span>
+            <kbd className="px-1.5 py-0.5 rounded bg-black/8 dark:bg-white/10 font-mono-num">
+              1–4 / A–D
+            </kbd>{" "}
+            Select
+          </span>
           <span>
             <kbd className="px-1.5 py-0.5 rounded bg-black/8 dark:bg-white/10 font-mono-num">
               N
@@ -1244,14 +1317,38 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     >
                       Numerical Value Response
                     </label>
-                    {numericalLimit !== null &&
-                      subjectNumericalStats.totalOffered > numericalLimit && (
+                    {currentQuestionSectionRule &&
+                      currentQuestionSectionRule.attempt <
+                        currentQuestionSectionRule.count && (
+                        <span className="font-mono-num text-[11px] font-bold text-[#FFC21A]">
+                          Attempt any {currentQuestionSectionRule.attempt} of{" "}
+                          {currentQuestionSectionRule.count}
+                        </span>
+                      )}
+                    {!hasGatedSectionMeta &&
+                      effectiveNumericalLimit !== null &&
+                      subjectNumericalStats.totalOffered >
+                        effectiveNumericalLimit && (
                         <span className="font-mono-num text-[11px] font-bold text-[#FFC21A]">
                           Section B: {subjectNumericalStats.totalAttemptedInSubj}/
-                          {numericalLimit} attempted
+                          {effectiveNumericalLimit} attempted
                         </span>
                       )}
                   </div>
+                  {hasGatedSectionMeta &&
+                    currentQuestionSectionRule &&
+                    currentQuestionSectionRule.attempt <
+                      currentQuestionSectionRule.count &&
+                    subjectNumericalStats.totalAttemptedInSubj >
+                      currentQuestionSectionRule.attempt && (
+                      <div className="p-2.5 rounded-xl bg-[#FFC21A]/15 border border-[#FFC21A]/40 text-xs font-medium text-[#9A6B00] dark:text-[#FFC21A]">
+                        You have entered{" "}
+                        {subjectNumericalStats.totalAttemptedInSubj} answers in
+                        this section. The first{" "}
+                        {currentQuestionSectionRule.attempt} attempted in
+                        question order will be counted.
+                      </div>
+                    )}
                   {sectionBLockNotice && (
                     <div className="p-2.5 rounded-xl bg-[#FF2A1F]/14 border border-[#FF2A1F]/40 text-xs font-semibold text-[#FF2A1F]">
                       {sectionBLockNotice}
@@ -1363,7 +1460,13 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   </div>
                   {Array.isArray(currentQuestion.options) &&
                   currentQuestion.options.length > 0 ? (
-                    <div className="space-y-2.5">
+                    <div
+                      className={
+                        currentQuestion.options.some(isImageOptionValue)
+                          ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
+                          : "space-y-2.5"
+                      }
+                    >
                       {currentQuestion.options.map((opt, idx) => {
                         const letter = String.fromCharCode(65 + idx);
                         const selected = currentResp.selectedIndices.includes(idx);
@@ -1373,16 +1476,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                             key={`${currentQuestion.id}-opt-${idx}`}
                             type="button"
                             onClick={() => toggleOption(idx)}
-                            whileTap={reducedMotion ? undefined : { scale: 0.99 }}
+                            whileTap={reducedMotion ? undefined : { scale: 0.985 }}
                             transition={PIECE_MOTION.tight}
-                            className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+                            className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left flex ${
+                              optIsImage ? "items-start" : "items-center"
+                            } gap-3 transition-all cursor-pointer ${
                               selected
-                                ? "bg-[#2E8BFF]/15 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-sm"
-                                : "bg-white/60 dark:bg-white/4 border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-black/25 dark:hover:border-white/25"
+                                ? "bg-[#2E8BFF]/14 border-[#2E8BFF] text-[#141414] dark:text-[#F4F3EF] shadow-[0_6px_20px_rgba(46,139,255,0.18)]"
+                                : "bg-white/60 dark:bg-white/4 border-black/10 dark:border-white/12 text-[#141414] dark:text-[#F4F3EF] hover:border-[#2E8BFF]/55 hover:bg-white/80 dark:hover:bg-white/8"
                             }`}
                           >
                             <span
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono-num text-xs font-bold shrink-0 ${
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center font-mono-num text-sm font-bold shrink-0 ${
                                 selected
                                   ? "bg-[#2E8BFF] text-white"
                                   : "bg-black/8 dark:bg-white/12"
@@ -1395,9 +1500,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                                 <ProtectedQuestionImage
                                   src={opt}
                                   alt={`Option ${letter}`}
-                                  maxHeightClassName="max-h-24"
                                   getAuthHeaders={getAuthHeaders}
-                                  className="p-1.5"
+                                  className="p-2 rounded-xl"
                                 />
                               </div>
                             ) : (
