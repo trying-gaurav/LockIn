@@ -1,0 +1,52 @@
+r2_key,block,actual_subject,q,page,ans
+adv/2024_1/p01_q01.png,0,math,1,1,B
+adv/2024_1/p01_q02.png,0,math,2,1,C
+adv/2024_1/p02_q03.png,0,math,3,2,B
+adv/2024_1/p02_q04.png,0,math,4,2,A
+adv/2024_1/p03_q05.png,0,math,5,3,"A, C, D"
+adv/2024_1/p04_q06.png,0,math,6,4,"B, C, D"
+adv/2024_1/p04_q07.png,0,math,7,4,"A, B, C"
+adv/2024_1/p05_q08.png,0,math,8,5,[8]
+adv/2024_1/p05_q09.png,0,math,9,5,[20]
+adv/2024_1/p05_q10.png,0,math,10,5,[16]
+adv/2024_1/p05_q11.png,0,math,11,5,[665]
+adv/2024_1/p06_q12.png,0,math,12,6,[5]
+adv/2024_1/p06_q13.png,0,math,13,6,[42]
+adv/2024_1/p07_q14.png,0,math,14,7,C
+adv/2024_1/p08_q15.png,0,math,15,8,C
+adv/2024_1/p09_q16.png,0,math,16,9,C
+adv/2024_1/p10_q17.png,0,math,17,10,C
+adv/2024_1/p11_q01.png,1,phy,1,11,A
+adv/2024_1/p11_q02.png,1,phy,2,11,A
+adv/2024_1/p11_q03.png,1,phy,3,11,B
+adv/2024_1/p11_q04.png,1,phy,4,11,C
+adv/2024_1/p12_q05.png,1,phy,5,12,"A, B, C"
+adv/2024_1/p13_q06.png,1,phy,6,13,"A, C, D"
+adv/2024_1/p13_q07.png,1,phy,7,13,"A, B"
+adv/2024_1/p14_q08.png,1,phy,8,14,[25000]
+adv/2024_1/p14_q09.png,1,phy,9,14,[12]
+adv/2024_1/p14_q10.png,1,phy,10,14,[8]
+adv/2024_1/p15_q11.png,1,phy,11,15,[200]
+adv/2024_1/p15_q12.png,1,phy,12,15,[3]
+adv/2024_1/p15_q13.png,1,phy,13,15,[18]
+adv/2024_1/p16_q14.png,1,phy,14,16,B
+adv/2024_1/p17_q15.png,1,phy,15,17,C
+adv/2024_1/p17_q16.png,1,phy,16,17,A
+adv/2024_1/p18_q17.png,1,phy,17,18,A
+adv/2024_1/p19_q01.png,2,chem,1,19,D
+adv/2024_1/p19_q02.png,2,chem,2,19,A
+adv/2024_1/p20_q03.png,2,chem,3,20,B
+adv/2024_1/p20_q04.png,2,chem,4,20,C
+adv/2024_1/p21_q05.png,2,chem,5,21,"A, B, C"
+adv/2024_1/p22_q06.png,2,chem,6,22,"A, B, D"
+adv/2024_1/p22_q07.png,2,chem,7,22,"A, D"
+adv/2024_1/p23_q08.png,2,chem,8,23,[8120]
+adv/2024_1/p24_q09.png,2,chem,9,24,[3]
+adv/2024_1/p24_q10.png,2,chem,10,24,[18]
+adv/2024_1/p24_q11.png,2,chem,11,24,[1]
+adv/2024_1/p25_q12.png,2,chem,12,25,[909]
+adv/2024_1/p25_q13.png,2,chem,13,25,[1]
+adv/2024_1/p27_q14.png,2,chem,14,27,C
+adv/2024_1/p28_q15.png,2,chem,15,28,B
+adv/2024_1/p29_q16.png,2,chem,16,29,A
+adv/2024_1/p30_q17.png,2,chem,17,30,C
