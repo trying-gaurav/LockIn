@@ -23,6 +23,13 @@ export interface AdvIndexItem {
   r2_key: string;
 }
 
+export interface AdvQuestionAnswerKey {
+  subject?: string;
+  q?: number;
+  ans: string;
+  r2_key?: string;
+}
+
 export interface AdvIndexPaper {
   paper: string; // e.g. "2026_1"
   year: number;
@@ -30,8 +37,9 @@ export interface AdvIndexPaper {
   mode: AdvPaperMode;
   count: number;
   with_ans: number;
-  answerKeyCount?: number;
   items: AdvIndexItem[];
+  question_answer_keys?: Record<string, AdvQuestionAnswerKey>;
+  answerKeyCount?: number;
 }
 
 export function buildAdvImageUrl(r2Key: string): string {
@@ -39,13 +47,23 @@ export function buildAdvImageUrl(r2Key: string): string {
   return `${ADV_BASE}/${cleanKey}`;
 }
 
+export function getAdvAnswerKeyCount(
+  paper: Pick<AdvIndexPaper, "with_ans" | "answerKeyCount">
+): number {
+  const withAns =
+    Number.isFinite(paper.with_ans) && paper.with_ans > 0 ? paper.with_ans : 0;
+  if (withAns > 0) return withAns;
+  return paper.answerKeyCount !== undefined &&
+    Number.isFinite(paper.answerKeyCount) &&
+    paper.answerKeyCount > 0
+    ? paper.answerKeyCount
+    : 0;
+}
+
 export function hasAdvAnswerKey(
-  paper: Pick<AdvIndexPaper, "with_ans"> & Partial<Pick<AdvIndexPaper, "answerKeyCount">>
+  paper: Pick<AdvIndexPaper, "with_ans" | "answerKeyCount">
 ): boolean {
-  const itemKeys = Number.isFinite(paper.with_ans) && paper.with_ans > 0;
-  const mapKeys =
-    typeof paper.answerKeyCount === "number" && paper.answerKeyCount > 0;
-  return itemKeys || mapKeys;
+  return getAdvAnswerKeyCount(paper) > 0;
 }
 
 function parsePaperMeta(paperId: string): { year: number; paperNumber: number } {
@@ -100,6 +118,49 @@ function normalizeAdvIndexItem(
   };
 }
 
+function normalizeQuestionAnswerKeys(raw: unknown): {
+  map?: Record<string, AdvQuestionAnswerKey>;
+  count: number;
+} {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { count: 0 };
+  }
+  const src = raw as Record<string, unknown>;
+  const map: Record<string, AdvQuestionAnswerKey> = {};
+  let count = 0;
+
+  for (const [key, value] of Object.entries(src)) {
+    const cleanKey = key.trim();
+    if (!cleanKey) continue;
+    if (typeof value === "string") {
+      const ans = value.trim();
+      map[cleanKey] = { ans, r2_key: cleanKey };
+      if (ans) count++;
+      continue;
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const obj = value as Record<string, unknown>;
+    const ans = typeof obj.ans === "string" ? obj.ans.trim() : "";
+    const subject =
+      typeof obj.subject === "string" && obj.subject.trim()
+        ? obj.subject.trim().toLowerCase()
+        : undefined;
+    const qNum =
+      obj.q !== undefined && obj.q !== null && Number.isFinite(Number(obj.q))
+        ? Number(obj.q)
+        : undefined;
+    map[cleanKey] = {
+      ...(subject ? { subject } : {}),
+      ...(qNum !== undefined ? { q: qNum } : {}),
+      ans,
+      r2_key: cleanKey,
+    };
+    if (ans) count++;
+  }
+
+  return Object.keys(map).length > 0 ? { map, count } : { count: 0 };
+}
+
 function normalizeAdvIndexPayload(raw: unknown): AdvIndexPaper[] {
   const list: unknown[] = Array.isArray(raw)
     ? raw
@@ -130,6 +191,7 @@ function normalizeAdvIndexPayload(raw: unknown): AdvIndexPaper[] {
       obj.with_ans >= 0
         ? obj.with_ans
         : items.filter((it) => it.ans.trim().length > 0).length;
+    const normalizedKeys = normalizeQuestionAnswerKeys(obj.question_answer_keys);
 
     papers.push({
       paper: paperId,
@@ -138,13 +200,9 @@ function normalizeAdvIndexPayload(raw: unknown): AdvIndexPaper[] {
       mode,
       count,
       with_ans: withAns,
-      answerKeyCount:
-        obj.question_answer_keys && typeof obj.question_answer_keys === "object"
-          ? Object.values(obj.question_answer_keys as Record<string, unknown>).filter(
-              (v) => String(v ?? "").trim().length > 0
-            ).length
-          : 0,
       items,
+      ...(normalizedKeys.map ? { question_answer_keys: normalizedKeys.map } : {}),
+      ...(normalizedKeys.count > 0 ? { answerKeyCount: normalizedKeys.count } : {}),
     });
   }
 
@@ -501,3 +559,37 @@ export function getSortedAdvScanItems(paper: AdvIndexPaper): AdvIndexItem[] {
     return a.r2_key.localeCompare(b.r2_key);
   });
 }
+
+export interface AdvSortedAnswerKeyEntry {
+  r2_key: string;
+  subject: SubjectName;
+  q: number;
+  ans: string;
+}
+
+export function getSortedAdvAnswerKeys(
+  paper: AdvIndexPaper
+): AdvSortedAnswerKeyEntry[] {
+  const dict = paper.question_answer_keys;
+  if (!dict) return [];
+  return Object.entries(dict)
+    .map(([r2Key, entry], idx) => {
+      const subject = mapSubjectCodeToName(entry.subject);
+      const q =
+        typeof entry.q === "number" && Number.isFinite(entry.q) ? entry.q : idx + 1;
+      return {
+        r2_key: entry.r2_key || r2Key,
+        subject,
+        q,
+        ans: String(entry.ans ?? "").trim(),
+      };
+    })
+    .sort((a, b) => {
+      const sa = subjectRank(a.subject);
+      const sb = subjectRank(b.subject);
+      if (sa !== sb) return sa - sb;
+      if (a.q !== b.q) return a.q - b.q;
+      return a.r2_key.localeCompare(b.r2_key);
+    });
+}
+

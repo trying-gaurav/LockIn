@@ -71,6 +71,7 @@ import {
 } from "./data/gatedPapers";
 import {
   AdvIndexPaper,
+  getAdvAnswerKeyCount,
   hasAdvAnswerKey,
   loadAdvIndex,
   mapAdvPaperToQuestions,
@@ -481,6 +482,7 @@ export default function App() {
         state?.screen &&
         (STATELESS_HASH_SCREENS.has(state.screen) ||
           state.screen === "cbt" ||
+          state.screen === "adv-scan" ||
           state.screen === "report")
           ? state.screen
           : STATELESS_HASH_SCREENS.has(hashScreen)
@@ -1090,10 +1092,14 @@ export default function App() {
           advPaperKey: paper.paper,
           advMode: "full_page_scan",
           advWithAns: paper.with_ans,
+          advAnswerKeyCount: getAdvAnswerKeyCount(paper),
           practiceOnly: true,
           totalPrinted: paper.count,
           toAttempt: paper.count,
-          keyStatus: "missing",
+          keyStatus: hasKey ? "verified" : "missing",
+          paperNotice: !hasKey
+            ? "Key pending — Practice Mode enabled. Auto-grading and scoring are disabled until the official answer key is added."
+            : undefined,
         });
         navigateTo("adv-scan");
         return;

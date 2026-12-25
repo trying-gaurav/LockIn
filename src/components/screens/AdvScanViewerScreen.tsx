@@ -3,16 +3,23 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
+  EyeOff,
   FileScan,
   ImageOff,
+  KeyRound,
   RotateCcw,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import {
   AdvIndexPaper,
+  AdvSortedAnswerKeyEntry,
   buildAdvImageUrl,
+  getAdvAnswerKeyCount,
+  getSortedAdvAnswerKeys,
   getSortedAdvScanItems,
+  hasAdvAnswerKey,
 } from "../../data/advR2Papers";
 import { TestConfig } from "../../data/jeeTypes";
 import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
@@ -45,6 +52,21 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
   reducedMotion = false,
 }) => {
   const pages = useMemo(() => getSortedAdvScanItems(paper), [paper]);
+  const hasKey = hasAdvAnswerKey(paper);
+  const answerKeyCount = getAdvAnswerKeyCount(paper);
+  const answerKeys = useMemo(() => getSortedAdvAnswerKeys(paper), [paper]);
+  const groupedAnswerKeys = useMemo(() => {
+    const groups: Record<string, AdvSortedAnswerKeyEntry[]> = {};
+    for (const entry of answerKeys) {
+      const list = groups[entry.subject] ?? [];
+      list.push(entry);
+      groups[entry.subject] = list;
+    }
+    return ["Physics", "Chemistry", "Mathematics"]
+      .filter((subj) => (groups[subj]?.length ?? 0) > 0)
+      .map((subj) => [subj, groups[subj]] as const);
+  }, [answerKeys]);
+  const [showAnswerKeys, setShowAnswerKeys] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -62,6 +84,7 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
     setPageIdx(0);
     setZoom(1);
     setElapsedSeconds(0);
+    setShowAnswerKeys(false);
   }, [paper.paper]);
 
   useEffect(() => {
@@ -163,9 +186,16 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
                   <FileScan className="w-3 h-3" />
                   Full Page Scan
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]">
-                  Key pending · Practice Mode
-                </span>
+                {hasKey ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00C4A7]/18 text-[#00A88F] dark:text-[#00C4A7]">
+                    <KeyRound className="w-3 h-3" />
+                    Key ready · {answerKeyCount} keys
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-md bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]">
+                    Key pending · Practice Mode
+                  </span>
+                )}
                 <span className="text-[#141414]/60 dark:text-[#F4F3EF]/60 font-mono-num">
                   Page {clampedIdx + 1} / {pages.length}
                 </span>
@@ -217,17 +247,102 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
 
       {/* Main Scan Viewer */}
       <div className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 space-y-4">
-        {/* Practice-only notice */}
-        <div className="rounded-2xl px-4 py-2.5 bg-[#FFC21A]/15 border border-[#FFC21A]/35 text-xs font-medium text-[#141414] dark:text-[#F4F3EF] flex flex-wrap items-center justify-between gap-2">
-          <span>
-            This paper is a scanned question booklet with{" "}
-            <strong>no answer key yet</strong>. Auto-grading and scoring are disabled
-            — solve at your own pace.
-          </span>
-          <span className="font-mono-num text-[11px] opacity-70">
-            Use ← / → keys to flip pages
-          </span>
-        </div>
+        {/* Answer key / Practice notice */}
+        {hasKey ? (
+          <div className="rounded-2xl px-4 py-2.5 bg-[#00C4A7]/12 border border-[#00C4A7]/30 text-xs font-medium text-[#141414] dark:text-[#F4F3EF] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>{answerKeyCount} official answer keys</strong> available for
+              this scanned booklet. Keep them hidden while solving, or expand to check
+              your answers.
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="font-mono-num text-[11px] opacity-70 hidden sm:inline">
+                Use ← / → keys to flip pages
+              </span>
+              {answerKeys.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAnswerKeys((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00C4A7] text-[#141414] text-[11px] font-bold hover:brightness-105 cursor-pointer"
+                >
+                  {showAnswerKeys ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" />
+                      <span>Hide Answer Key</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Show Answer Key</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl px-4 py-2.5 bg-[#FFC21A]/15 border border-[#FFC21A]/35 text-xs font-medium text-[#141414] dark:text-[#F4F3EF] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              This paper is a scanned question booklet with{" "}
+              <strong>no answer key yet</strong>. Auto-grading and scoring are disabled
+              — solve at your own pace.
+            </span>
+            <span className="font-mono-num text-[11px] opacity-70">
+              Use ← / → keys to flip pages
+            </span>
+          </div>
+        )}
+
+        {/* Collapsible Answer Key Reference */}
+        {hasKey && showAnswerKeys && groupedAnswerKeys.length > 0 && (
+          <div className="glass-panel-strong rounded-[22px] p-4 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#00A88F] dark:text-[#00C4A7] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>
+                  Answer Key · {answerKeyCount} / {answerKeys.length} entries filled
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAnswerKeys(false)}
+                className="text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60 hover:underline cursor-pointer"
+              >
+                Collapse
+              </button>
+            </div>
+            <div className="space-y-3">
+              {groupedAnswerKeys.map(([subjectName, entries]) => (
+                <div key={subjectName} className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-[#141414]/75 dark:text-[#F4F3EF]/75">
+                    {subjectName} ({entries.length})
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-1.5">
+                    {entries.map((entry) => (
+                      <div
+                        key={entry.r2_key}
+                        className="rounded-lg px-2 py-1.5 border border-black/8 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] flex items-center justify-between gap-1 font-mono-num text-[11px]"
+                      >
+                        <span className="text-[#141414]/55 dark:text-[#F4F3EF]/55 font-semibold">
+                          Q{entry.q}
+                        </span>
+                        <span
+                          className={`font-bold truncate ${
+                            entry.ans
+                              ? "text-[#00A88F] dark:text-[#00C4A7]"
+                              : "text-[#9A6B00] dark:text-[#FFC21A]"
+                          }`}
+                        >
+                          {entry.ans || "—"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Page Jump Strip */}
         <div

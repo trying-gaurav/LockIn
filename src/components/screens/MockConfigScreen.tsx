@@ -17,6 +17,7 @@ import {
 } from "../../data/gatedPapers";
 import {
   AdvIndexPaper,
+  getAdvAnswerKeyCount,
   hasAdvAnswerKey,
   loadAdvIndex,
 } from "../../data/advR2Papers";
@@ -93,6 +94,7 @@ function manifestPaperToSlot(
 
 function advPaperToSlot(paper: AdvIndexPaper): ShiftOption {
   const hasKey = hasAdvAnswerKey(paper);
+  const keyCount = getAdvAnswerKeyCount(paper);
   const shiftLabel = `Paper ${paper.paperNumber}`;
   const slotKind =
     paper.mode === "full_page_scan"
@@ -106,7 +108,9 @@ function advPaperToSlot(paper: AdvIndexPaper): ShiftOption {
     dateLabel: `${paper.year} · ${shiftLabel}`,
     sessionLabel:
       paper.mode === "full_page_scan"
-        ? "Full Page Scans (Practice)"
+        ? hasKey
+          ? "Full Page Scans · Key Ready"
+          : "Full Page Scans (Practice)"
         : hasKey
         ? "Cropped CBT · Answer Key Ready"
         : "Cropped Questions (Key Pending)",
@@ -122,6 +126,7 @@ function advPaperToSlot(paper: AdvIndexPaper): ShiftOption {
     advPaperKey: paper.paper,
     advMode: paper.mode,
     withAns: paper.with_ans,
+    answerKeyCount: keyCount,
   };
 }
 
@@ -234,6 +239,8 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           didAutoFocusRef.current = true;
           const firstWithKey =
             list.find((p) => p.mode === "cropped" && hasAdvAnswerKey(p)) ??
+            list.find((p) => p.mode === "cropped") ??
+            list.find((p) => hasAdvAnswerKey(p)) ??
             list[0];
           if (firstWithKey) {
             setYear(firstWithKey.year);
@@ -310,6 +317,10 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
         (p) => p.mode === "cropped" && hasAdvAnswerKey(p)
       );
       if (firstKeyed) return firstKeyed.year;
+      const firstCropped = advPapers.find((p) => p.mode === "cropped");
+      if (firstCropped) return firstCropped.year;
+      const firstAnyKey = advPapers.find((p) => hasAdvAnswerKey(p));
+      if (firstAnyKey) return firstAnyKey.year;
       if (advPapers.length > 0) return advPapers[0].year;
       return 2026;
     }
@@ -380,10 +391,17 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   const isSelectedAdvScan = Boolean(
     isAdv && selectedAdvPaper?.mode === "full_page_scan"
   );
+  const selectedAdvHasKey = Boolean(
+    isAdv && selectedAdvPaper && hasAdvAnswerKey(selectedAdvPaper)
+  );
+  const selectedAdvKeyCount =
+    isAdv && selectedAdvPaper ? getAdvAnswerKeyCount(selectedAdvPaper) : 0;
+  const selectedAdvTotalKeyEntries =
+    isAdv && selectedAdvPaper?.question_answer_keys
+      ? Object.keys(selectedAdvPaper.question_answer_keys).length
+      : 0;
   const isSelectedAdvPractice = Boolean(
-    isAdv &&
-      selectedAdvPaper &&
-      !hasAdvAnswerKey(selectedAdvPaper)
+    isAdv && selectedAdvPaper && !selectedAdvHasKey
   );
   const isSelectedAvailable = isAdv
     ? Boolean(selectedAdvPaper)
@@ -480,19 +498,21 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   const handleLaunch = () => {
     if (isAdv && selectedAdvPaper) {
       const hasKey = hasAdvAnswerKey(selectedAdvPaper);
+      const isScan = selectedAdvPaper.mode === "full_page_scan";
       onStartTest({
         exam: "JEE Advanced",
         mode: "mock",
         year: selectedAdvPaper.year,
         shift: `Paper ${selectedAdvPaper.paperNumber}`,
-        subject: selectedAdvPaper.mode === "full_page_scan" ? "All" : subject,
-        timed: selectedAdvPaper.mode === "full_page_scan" ? false : timed,
+        subject: isScan ? "All" : subject,
+        timed: isScan ? false : timed,
         durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
         paperSource: "r2-adv-public",
         advPaperKey: selectedAdvPaper.paper,
         advMode: selectedAdvPaper.mode,
         advWithAns: selectedAdvPaper.with_ans,
-        practiceOnly: !hasKey,
+        advAnswerKeyCount: getAdvAnswerKeyCount(selectedAdvPaper),
+        practiceOnly: isScan || !hasKey,
         totalPrinted: selectedAdvPaper.count,
         toAttempt: selectedAdvPaper.count,
         keyStatus: hasKey ? "verified" : "missing",
@@ -593,14 +613,14 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#00C4A7]" />
-                  <span>Full CBT (Auto-Graded)</span>
+                  <span>{isAdv ? "Key Ready (CBT / Scan)" : "Full CBT (Auto-Graded)"}</span>
                 </span>
                 {isAdv && (
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#FFC21A]" />
-                      <span>Cropped / Scan (Key pending)</span>
+                      <span>Key pending (Practice)</span>
                     </span>
                   </>
                 )}
@@ -684,13 +704,17 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                        hasAdvAnswerKey(selectedAdvPaper)
+                        selectedAdvHasKey
                           ? "bg-[#00C4A7]/18 text-[#00A88F] dark:text-[#00C4A7]"
                           : "bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]"
                       }`}
                     >
-                      {hasAdvAnswerKey(selectedAdvPaper)
-                        ? `Key ready (${selectedAdvPaper.with_ans}/${selectedAdvPaper.count})`
+                      {selectedAdvHasKey
+                        ? selectedAdvPaper.mode === "full_page_scan"
+                          ? selectedAdvTotalKeyEntries > selectedAdvKeyCount
+                            ? `Key ready (${selectedAdvKeyCount}/${selectedAdvTotalKeyEntries} Q keys)`
+                            : `Key ready (${selectedAdvKeyCount} Q keys)`
+                          : `Key ready (${selectedAdvPaper.with_ans}/${selectedAdvPaper.count})`
                         : "Key pending"}
                     </span>
                   </>
@@ -702,13 +726,22 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                 ) : isAdv && advError ? (
                   <span>Retry loading the index above.</span>
                 ) : isAdv && selectedAdvPaper ? (
-                  hasAdvAnswerKey(selectedAdvPaper) ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
-                      <span>
-                        Full CBT mode · Auto-grading enabled with official answer key
+                  selectedAdvHasKey ? (
+                    selectedAdvPaper.mode === "full_page_scan" ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                        <span>
+                          Scan booklet + Answer key ready ({selectedAdvKeyCount} question keys available in viewer)
+                        </span>
                       </span>
-                    </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                        <span>
+                          Full CBT mode · Auto-grading enabled with official answer key
+                        </span>
+                      </span>
+                    )
                   ) : selectedAdvPaper.mode === "full_page_scan" ? (
                     <span className="inline-flex items-center gap-1.5">
                       <FileScan className="w-3.5 h-3.5 shrink-0 text-[#FFC21A]" />
@@ -862,7 +895,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
               {!isSelectedAvailable
                 ? "Coming soon"
                 : isSelectedAdvScan
-                ? "Ready · Full Page Scan Viewer (Practice Mode · Key pending)"
+                ? selectedAdvHasKey
+                  ? "Ready · Full Page Scan Viewer (Answer Key Ready)"
+                  : "Ready · Full Page Scan Viewer (Practice Mode · Key pending)"
                 : isSelectedAdvPractice
                 ? "Ready · Practice Mode CBT (Key pending)"
                 : "Ready to Launch · Auto-Scored CBT"}
@@ -874,7 +909,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
             </div>
             <div className="mt-0.5 text-xs text-[#141414]/65 dark:text-[#F4F3EF]/65 font-mono-num">
               {isSelectedAdvScan
-                ? `Page-wise scan booklet · ${selectedAdvPaper?.count ?? 0} pages`
+                ? selectedAdvHasKey
+                  ? `Page-wise scan booklet · ${selectedAdvPaper?.count ?? 0} pages · ${selectedAdvKeyCount} Q keys`
+                  : `Page-wise scan booklet · ${selectedAdvPaper?.count ?? 0} pages`
                 : `${
                     subject === "All" ? "Physics + Chemistry + Maths" : subject
                   } · ${
@@ -896,7 +933,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
             transition={PIECE_MOTION.tight}
             className={`px-6 py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 ${
               isSelectedAvailable
-                ? isSelectedAdvScan || isSelectedAdvPractice
+                ? (isSelectedAdvScan && !selectedAdvHasKey) || isSelectedAdvPractice
                   ? "bg-[#FFC21A] text-[#141414] shadow-[0_10px_28px_rgba(255,194,26,0.32)] hover:brightness-105 cursor-pointer"
                   : "bg-[#2E8BFF] text-white shadow-[0_10px_28px_rgba(46,139,255,0.35)] hover:brightness-105 cursor-pointer"
                 : "bg-black/10 dark:bg-white/10 text-[#141414]/45 dark:text-[#F4F3EF]/40 cursor-not-allowed"

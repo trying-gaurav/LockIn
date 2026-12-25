@@ -52,9 +52,13 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
               const isAvailable = slot.available === true;
               const isPdfOnly = isAvailable && slot.slotKind === "pdf-omr";
               const isAdvScan = isAvailable && slot.slotKind === "adv-scan";
+              const hasSlotKey =
+                (slot.withAns ?? 0) > 0 || (slot.answerKeyCount ?? 0) > 0;
+              const isAdvScanKeyReady = isAdvScan && hasSlotKey;
+              const isAdvScanPending = isAdvScan && !hasSlotKey;
               const isAdvPractice =
                 isAvailable && slot.slotKind === "adv-practice";
-              const isAmberMode = isPdfOnly || isAdvScan || isAdvPractice;
+              const isAmberMode = isPdfOnly || isAdvScanPending || isAdvPractice;
               return (
                 <motion.button
                   key={slot.code}
@@ -95,8 +99,10 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                         {isAvailable && (
                           <span
                             aria-label={
-                              isAdvScan
-                                ? "Full page scan viewer"
+                              isAdvScanKeyReady
+                                ? "Full page scan viewer (key ready)"
+                                : isAdvScanPending
+                                ? "Full page scan viewer (key pending)"
                                 : isAdvPractice
                                 ? "Cropped practice mode"
                                 : isPdfOnly
@@ -129,7 +135,11 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                       ) : isAdvScan ? (
                         <span
                           className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
-                            active
+                            isAdvScanKeyReady
+                              ? active
+                                ? "bg-white/20 text-white"
+                                : "bg-[#00C4A7]/18 text-[#00A88F] dark:text-[#00C4A7]"
+                              : active
                               ? "bg-black/15 text-[#141414]"
                               : "bg-[#FFC21A]/20 text-[#9A6B00] dark:text-[#FFC21A]"
                           }`}
@@ -182,7 +192,9 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                       {slot.shiftLabel}
                       {!isAvailable
                         ? " · Coming soon"
-                        : isAdvScan
+                        : isAdvScanKeyReady
+                        ? ` · Scan · ${slot.answerKeyCount ?? slot.withAns} keys`
+                        : isAdvScanPending
                         ? " · Full Page Scan · Key pending"
                         : isAdvPractice
                         ? " · Key pending"

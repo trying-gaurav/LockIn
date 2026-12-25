@@ -132,6 +132,7 @@ export interface ShiftOption {
   advPaperKey?: string;
   advMode?: "cropped" | "full_page_scan";
   withAns?: number;
+  answerKeyCount?: number;
 }
 
 export type PaletteStatus =
@@ -169,6 +170,7 @@ export interface TestConfig {
   advPaperKey?: string;
   advMode?: "cropped" | "full_page_scan";
   advWithAns?: number;
+  advAnswerKeyCount?: number;
   practiceOnly?: boolean;
   totalPrinted?: number;
   toAttempt?: number;
