@@ -234,14 +234,22 @@ export function resolveShiftKey(shift: string): string | null {
     return trimmed;
   }
 
-  // Match "22 Jan · Shift 1", "22 Jan Shift 1", "02 Apr - Shift 2", etc.
-  const match = trimmed.match(
-    /^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s*[·\-–—]?\s*Shift\s*([12])$/i
+  // Match "22 Jan · Shift 1", "22-Jan, Shift 1", "2025 · 22 Jan · Shift 1", etc.
+  const dayFirst = trimmed.match(
+    /(\d{1,2})[\s\-]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[,\s·\-–—]*Shift\s*([12])/i
   );
+  // Match "Jan 22 Shift 1", "Jan 22 · Shift 2", etc.
+  const monthFirst = dayFirst
+    ? null
+    : trimmed.match(
+        /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[\s\-]+(\d{1,2})[,\s·\-–—]*Shift\s*([12])/i
+      );
+
+  const match = dayFirst || monthFirst;
   if (!match) return null;
 
-  const day = match[1].padStart(2, "0");
-  const monthRaw = match[2];
+  const day = (dayFirst ? match[1] : match[2]).padStart(2, "0");
+  const monthRaw = dayFirst ? match[2] : match[1];
   const month =
     monthRaw.charAt(0).toUpperCase() + monthRaw.slice(1).toLowerCase();
   const shiftNum = match[3];
@@ -264,9 +272,9 @@ export async function loadPercentileData(): Promise<PercentileDataset | null> {
   inflightLoad = fetch("/percentile-data.json")
     .then(async (res) => {
       if (!res.ok) return null;
-      const contentType = res.headers.get("content-type") || "";
-      if (!contentType.toLowerCase().includes("application/json")) return null;
-      const json = (await res.json()) as PercentileDataset;
+      const text = await res.text();
+      if (!text || text.trimStart().startsWith("<")) return null;
+      const json = JSON.parse(text) as PercentileDataset;
       if (!json || typeof json !== "object") return null;
       cachedDataset = json;
       return json;

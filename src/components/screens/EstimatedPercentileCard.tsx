@@ -134,7 +134,6 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
   if (
     !isEligible ||
     !shiftEntry ||
-    !isExactShift ||
     maxMarks <= 0 ||
     !prediction ||
     !chart
@@ -157,9 +156,9 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
               <TrendingUp className="w-3.5 h-3.5" />
               <span>Estimated Percentile</span>
             </span>
-            {shiftEntry._isPlaceholder && (
+            {(shiftEntry._isPlaceholder || !isExactShift) && (
               <span className="px-2 py-0.5 rounded-full bg-[#FFC21A]/18 text-[#9E7000] dark:text-[#FFC21A] text-[10px] font-bold uppercase tracking-wider">
-                Sample Data
+                {isExactShift ? "Sample Data" : "Sample Baseline"}
               </span>
             )}
           </div>
@@ -189,7 +188,9 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
             <span className="text-[#141414]/65 dark:text-[#F4F3EF]/65 font-medium">
               {isExactShift
                 ? `Based on ${shiftEntry.label}`
-                : `Based on placeholder curve · No shift data yet for ${year} (${shift})`}
+                : shift
+                ? `Based on placeholder baseline · No shift-specific data yet for ${year} (${shift})`
+                : `Based on placeholder baseline · JEE Main ${year}`}
             </span>
           </div>
 
