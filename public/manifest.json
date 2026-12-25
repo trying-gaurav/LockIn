@@ -19,13 +19,84 @@
       "available": true
     },
     {
+      "id": "advanced/2018/paper1",
+      "exam": "JEE Advanced",
+      "year": 2018,
+      "date": "2018",
+      "shift": "Paper 1",
+      "free": false,
+      "available": true,
+      "questionCount": 54
+    },
+    {
+      "id": "advanced/2018/paper2",
+      "exam": "JEE Advanced",
+      "year": 2018,
+      "date": "2018",
+      "shift": "Paper 2",
+      "free": false,
+      "available": true,
+      "questionCount": 54
+    },
+    {
       "id": "advanced/2024/paper1",
       "exam": "JEE Advanced",
       "year": 2024,
       "date": "2024",
       "shift": "Paper 1",
       "free": true,
-      "available": true
+      "available": true,
+      "questionCount": 51
+    },
+    {
+      "id": "advanced/2024/paper2",
+      "exam": "JEE Advanced",
+      "year": 2024,
+      "date": "2024",
+      "shift": "Paper 2",
+      "free": false,
+      "available": true,
+      "questionCount": 51
+    },
+    {
+      "id": "advanced/2025/paper1",
+      "exam": "JEE Advanced",
+      "year": 2025,
+      "date": "2025",
+      "shift": "Paper 1",
+      "free": false,
+      "available": true,
+      "questionCount": 48
+    },
+    {
+      "id": "advanced/2025/paper2",
+      "exam": "JEE Advanced",
+      "year": 2025,
+      "date": "2025",
+      "shift": "Paper 2",
+      "free": false,
+      "available": true,
+      "questionCount": 48
+    },
+    {
+      "id": "advanced/2026/paper1",
+      "exam": "JEE Advanced",
+      "year": 2026,
+      "date": "2026",
+      "shift": "Paper 1",
+      "free": false,
+      "available": true,
+      "questionCount": 48
+    },
+    {
+      "id": "advanced/2026/paper2",
+      "exam": "JEE Advanced",
+      "year": 2026,
+      "date": "2026",
+      "shift": "Paper 2",
+      "free": false,
+      "available": true,
+      "questionCount": 54
     }
   ]
 }
