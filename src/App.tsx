@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   User as FirebaseUser,
   onAuthStateChanged,
@@ -8,32 +8,12 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { auth } from "./firebase";
 import { IntroOverlay } from "./components/IntroOverlay";
 import LiquidGrid from "./components/LiquidGrid";
-import {
-  AnalyticsReportScreen,
-  evaluateQuestion,
-} from "./components/screens/AnalyticsReportScreen";
-import { AboutScreen } from "./components/screens/AboutScreen";
-import {
-  AdvScanViewerScreen,
-  AdvScanViewerSubmission,
-} from "./components/screens/AdvScanViewerScreen";
+import type { AdvScanViewerSubmission } from "./components/screens/AdvScanViewerScreen";
 import { AuthModal, AuthOverrides } from "./components/screens/AuthModal";
-import { CbtExamScreen } from "./components/screens/CbtExamScreen";
-import { ExamSelectorScreen } from "./components/screens/ExamSelectorScreen";
-import { FocusClockScreen } from "./components/screens/FocusClockScreen";
 import { HomeScreen } from "./components/screens/HomeScreen";
-import { MockConfigScreen } from "./components/screens/MockConfigScreen";
-import { ModeHubScreen } from "./components/screens/ModeHubScreen";
-import { PrepTrackingScreen } from "./components/screens/PrepTrackingScreen";
-import { PaperVerifierModal } from "./components/screens/PaperVerifierModal";
-import { PyqPracticeScreen } from "./components/screens/PyqPracticeScreen";
-import { PyqSubjectScreen } from "./components/screens/PyqSubjectScreen";
-import { ReaderOmrMockScreen } from "./components/screens/ReaderOmrMockScreen";
 import { SorryNoticeModal } from "./components/screens/SorryNoticeModal";
-import {
-  NotebookScreen,
-  SyllabusScreen,
-} from "./components/screens/SyllabusAndNotebookModals";
+import { evaluateQuestion } from "./lib/evaluateQuestion";
+
 import { NavSection, TopNavBar } from "./components/screens/TopNavBar";
 import { GlassActionMenu } from "./components/swiftpieces/GlassActionMenu";
 import { ScrollNavigator } from "./components/swiftpieces/ScrollNavigator";
@@ -106,6 +86,96 @@ import {
   upsertMockAttemptByPaper,
   upsertWrongMistakes,
 } from "./data/storageRepo";
+
+const AnalyticsReportScreen = lazy(() =>
+  import("./components/screens/AnalyticsReportScreen").then((m) => ({
+    default: m.AnalyticsReportScreen,
+  }))
+);
+const AboutScreen = lazy(() =>
+  import("./components/screens/AboutScreen").then((m) => ({
+    default: m.AboutScreen,
+  }))
+);
+const AdvScanViewerScreen = lazy(() =>
+  import("./components/screens/AdvScanViewerScreen").then((m) => ({
+    default: m.AdvScanViewerScreen,
+  }))
+);
+const CbtExamScreen = lazy(() =>
+  import("./components/screens/CbtExamScreen").then((m) => ({
+    default: m.CbtExamScreen,
+  }))
+);
+const ExamSelectorScreen = lazy(() =>
+  import("./components/screens/ExamSelectorScreen").then((m) => ({
+    default: m.ExamSelectorScreen,
+  }))
+);
+const FocusClockScreen = lazy(() =>
+  import("./components/screens/FocusClockScreen").then((m) => ({
+    default: m.FocusClockScreen,
+  }))
+);
+const MockConfigScreen = lazy(() =>
+  import("./components/screens/MockConfigScreen").then((m) => ({
+    default: m.MockConfigScreen,
+  }))
+);
+const ModeHubScreen = lazy(() =>
+  import("./components/screens/ModeHubScreen").then((m) => ({
+    default: m.ModeHubScreen,
+  }))
+);
+const PrepTrackingScreen = lazy(() =>
+  import("./components/screens/PrepTrackingScreen").then((m) => ({
+    default: m.PrepTrackingScreen,
+  }))
+);
+const PaperVerifierModal = lazy(() =>
+  import("./components/screens/PaperVerifierModal").then((m) => ({
+    default: m.PaperVerifierModal,
+  }))
+);
+const PyqPracticeScreen = lazy(() =>
+  import("./components/screens/PyqPracticeScreen").then((m) => ({
+    default: m.PyqPracticeScreen,
+  }))
+);
+const PyqSubjectScreen = lazy(() =>
+  import("./components/screens/PyqSubjectScreen").then((m) => ({
+    default: m.PyqSubjectScreen,
+  }))
+);
+const ReaderOmrMockScreen = lazy(() =>
+  import("./components/screens/ReaderOmrMockScreen").then((m) => ({
+    default: m.ReaderOmrMockScreen,
+  }))
+);
+const NotebookScreen = lazy(() =>
+  import("./components/screens/SyllabusAndNotebookModals").then((m) => ({
+    default: m.NotebookScreen,
+  }))
+);
+const SyllabusScreen = lazy(() =>
+  import("./components/screens/SyllabusAndNotebookModals").then((m) => ({
+    default: m.SyllabusScreen,
+  }))
+);
+
+function ScreenLoadingFallback() {
+  return (
+    <div className="min-h-[55vh] flex items-center justify-center px-6">
+      <div className="glass-panel rounded-2xl px-5 py-3.5 flex items-center gap-3 text-sm font-medium text-[#141414]/75 dark:text-[#F4F3EF]/75">
+        <span
+          aria-hidden="true"
+          className="h-4 w-4 rounded-full border-2 border-[#2E8BFF]/30 border-t-[#2E8BFF] animate-spin"
+        />
+        <span>Loading...</span>
+      </div>
+    </div>
+  );
+}
 
 type ScreenView =
   | "home"
@@ -184,8 +254,14 @@ function formatCorrectChoiceText(q: JeeQuestion): string {
 }
 
 export default function App() {
-  // Brand Intro Overlay once on mount
-  const [showIntro, setShowIntro] = useState(true);
+  // Brand Intro Overlay once per browser session (still replayable from header)
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("lockkin_intro_seen") !== "1";
+    } catch {
+      return true;
+    }
+  });
 
   // Theme state (defaults to Elevated Dark Obsidian #0B0D12)
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -241,6 +317,11 @@ export default function App() {
 
   const handleIntroDone = useCallback(() => {
     setShowIntro(false);
+    try {
+      sessionStorage.setItem("lockkin_intro_seen", "1");
+    } catch {
+      // ignore storage errors
+    }
     if (!hasShownSorryPopupRef.current) {
       hasShownSorryPopupRef.current = true;
       setShowSorryPopup(true);
@@ -1892,6 +1973,7 @@ export default function App() {
             key={screen}
             className={reducedMotion ? undefined : "animate-view-enter"}
           >
+            <Suspense fallback={<ScreenLoadingFallback />}>
             {screen === "home" && (
               <HomeScreen
                 onSelectJee={handleSelectJeeFromHome}
@@ -2142,6 +2224,7 @@ export default function App() {
                 reducedMotion={reducedMotion}
               />
             )}
+            </Suspense>
           </div>
         </main>
 
@@ -2295,34 +2378,36 @@ export default function App() {
 
         {/* Official JSON Paper Verifier / Importer Modal */}
         {verifierTarget && (
-          <PaperVerifierModal
-            isOpen={Boolean(verifierTarget)}
-            onClose={() => setVerifierTarget(null)}
-            exam={verifierTarget.exam}
-            year={verifierTarget.year}
-            shift={verifierTarget.shift}
-            onSaved={(count) =>
-              showToast(`Saved verified JSON paper (${count} questions).`)
-            }
-            onLaunchVerified={() => {
-              const target = verifierTarget;
-              setVerifierTarget(null);
-              handleStartTest(
-                {
-                  exam: target.exam,
-                  mode: "mock",
-                  year: target.year,
-                  shift: target.shift,
-                  subject: activeConfig?.subject ?? "All",
-                  timed: activeConfig?.timed ?? true,
-                  durationMinutes: activeConfig?.durationMinutes ?? 60,
-                  omrMode: false,
-                },
-                "mock-config"
-              );
-            }}
-            reducedMotion={reducedMotion}
-          />
+          <Suspense fallback={null}>
+            <PaperVerifierModal
+              isOpen={Boolean(verifierTarget)}
+              onClose={() => setVerifierTarget(null)}
+              exam={verifierTarget.exam}
+              year={verifierTarget.year}
+              shift={verifierTarget.shift}
+              onSaved={(count) =>
+                showToast(`Saved verified JSON paper (${count} questions).`)
+              }
+              onLaunchVerified={() => {
+                const target = verifierTarget;
+                setVerifierTarget(null);
+                handleStartTest(
+                  {
+                    exam: target.exam,
+                    mode: "mock",
+                    year: target.year,
+                    shift: target.shift,
+                    subject: activeConfig?.subject ?? "All",
+                    timed: activeConfig?.timed ?? true,
+                    durationMinutes: activeConfig?.durationMinutes ?? 180,
+                    omrMode: false,
+                  },
+                  "mock-config"
+                );
+              }}
+              reducedMotion={reducedMotion}
+            />
+          </Suspense>
         )}
 
         {/* Action Feedback Toast */}

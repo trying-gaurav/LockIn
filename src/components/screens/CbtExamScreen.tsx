@@ -292,7 +292,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     Record<string, number>
   >({});
   const activeStripRef = useRef<HTMLDivElement | null>(null);
-  const totalAllowedSeconds = (config?.durationMinutes ?? 60) * 60;
+  const totalAllowedSeconds = (config?.durationMinutes ?? 180) * 60;
   const remainingSeconds = Math.max(0, totalAllowedSeconds - elapsedSeconds);
 
   const [showPaletteMobile, setShowPaletteMobile] = useState(false);

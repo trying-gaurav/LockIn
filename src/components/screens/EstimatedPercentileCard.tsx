@@ -135,7 +135,6 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
     !isEligible ||
     !shiftEntry ||
     !isExactShift ||
-    shiftEntry._isPlaceholder === true ||
     maxMarks <= 0 ||
     !prediction ||
     !chart

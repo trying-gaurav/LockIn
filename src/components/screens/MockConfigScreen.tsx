@@ -222,7 +222,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   const [shift, setShift] = useState<string>("");
   const [subject, setSubject] = useState<SubjectFilter>("All");
   const [timed, setTimed] = useState<boolean>(true);
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
+  const [durationMinutes, setDurationMinutes] = useState<number>(180);
   const didAutoFocusRef = useRef(false);
 
   useEffect(() => {
