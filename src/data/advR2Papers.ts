@@ -30,6 +30,7 @@ export interface AdvIndexPaper {
   mode: AdvPaperMode;
   count: number;
   with_ans: number;
+  answerKeyCount?: number;
   items: AdvIndexItem[];
 }
 
@@ -38,8 +39,13 @@ export function buildAdvImageUrl(r2Key: string): string {
   return `${ADV_BASE}/${cleanKey}`;
 }
 
-export function hasAdvAnswerKey(paper: Pick<AdvIndexPaper, "with_ans">): boolean {
-  return Number.isFinite(paper.with_ans) && paper.with_ans > 0;
+export function hasAdvAnswerKey(
+  paper: Pick<AdvIndexPaper, "with_ans"> & Partial<Pick<AdvIndexPaper, "answerKeyCount">>
+): boolean {
+  const itemKeys = Number.isFinite(paper.with_ans) && paper.with_ans > 0;
+  const mapKeys =
+    typeof paper.answerKeyCount === "number" && paper.answerKeyCount > 0;
+  return itemKeys || mapKeys;
 }
 
 function parsePaperMeta(paperId: string): { year: number; paperNumber: number } {
@@ -132,6 +138,12 @@ function normalizeAdvIndexPayload(raw: unknown): AdvIndexPaper[] {
       mode,
       count,
       with_ans: withAns,
+      answerKeyCount:
+        obj.question_answer_keys && typeof obj.question_answer_keys === "object"
+          ? Object.values(obj.question_answer_keys as Record<string, unknown>).filter(
+              (v) => String(v ?? "").trim().length > 0
+            ).length
+          : 0,
       items,
     });
   }
