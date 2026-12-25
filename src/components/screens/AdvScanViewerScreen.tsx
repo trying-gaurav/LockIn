@@ -319,9 +319,10 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
         {hasKey ? (
           <div className="rounded-2xl px-4 py-2.5 bg-[#00C4A7]/12 border border-[#00C4A7]/30 text-xs font-medium text-[#141414] dark:text-[#F4F3EF] flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong>{answerKeyCount} official answer keys</strong> available for
-              this scanned booklet. Keep them hidden while solving, or expand to check
-              your answers.
+              <strong>{answerKeyCount} official answer keys</strong> loaded —{" "}
+              {onSubmitScore
+                ? "open OMR to mark answers and click Submit & Score for instant auto-grading."
+                : "keep them hidden while solving, or expand to check your answers."}
             </span>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <span className="font-mono-num text-[11px] opacity-70 hidden sm:inline">

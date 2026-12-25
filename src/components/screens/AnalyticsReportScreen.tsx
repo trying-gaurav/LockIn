@@ -60,6 +60,9 @@ export function evaluateQuestion(
   if (q.isDropped) {
     return { status: "correct", marks: q.marksCorrect, isBonus: true };
   }
+  if (q.keyPending) {
+    return { status: "unattempted", marks: 0 };
+  }
 
   if (!resp) return { status: "unattempted", marks: 0 };
 
@@ -255,14 +258,16 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
     const evaluated = safeQuestions.map((q, origIdx) => {
       const resp = safeResponses[q.id];
       const res = evaluateQuestion(q, resp);
-      maxScore += q.marksCorrect;
-      totalScore += res.marks;
-      if (res.status === "correct") correct++;
-      else if (res.status === "incorrect") incorrect++;
-      else unattempted++;
+      if (!q.keyPending) {
+        maxScore += q.marksCorrect;
+        totalScore += res.marks;
+        if (res.status === "correct") correct++;
+        else if (res.status === "incorrect") incorrect++;
+        else unattempted++;
+      }
 
       const bucket = subjectStats[q.subject];
-      if (bucket) {
+      if (bucket && !q.keyPending) {
         bucket.count++;
         bucket.max += q.marksCorrect;
         bucket.score += res.marks;
@@ -713,6 +718,11 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                     <span className="inline-flex items-center gap-1 text-[#FF2A1F]">
                       <XCircle className="w-4 h-4" />
                       <span>Incorrect ({marks})</span>
+                    </span>
+                  ) : q.keyPending ? (
+                    <span className="inline-flex items-center gap-1 text-[#9A6B00] dark:text-[#FFC21A]">
+                      <MinusCircle className="w-4 h-4" />
+                      <span>Key pending · Not graded</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[#8E8E93]">

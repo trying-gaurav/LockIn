@@ -68,18 +68,19 @@ import {
   GatedQuestionPublic,
   GatedScoredPaperPayload,
   GatedSubjectPayload,
-  buildGatedQuestionKey,
   fetchGatedPaperPart,
   mapSubjectPayloadToQuestions,
   scoreGatedPaper,
 } from "./data/gatedPapers";
 import {
   AdvIndexPaper,
+  buildAdvScanQuestionId,
   getAdvAnswerKeyCount,
   getSortedAdvAnswerKeys,
   hasAdvAnswerKey,
   loadAdvIndex,
   mapAdvPaperToQuestions,
+  mapAdvScanAnswerKeysToQuestions,
   parseAdvAnswerKey,
 } from "./data/advR2Papers";
 import {
@@ -1444,6 +1445,7 @@ export default function App() {
       const paperId = buildPaperId(config.exam, config.year, config.shift);
 
       questions.forEach((q) => {
+        if (q.keyPending) return;
         const resp = responses[q.id];
         const res = evaluateQuestion(q, resp);
         maxScore += q.marksCorrect;
@@ -1677,43 +1679,20 @@ export default function App() {
       if (!activeConfig || isSubmittingGated) return;
       const { paper, responses, elapsedSeconds } = submission;
       const entries = getSortedAdvAnswerKeys(paper);
-      if (entries.length === 0) {
-        showToast("No answer key entries found to score for this paper.");
+      const questions = mapAdvScanAnswerKeysToQuestions(paper);
+      const gradableCount = questions.filter((q) => !q.keyPending).length;
+      if (entries.length === 0 || gradableCount === 0) {
+        showToast("No official answer keys available to auto-grade this paper yet.");
         return;
       }
 
-      const gatedPaperId = `advanced/${paper.year}/paper${paper.paperNumber}`;
-      const seenIds = new Set<string>();
-      const mappedQuestions: GatedQuestionPublic[] = [];
       const mappedResponses: Record<string, QuestionResponse> = {};
-
-      entries.forEach((entry, idx) => {
-        const parsed = parseAdvAnswerKey(entry.ans);
-        const type: GatedQuestionPublic["type"] =
-          parsed.kind === "numeric"
-            ? "num"
-            : parsed.kind === "multi"
-            ? "multi"
-            : "mcq";
-        const baseId = buildGatedQuestionKey(entry.subject, entry.q);
-        const qId = seenIds.has(baseId) ? `${baseId}-${idx}` : baseId;
-        seenIds.add(qId);
-
-        mappedQuestions.push({
-          id: qId,
-          n: entry.q,
-          subject: entry.subject,
-          section: type === "num" ? "B" : "A",
-          type,
-          img: "",
-          marksCorrect: type === "mcq" ? 3 : 4,
-          marksWrong: type === "num" ? 0 : type === "multi" ? -2 : -1,
-          ...(parsed.isDropped ? { isDropped: true } : {}),
-        });
-
+      entries.forEach((entry) => {
         const rawAns = String(responses[entry.r2_key] ?? "").trim();
         if (!rawAns) return;
-        if (type === "num") {
+        const qId = buildAdvScanQuestionId(paper.paper, entry.r2_key);
+        const parsed = parseAdvAnswerKey(entry.ans);
+        if (parsed.kind === "numeric") {
           mappedResponses[qId] = {
             selectedIndices: [],
             numericValue: rawAns,
@@ -1739,100 +1718,32 @@ export default function App() {
         }
       });
 
-      setIsSubmittingGated(true);
-      try {
-        const authHeaders = await getGatedAuthHeaders();
-        const scored = await scoreGatedPaper(
-          gatedPaperId,
-          mappedQuestions,
-          mappedResponses,
-          authHeaders
-        );
-        setGatedQuestions(mappedQuestions);
-        setSessionQuestions([]);
-        setSessionResponses(mappedResponses);
-        setSessionTimeSpent(elapsedSeconds);
-        setGatedScoreResult(scored);
-
-        const paperId = buildPaperId(
-          activeConfig.exam,
-          paper.year,
-          `Paper ${paper.paperNumber}`
-        );
-        const record: TestAttemptRecord = {
-          id: `attempt-${Date.now()}`,
-          paperId,
-          timestamp: Date.now(),
-          exam: activeConfig.exam,
+      // Grade immediately from the official question_answer_keys already loaded in adv_index.json
+      // (avoids 404 failures from /api/paper/score when split meta/phy/chem/math files are absent).
+      setGatedScoreResult(null);
+      setGatedQuestions([]);
+      logAttemptAndOpenReport(
+        {
+          ...activeConfig,
+          exam: "JEE Advanced",
           year: paper.year,
           shift: `Paper ${paper.paperNumber}`,
           subject: "All",
-          timed: false,
-          durationMinutes: activeConfig.durationMinutes,
-          timeSpentSeconds: elapsedSeconds,
-          totalQuestions: scored.totalQuestions,
-          correctCount: scored.correctCount,
-          incorrectCount: scored.incorrectCount,
-          unattemptedCount: scored.unattemptedCount,
-          score: scored.totalScore,
-          maxScore: scored.maxScore,
-          accuracyPercent: scored.accuracyPercent,
-          subjectSummary: scored.subjectSummary,
-        };
-
-        const attempted = scored.correctCount + scored.incorrectCount;
-        setRecentAttempts((prev) => {
-          const next = upsertMockAttemptByPaper(prev, record);
-          localStorage.setItem(STORAGE_KEYS.attempts, JSON.stringify(next));
-          return next;
-        });
-        setDailyActivity((prev) => {
-          const next = upsertDailyActivity(prev, {
-            questionsSolved: attempted,
-            minutesStudied: Math.max(1, Math.round(elapsedSeconds / 60)),
-            testsCompleted: 1,
-          });
-          localStorage.setItem(STORAGE_KEYS.dailyActivity, JSON.stringify(next));
-          return next;
-        });
-
-        if (auth.currentUser) {
-          const uid = auth.currentUser.uid;
-          void saveMockAttemptOverwrite(uid, record).catch((err) =>
-            console.warn("Mock attempt Firestore overwrite error:", err)
-          );
-          void recordDailyActivityFirestore(uid, {
-            questionsSolved: attempted,
-            minutesStudied: Math.max(1, Math.round(elapsedSeconds / 60)),
-            testsCompleted: 1,
-          }).catch((err) =>
-            console.warn("Daily activity Firestore error:", err)
-          );
-        }
-
-        navigateTo("report");
-      } catch (err) {
-        if (
-          err instanceof GatedPaperError &&
-          (err.code === "not_available" || err.code === "invalid_request")
-        ) {
-          showToast(
-            `/api/paper/score does not support ${paper.paper} (${gatedPaperId}) full_page_scan / question_answer_keys yet.`
-          );
-        } else if (err instanceof GatedPaperError && err.code === "pass_required") {
-          showToast("An active pass is required to score this paper via /api/paper/score.");
-        } else {
-          showToast(
-            err instanceof Error
-              ? err.message
-              : "Could not score this scanned paper right now."
-          );
-        }
-      } finally {
-        setIsSubmittingGated(false);
-      }
+          paperSource: "r2-adv-public",
+          advPaperKey: paper.paper,
+          advMode: "full_page_scan",
+          advAnswerKeyCount: gradableCount,
+          practiceOnly: false,
+          keyStatus: "verified",
+          totalPrinted: questions.length,
+          toAttempt: gradableCount,
+        },
+        questions,
+        mappedResponses,
+        elapsedSeconds
+      );
     },
-    [activeConfig, isSubmittingGated, getGatedAuthHeaders, navigateTo, showToast]
+    [activeConfig, isSubmittingGated, logAttemptAndOpenReport, showToast]
   );
 
   const handleFinishUntimedPyqReport = useCallback(

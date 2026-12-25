@@ -109,10 +109,12 @@ function advPaperToSlot(paper: AdvIndexPaper): ShiftOption {
     sessionLabel:
       paper.mode === "full_page_scan"
         ? hasKey
-          ? "Full Page Scans · Key Ready"
+          ? "Full Page Scans · Auto-Graded OMR"
           : "Full Page Scans (Practice)"
         : hasKey
-        ? "Cropped CBT · Answer Key Ready"
+        ? paper.with_ans < paper.count
+          ? "Cropped CBT · Partial Answer Key"
+          : "Cropped CBT · Answer Key Ready"
         : "Cropped Questions (Key Pending)",
     shiftLabel:
       paper.mode === "full_page_scan"
@@ -712,8 +714,10 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                       {selectedAdvHasKey
                         ? selectedAdvPaper.mode === "full_page_scan"
                           ? selectedAdvTotalKeyEntries > selectedAdvKeyCount
-                            ? `Key ready (${selectedAdvKeyCount}/${selectedAdvTotalKeyEntries} Q keys)`
-                            : `Key ready (${selectedAdvKeyCount} Q keys)`
+                            ? `Auto-grade OMR (${selectedAdvKeyCount}/${selectedAdvTotalKeyEntries} keys)`
+                            : `Auto-grade OMR (${selectedAdvKeyCount} keys)`
+                          : selectedAdvPaper.with_ans < selectedAdvPaper.count
+                          ? `Partial key (${selectedAdvPaper.with_ans}/${selectedAdvPaper.count})`
                           : `Key ready (${selectedAdvPaper.with_ans}/${selectedAdvPaper.count})`
                         : "Key pending"}
                     </span>
@@ -731,7 +735,14 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                       <span className="inline-flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
                         <span>
-                          Scan booklet + Answer key ready ({selectedAdvKeyCount} question keys available in viewer)
+                          Scan booklet + instant OMR auto-grading ready ({selectedAdvKeyCount} official keys loaded)
+                        </span>
+                      </span>
+                    ) : selectedAdvPaper.with_ans < selectedAdvPaper.count ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#00C4A7]" />
+                        <span>
+                          CBT mode · Auto-grades {selectedAdvPaper.with_ans}/{selectedAdvPaper.count} keyed questions (unkeyed items skipped without penalty)
                         </span>
                       </span>
                     ) : (
@@ -896,10 +907,14 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
                 ? "Coming soon"
                 : isSelectedAdvScan
                 ? selectedAdvHasKey
-                  ? "Ready · Full Page Scan Viewer (Answer Key Ready)"
+                  ? "Ready · Full Page Scan + Auto-Graded OMR"
                   : "Ready · Full Page Scan Viewer (Practice Mode · Key pending)"
                 : isSelectedAdvPractice
                 ? "Ready · Practice Mode CBT (Key pending)"
+                : selectedAdvPaper &&
+                  selectedAdvPaper.mode === "cropped" &&
+                  selectedAdvPaper.with_ans < selectedAdvPaper.count
+                ? `Ready · CBT (${selectedAdvPaper.with_ans}/${selectedAdvPaper.count} keys graded)`
                 : "Ready to Launch · Auto-Scored CBT"}
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#141414] dark:text-[#F4F3EF]">

@@ -193,13 +193,15 @@ export const ShiftSlotPicker: React.FC<ShiftSlotPickerProps> = ({
                       {!isAvailable
                         ? " · Coming soon"
                         : isAdvScanKeyReady
-                        ? ` · Scan · ${slot.answerKeyCount ?? slot.withAns} keys`
+                        ? ` · Scan + Auto-grade · ${slot.answerKeyCount ?? slot.withAns} keys`
                         : isAdvScanPending
                         ? " · Full Page Scan · Key pending"
                         : isAdvPractice
                         ? " · Key pending"
                         : slot.advMode === "cropped" && (slot.withAns ?? 0) > 0
-                        ? " · Cropped · Auto-graded"
+                        ? slot.questionCount && (slot.withAns ?? 0) < slot.questionCount
+                          ? ` · Partial key (${slot.withAns}/${slot.questionCount})`
+                          : " · Cropped · Auto-graded"
                         : ""}
                     </span>
                   </div>

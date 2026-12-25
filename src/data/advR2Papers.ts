@@ -455,6 +455,10 @@ export function mapAdvPaperToQuestions(
     seenIds.add(id);
 
     const parsed = hasKey ? parseAdvAnswerKey(item.ans) : { kind: "single" as QuestionKind };
+    const isKeyPending =
+      !parsed.isDropped &&
+      !parsed.correctIndices?.length &&
+      parsed.correctNumeric === undefined;
     const isNumeric = parsed.kind === "numeric";
     const section: "A" | "B" = isNumeric ? "B" : "A";
     const marksCorrect = parsed.kind === "multi" ? 4 : isNumeric ? 4 : 3;
@@ -474,6 +478,7 @@ export function mapAdvPaperToQuestions(
       marksWrong,
       ...(parsed.kind === "multi" ? { partialMarksPerCorrect: 1 } : {}),
       ...(parsed.isDropped ? { isDropped: true } : {}),
+      ...(isKeyPending ? { keyPending: true } : {}),
       officialSource: `JEE Advanced ${paper.year} ${shiftLabel}`,
       imageUrl: buildAdvImageUrl(item.r2_key),
       prompt: "",
@@ -495,9 +500,9 @@ export function mapAdvPaperToQuestions(
       formulaHintTitle: "",
       formulaHint: "",
       solution:
-        hasKey && item.ans
+        hasKey && item.ans && !isKeyPending
           ? `Official answer key: ${item.ans}`
-          : "Official answer key is pending for this paper.",
+          : "Official answer key is pending for this question.",
     });
   }
 
@@ -612,4 +617,63 @@ export function getSortedAdvAnswerKeys(
       return a.r2_key.localeCompare(b.r2_key);
     });
 }
+
+export function buildAdvScanQuestionId(paperId: string, r2Key: string): string {
+  return `adv-scan-${paperId}-${r2Key}`;
+}
+
+export function mapAdvScanAnswerKeysToQuestions(
+  paper: AdvIndexPaper
+): JeeQuestion[] {
+  const entries = getSortedAdvAnswerKeys(paper);
+  const shiftLabel = `Paper ${paper.paperNumber}`;
+
+  return entries.map((entry) => {
+    const parsed = parseAdvAnswerKey(entry.ans);
+    const isKeyPending =
+      !parsed.isDropped &&
+      !parsed.correctIndices?.length &&
+      parsed.correctNumeric === undefined;
+    const isNumeric = parsed.kind === "numeric";
+    const section: "A" | "B" = isNumeric ? "B" : "A";
+    const marksCorrect = parsed.kind === "multi" ? 4 : isNumeric ? 4 : 3;
+    const marksWrong = isNumeric ? 0 : parsed.kind === "multi" ? -2 : -1;
+
+    return {
+      id: buildAdvScanQuestionId(paper.paper, entry.r2_key),
+      exam: "JEE Advanced",
+      year: paper.year,
+      shift: shiftLabel,
+      subject: entry.subject,
+      chapter: entry.subject,
+      kind: parsed.kind,
+      section,
+      difficulty: "Hard",
+      marksCorrect,
+      marksWrong,
+      ...(parsed.kind === "multi" ? { partialMarksPerCorrect: 1 } : {}),
+      ...(parsed.isDropped ? { isDropped: true } : {}),
+      ...(isKeyPending ? { keyPending: true } : {}),
+      officialSource: `JEE Advanced ${paper.year} ${shiftLabel} · Full Page Scan`,
+      prompt: `Q${entry.q} (${entry.subject} — refer to the ${paper.year} ${shiftLabel} scanned booklet)`,
+      options: undefined,
+      ...(parsed.correctIndices ? { correctIndices: parsed.correctIndices } : {}),
+      ...(parsed.correctNumeric !== undefined
+        ? { correctNumeric: parsed.correctNumeric }
+        : {}),
+      ...(parsed.numericMin !== undefined ? { numericMin: parsed.numericMin } : {}),
+      ...(parsed.numericMax !== undefined ? { numericMax: parsed.numericMax } : {}),
+      ...(parsed.numericTolerance !== undefined
+        ? { numericTolerance: parsed.numericTolerance }
+        : {}),
+      formulaHintTitle: "",
+      formulaHint: "",
+      solution:
+        entry.ans && !isKeyPending
+          ? `Official answer key: ${entry.ans}`
+          : "Official answer key is pending for this question.",
+    };
+  });
+}
+
 
