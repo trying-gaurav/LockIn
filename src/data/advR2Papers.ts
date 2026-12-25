@@ -118,6 +118,18 @@ function normalizeAdvIndexItem(
   };
 }
 
+function parseQuestionKeyMeta(key: string): { subject?: string; q?: number } {
+  const colonMatch = key.match(/^(phy|chem|math|physics|chemistry|maths|mathematics)[:/_-]q?(\d+)$/i);
+  if (colonMatch) {
+    return { subject: colonMatch[1].toLowerCase(), q: Number(colonMatch[2]) };
+  }
+  const pathMatch = key.match(/\/(phy|chem|math)\/q(\d+)(?:\.[a-z0-9]+)?$/i);
+  if (pathMatch) {
+    return { subject: pathMatch[1].toLowerCase(), q: Number(pathMatch[2]) };
+  }
+  return {};
+}
+
 function normalizeQuestionAnswerKeys(raw: unknown): {
   map?: Record<string, AdvQuestionAnswerKey>;
   count: number;
@@ -132,9 +144,17 @@ function normalizeQuestionAnswerKeys(raw: unknown): {
   for (const [key, value] of Object.entries(src)) {
     const cleanKey = key.trim();
     if (!cleanKey) continue;
+    const keyMeta = parseQuestionKeyMeta(cleanKey);
     if (typeof value === "string") {
       const ans = value.trim();
-      map[cleanKey] = { ans, r2_key: cleanKey };
+      map[cleanKey] = {
+        ...(keyMeta.subject ? { subject: keyMeta.subject } : {}),
+        ...(keyMeta.q !== undefined && Number.isFinite(keyMeta.q)
+          ? { q: keyMeta.q }
+          : {}),
+        ans,
+        r2_key: cleanKey,
+      };
       if (ans) count++;
       continue;
     }
@@ -144,14 +164,14 @@ function normalizeQuestionAnswerKeys(raw: unknown): {
     const subject =
       typeof obj.subject === "string" && obj.subject.trim()
         ? obj.subject.trim().toLowerCase()
-        : undefined;
+        : keyMeta.subject;
     const qNum =
       obj.q !== undefined && obj.q !== null && Number.isFinite(Number(obj.q))
         ? Number(obj.q)
-        : undefined;
+        : keyMeta.q;
     map[cleanKey] = {
       ...(subject ? { subject } : {}),
-      ...(qNum !== undefined ? { q: qNum } : {}),
+      ...(qNum !== undefined && Number.isFinite(qNum) ? { q: qNum } : {}),
       ans,
       r2_key: cleanKey,
     };

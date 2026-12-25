@@ -8,7 +8,11 @@ import {
   FileScan,
   ImageOff,
   KeyRound,
+  ListChecks,
+  Loader2,
   RotateCcw,
+  Send,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -20,14 +24,22 @@ import {
   getSortedAdvAnswerKeys,
   getSortedAdvScanItems,
   hasAdvAnswerKey,
+  parseAdvAnswerKey,
 } from "../../data/advR2Papers";
 import { TestConfig } from "../../data/jeeTypes";
 import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
+
+export interface AdvScanViewerSubmission {
+  paper: AdvIndexPaper;
+  responses: Record<string, string>;
+  elapsedSeconds: number;
+}
 
 interface AdvScanViewerScreenProps {
   config: TestConfig;
   paper: AdvIndexPaper;
   onExit: () => void;
+  onSubmitScore?: (submission: AdvScanViewerSubmission) => void | Promise<void>;
   reducedMotion?: boolean;
 }
 
@@ -49,6 +61,7 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
   config,
   paper,
   onExit,
+  onSubmitScore,
   reducedMotion = false,
 }) => {
   const pages = useMemo(() => getSortedAdvScanItems(paper), [paper]);
@@ -67,6 +80,10 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
       .map((subj) => [subj, groups[subj]] as const);
   }, [answerKeys]);
   const [showAnswerKeys, setShowAnswerKeys] = useState(false);
+  const [showOmrPanel, setShowOmrPanel] = useState(false);
+  const [omrResponses, setOmrResponses] = useState<Record<string, string>>({});
+  const [isSubmittingScore, setIsSubmittingScore] = useState(false);
+  const submittingRef = useRef(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -80,11 +97,62 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
   const currentItem = pages[clampedIdx] ?? null;
   const currentUrl = currentItem ? buildAdvImageUrl(currentItem.r2_key) : "";
 
+  const answeredOmrCount = useMemo(
+    () =>
+      answerKeys.reduce(
+        (acc, entry) =>
+          (omrResponses[entry.r2_key] ?? "").trim().length > 0 ? acc + 1 : acc,
+        0
+      ),
+    [answerKeys, omrResponses]
+  );
+
+  const toggleOmrLetter = (key: string, letter: string, multi: boolean) => {
+    setOmrResponses((prev) => {
+      const raw = (prev[key] ?? "").trim().toUpperCase();
+      if (!multi) {
+        return { ...prev, [key]: raw === letter ? "" : letter };
+      }
+      const existing = new Set(raw.match(/[A-D]/g) ?? []);
+      if (existing.has(letter)) {
+        existing.delete(letter);
+      } else {
+        existing.add(letter);
+      }
+      const next = Array.from(existing).sort().join(",");
+      return { ...prev, [key]: next };
+    });
+  };
+
+  const setOmrText = (key: string, value: string) => {
+    setOmrResponses((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSubmitScore = async () => {
+    if (!onSubmitScore || submittingRef.current || isSubmittingScore) return;
+    submittingRef.current = true;
+    setIsSubmittingScore(true);
+    try {
+      await onSubmitScore({
+        paper,
+        responses: omrResponses,
+        elapsedSeconds,
+      });
+    } finally {
+      submittingRef.current = false;
+      setIsSubmittingScore(false);
+    }
+  };
+
   useEffect(() => {
     setPageIdx(0);
     setZoom(1);
     setElapsedSeconds(0);
     setShowAnswerKeys(false);
+    setShowOmrPanel(false);
+    setOmrResponses({});
+    setIsSubmittingScore(false);
+    submittingRef.current = false;
   }, [paper.paper]);
 
   useEffect(() => {
@@ -255,10 +323,46 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
               this scanned booklet. Keep them hidden while solving, or expand to check
               your answers.
             </span>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <span className="font-mono-num text-[11px] opacity-70 hidden sm:inline">
                 Use ← / → keys to flip pages
               </span>
+              {answerKeys.length > 0 && onSubmitScore && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowOmrPanel((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                      showOmrPanel
+                        ? "bg-[#141414] text-white dark:bg-[#F4F3EF] dark:text-[#141414] border-transparent"
+                        : "bg-white/70 dark:bg-white/8 text-[#141414] dark:text-[#F4F3EF] border-black/15 dark:border-white/15 hover:border-[#2E8BFF]/60"
+                    }`}
+                  >
+                    <ListChecks className="w-3.5 h-3.5" />
+                    <span className="font-mono-num">
+                      OMR ({answeredOmrCount}/{answerKeys.length})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmittingScore}
+                    onClick={() => void handleSubmitScore()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2E8BFF] text-white text-[11px] font-bold hover:brightness-105 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isSubmittingScore ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Scoring…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Submit &amp; Score</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
               {answerKeys.length > 0 && (
                 <button
                   type="button"
@@ -290,6 +394,133 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
             <span className="font-mono-num text-[11px] opacity-70">
               Use ← / → keys to flip pages
             </span>
+          </div>
+        )}
+
+        {/* Collapsible OMR Response Entry Grid */}
+        {hasKey && onSubmitScore && showOmrPanel && groupedAnswerKeys.length > 0 && (
+          <div className="glass-panel-strong rounded-[22px] p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#2E8BFF] flex items-center gap-1.5">
+                <ListChecks className="w-3.5 h-3.5" />
+                <span className="font-mono-num">
+                  OMR Response Sheet · {answeredOmrCount} / {answerKeys.length} answered
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                {answeredOmrCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={isSubmittingScore}
+                    onClick={() => setOmrResponses({})}
+                    className="text-[11px] font-semibold text-[#FF2A1F] hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    Clear All
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowOmrPanel(false)}
+                  className="text-[11px] font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60 hover:underline cursor-pointer"
+                >
+                  Collapse
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {groupedAnswerKeys.map(([subjectName, entries]) => (
+                <div key={subjectName} className="space-y-2">
+                  <div className="text-[11px] font-bold text-[#141414]/75 dark:text-[#F4F3EF]/75">
+                    {subjectName} ({entries.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {entries.map((entry) => {
+                      const parsed = parseAdvAnswerKey(entry.ans);
+                      const isNumeric = parsed.kind === "numeric";
+                      const isMulti = parsed.kind === "multi";
+                      const currentVal = omrResponses[entry.r2_key] ?? "";
+                      const selectedSet = new Set(
+                        currentVal.toUpperCase().match(/[A-D]/g) ?? []
+                      );
+                      const hasValue = currentVal.trim().length > 0;
+                      return (
+                        <div
+                          key={entry.r2_key}
+                          className={`rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2 transition ${
+                            hasValue
+                              ? "border-[#2E8BFF]/40 bg-[#2E8BFF]/[0.06]"
+                              : "border-black/8 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 shrink-0 min-w-[4.2rem]">
+                            <span className="font-mono-num text-xs font-bold text-[#141414] dark:text-[#F4F3EF]">
+                              Q{entry.q}
+                            </span>
+                            <span className="text-[9px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-black/6 dark:bg-white/10 text-[#141414]/55 dark:text-[#F4F3EF]/55">
+                              {isNumeric ? "Num" : isMulti ? "Multi" : "MCQ"}
+                            </span>
+                          </div>
+
+                          {isNumeric ? (
+                            <div className="flex items-center gap-1 flex-1 justify-end min-w-0">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={currentVal}
+                                disabled={isSubmittingScore}
+                                onChange={(e) =>
+                                  setOmrText(entry.r2_key, e.target.value)
+                                }
+                                placeholder="e.g. 4 or 3.9"
+                                aria-label={`${subjectName} Q${entry.q} numeric answer`}
+                                className="w-full max-w-[7.5rem] h-7 px-2 rounded-lg border border-black/15 dark:border-white/15 bg-white dark:bg-[#121214] font-mono-num text-xs text-[#141414] dark:text-[#F4F3EF] focus:outline-none focus:border-[#2E8BFF]"
+                              />
+                              {hasValue && (
+                                <button
+                                  type="button"
+                                  disabled={isSubmittingScore}
+                                  onClick={() => setOmrText(entry.r2_key, "")}
+                                  aria-label={`Clear ${subjectName} Q${entry.q}`}
+                                  className="w-6 h-6 rounded-md flex items-center justify-center text-[#141414]/50 dark:text-[#F4F3EF]/50 hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1 shrink-0">
+                              {(["A", "B", "C", "D"] as const).map((letter) => {
+                                const active = selectedSet.has(letter);
+                                return (
+                                  <button
+                                    key={letter}
+                                    type="button"
+                                    disabled={isSubmittingScore}
+                                    aria-pressed={active}
+                                    aria-label={`${subjectName} Q${entry.q} option ${letter}`}
+                                    onClick={() =>
+                                      toggleOmrLetter(entry.r2_key, letter, isMulti)
+                                    }
+                                    className={`w-7 h-7 rounded-lg font-mono-num text-xs font-bold border transition cursor-pointer ${
+                                      active
+                                        ? "bg-[#2E8BFF] text-white border-[#2E8BFF] shadow-xs"
+                                        : "bg-white/70 dark:bg-white/6 text-[#141414]/75 dark:text-[#F4F3EF]/75 border-black/12 dark:border-white/12 hover:border-[#2E8BFF]/55"
+                                    }`}
+                                  >
+                                    {letter}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

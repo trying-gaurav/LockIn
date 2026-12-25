@@ -13,7 +13,10 @@ import {
   evaluateQuestion,
 } from "./components/screens/AnalyticsReportScreen";
 import { AboutScreen } from "./components/screens/AboutScreen";
-import { AdvScanViewerScreen } from "./components/screens/AdvScanViewerScreen";
+import {
+  AdvScanViewerScreen,
+  AdvScanViewerSubmission,
+} from "./components/screens/AdvScanViewerScreen";
 import { AuthModal, AuthOverrides } from "./components/screens/AuthModal";
 import { CbtExamScreen } from "./components/screens/CbtExamScreen";
 import { ExamSelectorScreen } from "./components/screens/ExamSelectorScreen";
@@ -65,6 +68,7 @@ import {
   GatedQuestionPublic,
   GatedScoredPaperPayload,
   GatedSubjectPayload,
+  buildGatedQuestionKey,
   fetchGatedPaperPart,
   mapSubjectPayloadToQuestions,
   scoreGatedPaper,
@@ -72,9 +76,11 @@ import {
 import {
   AdvIndexPaper,
   getAdvAnswerKeyCount,
+  getSortedAdvAnswerKeys,
   hasAdvAnswerKey,
   loadAdvIndex,
   mapAdvPaperToQuestions,
+  parseAdvAnswerKey,
 } from "./data/advR2Papers";
 import {
   DailyActivityRecord,
@@ -1666,6 +1672,169 @@ export default function App() {
     ]
   );
 
+  const handleSubmitAdvScanScore = useCallback(
+    async (submission: AdvScanViewerSubmission) => {
+      if (!activeConfig || isSubmittingGated) return;
+      const { paper, responses, elapsedSeconds } = submission;
+      const entries = getSortedAdvAnswerKeys(paper);
+      if (entries.length === 0) {
+        showToast("No answer key entries found to score for this paper.");
+        return;
+      }
+
+      const gatedPaperId = `advanced/${paper.year}/paper${paper.paperNumber}`;
+      const seenIds = new Set<string>();
+      const mappedQuestions: GatedQuestionPublic[] = [];
+      const mappedResponses: Record<string, QuestionResponse> = {};
+
+      entries.forEach((entry, idx) => {
+        const parsed = parseAdvAnswerKey(entry.ans);
+        const type: GatedQuestionPublic["type"] =
+          parsed.kind === "numeric"
+            ? "num"
+            : parsed.kind === "multi"
+            ? "multi"
+            : "mcq";
+        const baseId = buildGatedQuestionKey(entry.subject, entry.q);
+        const qId = seenIds.has(baseId) ? `${baseId}-${idx}` : baseId;
+        seenIds.add(qId);
+
+        mappedQuestions.push({
+          id: qId,
+          n: entry.q,
+          subject: entry.subject,
+          section: type === "num" ? "B" : "A",
+          type,
+          img: "",
+          marksCorrect: type === "mcq" ? 3 : 4,
+          marksWrong: type === "num" ? 0 : type === "multi" ? -2 : -1,
+          ...(parsed.isDropped ? { isDropped: true } : {}),
+        });
+
+        const rawAns = String(responses[entry.r2_key] ?? "").trim();
+        if (!rawAns) return;
+        if (type === "num") {
+          mappedResponses[qId] = {
+            selectedIndices: [],
+            numericValue: rawAns,
+            markedForReview: false,
+            visited: true,
+          };
+        } else {
+          const indices = Array.from(
+            new Set(
+              (rawAns.toUpperCase().match(/[A-D]/g) ?? []).map(
+                (ch) => ch.charCodeAt(0) - 65
+              )
+            )
+          ).sort((a, b) => a - b);
+          if (indices.length > 0) {
+            mappedResponses[qId] = {
+              selectedIndices: indices,
+              numericValue: "",
+              markedForReview: false,
+              visited: true,
+            };
+          }
+        }
+      });
+
+      setIsSubmittingGated(true);
+      try {
+        const authHeaders = await getGatedAuthHeaders();
+        const scored = await scoreGatedPaper(
+          gatedPaperId,
+          mappedQuestions,
+          mappedResponses,
+          authHeaders
+        );
+        setGatedQuestions(mappedQuestions);
+        setSessionQuestions([]);
+        setSessionResponses(mappedResponses);
+        setSessionTimeSpent(elapsedSeconds);
+        setGatedScoreResult(scored);
+
+        const paperId = buildPaperId(
+          activeConfig.exam,
+          paper.year,
+          `Paper ${paper.paperNumber}`
+        );
+        const record: TestAttemptRecord = {
+          id: `attempt-${Date.now()}`,
+          paperId,
+          timestamp: Date.now(),
+          exam: activeConfig.exam,
+          year: paper.year,
+          shift: `Paper ${paper.paperNumber}`,
+          subject: "All",
+          timed: false,
+          durationMinutes: activeConfig.durationMinutes,
+          timeSpentSeconds: elapsedSeconds,
+          totalQuestions: scored.totalQuestions,
+          correctCount: scored.correctCount,
+          incorrectCount: scored.incorrectCount,
+          unattemptedCount: scored.unattemptedCount,
+          score: scored.totalScore,
+          maxScore: scored.maxScore,
+          accuracyPercent: scored.accuracyPercent,
+          subjectSummary: scored.subjectSummary,
+        };
+
+        const attempted = scored.correctCount + scored.incorrectCount;
+        setRecentAttempts((prev) => {
+          const next = upsertMockAttemptByPaper(prev, record);
+          localStorage.setItem(STORAGE_KEYS.attempts, JSON.stringify(next));
+          return next;
+        });
+        setDailyActivity((prev) => {
+          const next = upsertDailyActivity(prev, {
+            questionsSolved: attempted,
+            minutesStudied: Math.max(1, Math.round(elapsedSeconds / 60)),
+            testsCompleted: 1,
+          });
+          localStorage.setItem(STORAGE_KEYS.dailyActivity, JSON.stringify(next));
+          return next;
+        });
+
+        if (auth.currentUser) {
+          const uid = auth.currentUser.uid;
+          void saveMockAttemptOverwrite(uid, record).catch((err) =>
+            console.warn("Mock attempt Firestore overwrite error:", err)
+          );
+          void recordDailyActivityFirestore(uid, {
+            questionsSolved: attempted,
+            minutesStudied: Math.max(1, Math.round(elapsedSeconds / 60)),
+            testsCompleted: 1,
+          }).catch((err) =>
+            console.warn("Daily activity Firestore error:", err)
+          );
+        }
+
+        navigateTo("report");
+      } catch (err) {
+        if (
+          err instanceof GatedPaperError &&
+          (err.code === "not_available" || err.code === "invalid_request")
+        ) {
+          showToast(
+            `/api/paper/score does not support ${paper.paper} (${gatedPaperId}) full_page_scan / question_answer_keys yet.`
+          );
+        } else if (err instanceof GatedPaperError && err.code === "pass_required") {
+          showToast("An active pass is required to score this paper via /api/paper/score.");
+        } else {
+          showToast(
+            err instanceof Error
+              ? err.message
+              : "Could not score this scanned paper right now."
+          );
+        }
+      } finally {
+        setIsSubmittingGated(false);
+      }
+    },
+    [activeConfig, isSubmittingGated, getGatedAuthHeaders, navigateTo, showToast]
+  );
+
   const handleFinishUntimedPyqReport = useCallback(
     (
       questions: JeeQuestion[],
@@ -1954,6 +2123,7 @@ export default function App() {
                 config={activeConfig}
                 paper={advActivePaper}
                 onExit={() => navigateTo(reportReturnScreen || "mock-config")}
+                onSubmitScore={handleSubmitAdvScanScore}
                 reducedMotion={reducedMotion}
               />
             )}
