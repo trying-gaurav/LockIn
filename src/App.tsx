@@ -2160,14 +2160,16 @@ export default function App() {
           <footer
             className={`border-t py-4 px-4 sm:px-6 text-center text-xs transition-colors ${
               screen === "about"
-                ? "bg-[#F3F2EE] dark:bg-[#000000] border-black/10 dark:border-white/10 text-[#141414]/65 dark:text-[#F4F3EF]/60"
+                ? "bg-[#050308] border-white/10 text-white/60"
                 : "border-black/8 dark:border-white/8 text-[#141414]/55 dark:text-[#F4F3EF]/55"
             }`}
           >
             <span>Feedback, bug reports or answer key support: </span>
             <a
               href="mailto:ZeroTukka@gmail.com?subject=LockkIn(x)%20Feedback"
-              className="font-semibold text-[#2E8BFF] hover:underline"
+              className={`font-semibold hover:underline ${
+                screen === "about" ? "text-[#E2C6FF]" : "text-[#2E8BFF]"
+              }`}
             >
               ZeroTukka@gmail.com
             </a>
