@@ -168,6 +168,7 @@ export interface TestConfig {
     | "r2-gated"
     | "r2-adv-public";
   gatedPaperId?: string;
+  gatedPaperFree?: boolean;
   advPaperKey?: string;
   advMode?: "cropped" | "full_page_scan";
   advWithAns?: number;

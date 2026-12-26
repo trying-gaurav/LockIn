@@ -13,11 +13,14 @@ import {
 import { JEE_YEARS, buildPaperId } from "../../data/jeeData";
 import {
   PublicManifestPaper,
+  getCachedPublicManifest,
   loadPublicManifest,
+  prefetchGatedPaperPart,
 } from "../../data/gatedPapers";
 import {
   AdvIndexPaper,
   getAdvAnswerKeyCount,
+  getCachedAdvIndex,
   hasAdvAnswerKey,
   loadAdvIndex,
 } from "../../data/advR2Papers";
@@ -209,13 +212,21 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 }) => {
   const isAdv = exam === "JEE Advanced";
 
-  // JEE Main (/api/manifest)
-  const [manifest, setManifest] = useState<PublicManifestPaper[]>([]);
-  const [manifestLoaded, setManifestLoaded] = useState(false);
+  // JEE Main (/api/manifest) — hydrate instantly from RAM cache when returning
+  const [manifest, setManifest] = useState<PublicManifestPaper[]>(
+    () => getCachedPublicManifest() ?? []
+  );
+  const [manifestLoaded, setManifestLoaded] = useState<boolean>(
+    () => Boolean(getCachedPublicManifest()?.length)
+  );
 
-  // JEE Advanced (public R2 adv_index.json)
-  const [advPapers, setAdvPapers] = useState<AdvIndexPaper[]>([]);
-  const [advLoaded, setAdvLoaded] = useState(false);
+  // JEE Advanced (public R2 adv_index.json) — hydrate instantly from RAM cache
+  const [advPapers, setAdvPapers] = useState<AdvIndexPaper[]>(
+    () => getCachedAdvIndex() ?? []
+  );
+  const [advLoaded, setAdvLoaded] = useState<boolean>(
+    () => Boolean(getCachedAdvIndex()?.length)
+  );
   const [advError, setAdvError] = useState<string | null>(null);
 
   const [year, setYear] = useState<number>(2026);
@@ -231,7 +242,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
 
   const fetchAdvPapers = useCallback(
     async (forceRefresh = false) => {
-      setAdvLoaded(false);
+      if (forceRefresh || !getCachedAdvIndex()?.length) {
+        setAdvLoaded(false);
+      }
       setAdvError(null);
       try {
         const list = await loadAdvIndex(forceRefresh);
@@ -269,7 +282,9 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     }
 
     let active = true;
-    setManifestLoaded(false);
+    if (!getCachedPublicManifest()?.length) {
+      setManifestLoaded(false);
+    }
 
     loadPublicManifest()
       .then((papers) => {
@@ -412,6 +427,23 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       );
   const isSelectedFree = Boolean(selectedShiftOption?.free);
 
+  // Warm RAM cache silently when a free paper shift is selected so Start CBT opens instantly
+  const triggerFreePrefetch = useCallback(() => {
+    if (isAdv || !isSelectedAvailable || !isSelectedFree) return;
+    const paperId = selectedShiftOption?.paperIdOverride;
+    if (!paperId) return;
+    prefetchGatedPaperPart(paperId, "meta");
+    const firstPart: "phy" | "chem" | "math" =
+      subject === "Chemistry" ? "chem" : subject === "Mathematics" ? "math" : "phy";
+    prefetchGatedPaperPart(paperId, firstPart);
+  }, [isAdv, isSelectedAvailable, isSelectedFree, selectedShiftOption?.paperIdOverride, subject]);
+
+  useEffect(() => {
+    if (isAdv || !isSelectedAvailable || !isSelectedFree) return;
+    const timer = window.setTimeout(triggerFreePrefetch, 200);
+    return () => window.clearTimeout(timer);
+  }, [isAdv, isSelectedAvailable, isSelectedFree, triggerFreePrefetch]);
+
   const patternSpec = useMemo(
     () => getExamPatternSpec(exam, year),
     [exam, year]
@@ -537,6 +569,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
       numericalLimitPerSubject: patternSpec.numericalLimitPerSubject,
       paperSource: "r2-gated",
       gatedPaperId: selectedShiftOption.paperIdOverride,
+      gatedPaperFree: isSelectedFree,
       totalPrinted: selectedShiftOption.questionCount,
       toAttempt: selectedShiftOption.toAttempt,
     });
@@ -939,6 +972,8 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
             type="button"
             disabled={!isSelectedAvailable}
             onClick={handleLaunch}
+            onMouseEnter={triggerFreePrefetch}
+            onFocus={triggerFreePrefetch}
             whileHover={
               reducedMotion || !isSelectedAvailable ? undefined : { scale: 1.02 }
             }

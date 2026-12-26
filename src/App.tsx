@@ -68,6 +68,7 @@ import {
   GatedScoredPaperPayload,
   GatedSubjectPayload,
   fetchGatedPaperPart,
+  getCachedGatedPaperPart,
   mapSubjectPayloadToQuestions,
   scoreGatedPaper,
 } from "./data/gatedPapers";
@@ -241,8 +242,9 @@ export default function App() {
   });
   const [authToken, setAuthToken] = useState<string | null>(null);
 
-  const [showSorryPopup, setShowSorryPopup] = useState(false);
-  const hasShownSorryPopupRef = useRef(false);
+  // Show the notice popup on every single refresh/page load
+  const [showSorryPopup, setShowSorryPopup] = useState<boolean>(() => !showIntro);
+  const hasShownSorryPopupRef = useRef<boolean>(!showIntro);
 
   const handleIntroDone = useCallback(() => {
     setShowIntro(false);
@@ -1012,7 +1014,7 @@ export default function App() {
               unsub();
               resolve(auth.currentUser || null);
             }
-          }, 2500);
+          }, 650);
           const unsub = onAuthStateChanged(
             auth,
             (fbUser) => {
@@ -1155,31 +1157,17 @@ export default function App() {
       return;
     }
 
-    // Gated R2 paper path: fetch meta first (free papers open without login/pass)
+    // Gated R2 paper path: launch CBT immediately on free/cached/pass-holder papers & fetch meta + subjects in parallel
     if (config.paperSource === "r2-gated" && config.gatedPaperId) {
       const paperId = config.gatedPaperId.trim().replace(/\/+$/, "");
       const runId = ++gatedLoadIdRef.current;
-      const authHeaders = await getGatedAuthHeaders();
-
-      let meta: GatedPaperMeta;
-      try {
-        meta = await fetchGatedPaperPart<GatedPaperMeta>(paperId, "meta", authHeaders);
-      } catch (err) {
-        if (err instanceof GatedPaperError && err.code === "pass_required") {
-          setUpgradeModalInfo({
-            paperTitle: `${config.exam} ${config.year} (${config.shift})`,
-          });
-          return;
-        }
-        showToast(
-          err instanceof Error
-            ? err.message
-            : "This paper is not available right now."
-        );
-        return;
-      }
-
-      if (gatedLoadIdRef.current !== runId) return;
+      const isFree = config.gatedPaperFree === true;
+      const cachedAuth = authHeadersCacheRef.current?.expiresAt && authHeadersCacheRef.current.expiresAt > Date.now()
+        ? authHeadersCacheRef.current.headers
+        : undefined;
+      const authHeadersPromise = isFree
+        ? Promise.resolve(cachedAuth ?? ({} as GatedAuthHeadersInput))
+        : getGatedAuthHeaders();
 
       const pattern = getExamPatternSpec(config.exam, config.year);
       const baseSubjects: Array<{ part: "phy" | "chem" | "math"; subject: SubjectName }> =
@@ -1195,45 +1183,119 @@ export default function App() {
               { part: "math", subject: "Mathematics" },
             ];
 
-      // Skip parts explicitly declared with count === 0 in meta.sections to avoid unnecessary 404s
-      const targetSubjects = baseSubjects.filter((item) => {
-        if (!meta.sections || Array.isArray(meta.sections)) return true;
-        const secObj = meta.sections[item.part];
-        if (!secObj) return true;
-        const totalForPart = Object.values(secObj).reduce(
-          (sum, rule) => sum + (rule?.count ?? 0),
-          0
-        );
-        return totalForPart > 0;
-      });
-      const resolvedSubjects = targetSubjects.length > 0 ? targetSubjects : baseSubjects;
+      const cachedMeta = getCachedGatedPaperPart<GatedPaperMeta>(paperId, "meta", cachedAuth);
+      const filterSubjectsByMeta = (metaObj: GatedPaperMeta | null) => {
+        if (!metaObj?.sections || Array.isArray(metaObj.sections)) return baseSubjects;
+        const filtered = baseSubjects.filter((item) => {
+          const secObj = (metaObj.sections as Record<string, Record<string, { count?: number }> | undefined>)[item.part];
+          if (!secObj) return true;
+          const totalForPart = Object.values(secObj).reduce(
+            (sum, rule) => sum + (rule?.count ?? 0),
+            0
+          );
+          return totalForPart > 0;
+        });
+        return filtered.length > 0 ? filtered : baseSubjects;
+      };
 
-      setGatedMeta(meta);
-      setGatedQuestions([]);
-      setGatedScoreResult(null);
-      setGatedError(null);
-      setGatedLoadingPhy(true);
-      setGatedLoadingSubjects(resolvedSubjects.slice(1).map((t) => t.subject));
-      setSessionQuestions([]);
-      setSessionResponses({});
-      setSessionTimeSpent(0);
-      setActiveConfig({
-        ...config,
-        numericalLimitPerSubject:
-          config.numericalLimitPerSubject !== undefined
-            ? config.numericalLimitPerSubject
-            : pattern.numericalLimitPerSubject,
-        paperSource: "r2-gated",
-        gatedPaperId: paperId,
-        totalPrinted: meta.totalPrinted ?? meta.questionCount,
-        toAttempt: meta.toAttempt || meta.questionCount,
-        markingLabel: meta.marking?.mcq ?? "+4/-1",
-      });
-      setReportReturnScreen(returnTarget ?? "mock-config");
-      navigateTo("cbt");
+      // If paper is free, cached, or user is authenticated, enter CBT screen immediately with zero button stall
+      const openImmediately = isFree || Boolean(cachedMeta) || Boolean(authToken);
+      let resolvedSubjects = filterSubjectsByMeta(cachedMeta);
 
+      if (openImmediately) {
+        setGatedMeta(cachedMeta ?? null);
+        setGatedQuestions([]);
+        setGatedScoreResult(null);
+        setGatedError(null);
+        setGatedLoadingPhy(true);
+        setGatedLoadingSubjects(resolvedSubjects.slice(1).map((t) => t.subject));
+        setSessionQuestions([]);
+        setSessionResponses({});
+        setSessionTimeSpent(0);
+        setActiveConfig({
+          ...config,
+          numericalLimitPerSubject:
+            config.numericalLimitPerSubject !== undefined
+              ? config.numericalLimitPerSubject
+              : pattern.numericalLimitPerSubject,
+          paperSource: "r2-gated",
+          gatedPaperId: paperId,
+          totalPrinted: cachedMeta?.totalPrinted ?? cachedMeta?.questionCount ?? config.totalPrinted,
+          toAttempt: cachedMeta?.toAttempt || cachedMeta?.questionCount || config.toAttempt,
+          markingLabel: cachedMeta?.marking?.mcq ?? "+4/-1",
+        });
+        setReportReturnScreen(returnTarget ?? "mock-config");
+        navigateTo("cbt");
+      }
+
+      const authHeaders = await authHeadersPromise;
+      if (gatedLoadIdRef.current !== runId) return;
+
+      // Kick off meta fetch right away (instant 0ms hit if prefetched/cached)
+      const metaPromise = fetchGatedPaperPart<GatedPaperMeta>(paperId, "meta", authHeaders);
+
+      // For non-openImmediately (possible paid gate), wait for meta first before fetching subjects
+      let meta: GatedPaperMeta;
+      if (!openImmediately) {
+        try {
+          meta = await metaPromise;
+        } catch (err) {
+          if (err instanceof GatedPaperError && err.code === "pass_required") {
+            setUpgradeModalInfo({
+              paperTitle: `${config.exam} ${config.year} (${config.shift})`,
+            });
+            return;
+          }
+          showToast(
+            err instanceof Error
+              ? err.message
+              : "This paper is not available right now."
+          );
+          return;
+        }
+        if (gatedLoadIdRef.current !== runId) return;
+        resolvedSubjects = filterSubjectsByMeta(meta);
+        setGatedMeta(meta);
+        setGatedQuestions([]);
+        setGatedScoreResult(null);
+        setGatedError(null);
+        setGatedLoadingPhy(true);
+        setGatedLoadingSubjects(resolvedSubjects.slice(1).map((t) => t.subject));
+        setSessionQuestions([]);
+        setSessionResponses({});
+        setSessionTimeSpent(0);
+        setActiveConfig({
+          ...config,
+          numericalLimitPerSubject:
+            config.numericalLimitPerSubject !== undefined
+              ? config.numericalLimitPerSubject
+              : pattern.numericalLimitPerSubject,
+          paperSource: "r2-gated",
+          gatedPaperId: paperId,
+          totalPrinted: meta.totalPrinted ?? meta.questionCount,
+          toAttempt: meta.toAttempt || meta.questionCount,
+          markingLabel: meta.marking?.mcq ?? "+4/-1",
+        });
+        setReportReturnScreen(returnTarget ?? "mock-config");
+        navigateTo("cbt");
+      }
+
+      // Start ALL subject requests in parallel right alongside meta (1 round-trip instead of 3!)
       const loadedByPart: Partial<Record<"phy" | "chem" | "math", GatedQuestionPublic[]>> = {};
+      const rawPayloads: Partial<Record<"phy" | "chem" | "math", GatedSubjectPayload>> = {};
+      let activeMeta: GatedPaperMeta | null = openImmediately ? cachedMeta : meta!;
+
       const flushOrdered = () => {
+        if (!activeMeta) return;
+        for (const t of resolvedSubjects) {
+          if (!loadedByPart[t.part] && rawPayloads[t.part]) {
+            loadedByPart[t.part] = mapSubjectPayloadToQuestions(
+              activeMeta,
+              rawPayloads[t.part]!,
+              paperId
+            );
+          }
+        }
         const merged: GatedQuestionPublic[] = [];
         for (const t of resolvedSubjects) {
           if (loadedByPart[t.part]) {
@@ -1243,9 +1305,14 @@ export default function App() {
         setGatedQuestions(merged);
       };
 
-      // Load primary (`phy`) and secondary (`chem`, `math`) subjects in parallel
       const first = resolvedSubjects[0];
       const rest = resolvedSubjects.slice(1);
+
+      const firstSubjectPromise = fetchGatedPaperPart<GatedSubjectPayload>(
+        paperId,
+        first.part,
+        authHeaders
+      );
 
       const restPromise =
         rest.length > 0
@@ -1258,11 +1325,7 @@ export default function App() {
                     authHeaders
                   );
                   if (gatedLoadIdRef.current !== runId) return;
-                  loadedByPart[item.part] = mapSubjectPayloadToQuestions(
-                    meta,
-                    payload,
-                    paperId
-                  );
+                  rawPayloads[item.part] = payload;
                   flushOrdered();
                 } catch {
                   // Ignore secondary load errors cleanly
@@ -1277,35 +1340,69 @@ export default function App() {
             )
           : Promise.resolve();
 
-      try {
-        const firstPayload = await fetchGatedPaperPart<GatedSubjectPayload>(
-          paperId,
-          first.part,
-          authHeaders
-        );
-        if (gatedLoadIdRef.current !== runId) return;
-        loadedByPart[first.part] = mapSubjectPayloadToQuestions(
-          meta,
-          firstPayload,
-          paperId
-        );
-        flushOrdered();
-        setGatedLoadingPhy(false);
-      } catch (err) {
-        if (gatedLoadIdRef.current !== runId) return;
-        setGatedLoadingPhy(false);
-        setGatedLoadingSubjects([]);
-        if (err instanceof GatedPaperError && err.code === "pass_required") {
-          setUpgradeModalInfo({
-            paperTitle: `${config.exam} ${config.year} (${config.shift})`,
-          });
-          navigateTo(returnTarget ?? "mock-config");
+      // Wait for meta (if opened immediately) & first subject in parallel
+      if (openImmediately) {
+        try {
+          const [resolvedMeta, firstPayload] = await Promise.all([
+            metaPromise,
+            firstSubjectPromise,
+          ]);
+          if (gatedLoadIdRef.current !== runId) return;
+          activeMeta = resolvedMeta;
+          resolvedSubjects = filterSubjectsByMeta(resolvedMeta);
+          setGatedMeta(resolvedMeta);
+          setActiveConfig((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  totalPrinted: resolvedMeta.totalPrinted ?? resolvedMeta.questionCount,
+                  toAttempt: resolvedMeta.toAttempt || resolvedMeta.questionCount,
+                  markingLabel: resolvedMeta.marking?.mcq ?? "+4/-1",
+                }
+              : prev
+          );
+          rawPayloads[first.part] = firstPayload;
+          flushOrdered();
+          setGatedLoadingPhy(false);
+        } catch (err) {
+          if (gatedLoadIdRef.current !== runId) return;
+          setGatedLoadingPhy(false);
+          setGatedLoadingSubjects([]);
+          if (err instanceof GatedPaperError && err.code === "pass_required") {
+            setUpgradeModalInfo({
+              paperTitle: `${config.exam} ${config.year} (${config.shift})`,
+            });
+            navigateTo(returnTarget ?? "mock-config");
+            return;
+          }
+          setGatedError(
+            err instanceof Error ? err.message : "Failed to load paper questions."
+          );
           return;
         }
-        setGatedError(
-          err instanceof Error ? err.message : "Failed to load paper questions."
-        );
-        return;
+      } else {
+        try {
+          const firstPayload = await firstSubjectPromise;
+          if (gatedLoadIdRef.current !== runId) return;
+          rawPayloads[first.part] = firstPayload;
+          flushOrdered();
+          setGatedLoadingPhy(false);
+        } catch (err) {
+          if (gatedLoadIdRef.current !== runId) return;
+          setGatedLoadingPhy(false);
+          setGatedLoadingSubjects([]);
+          if (err instanceof GatedPaperError && err.code === "pass_required") {
+            setUpgradeModalInfo({
+              paperTitle: `${config.exam} ${config.year} (${config.shift})`,
+            });
+            navigateTo(returnTarget ?? "mock-config");
+            return;
+          }
+          setGatedError(
+            err instanceof Error ? err.message : "Failed to load paper questions."
+          );
+          return;
+        }
       }
 
       await restPromise;

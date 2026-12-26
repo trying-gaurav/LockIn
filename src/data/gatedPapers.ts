@@ -151,6 +151,49 @@ export interface GatedAuthHeadersInput {
 let manifestCache: PublicManifestPaper[] | null = null;
 let manifestPromise: Promise<PublicManifestPaper[]> | null = null;
 
+// Strictly in-memory (RAM-only, never localStorage) paper part cache & in-flight dedupe
+const gatedPartCache = new Map<string, unknown>();
+const gatedPartInflight = new Map<string, Promise<unknown>>();
+
+function buildPartCacheKey(
+  paperId: string,
+  part: "meta" | "phy" | "chem" | "math",
+  auth?: GatedAuthHeadersInput
+): string {
+  const scope = auth?.authToken || auth?.firebaseIdToken ? "auth" : "anon";
+  return `${normalizeGatedPaperId(paperId)}::${part}::${scope}`;
+}
+
+export function getCachedPublicManifest(): PublicManifestPaper[] | null {
+  return manifestCache;
+}
+
+export function getCachedGatedPaperPart<T>(
+  paperId: string,
+  part: "meta" | "phy" | "chem" | "math",
+  auth?: GatedAuthHeadersInput
+): T | null {
+  const key = buildPartCacheKey(paperId, part, auth);
+  if (gatedPartCache.has(key)) return gatedPartCache.get(key) as T;
+  // Also allow free/anon cached hit when signed in (only meta/free parts are ever in anon cache)
+  const anonKey = buildPartCacheKey(paperId, part, undefined);
+  if (gatedPartCache.has(anonKey)) return gatedPartCache.get(anonKey) as T;
+  return null;
+}
+
+export function prefetchGatedPaperPart(
+  paperId: string,
+  part: "meta" | "phy" | "chem" | "math",
+  auth?: GatedAuthHeadersInput
+): void {
+  const cleanPaperId = normalizeGatedPaperId(paperId);
+  if (!cleanPaperId) return;
+  if (getCachedGatedPaperPart(cleanPaperId, part, auth) !== null) return;
+  void fetchGatedPaperPart(cleanPaperId, part, auth, 15000).catch(() => {
+    // Silent prefetch failure — never surface errors or block UI
+  });
+}
+
 export function normalizeGatedPaperId(raw: unknown): string {
   if (typeof raw !== "string") return "";
   return raw.trim().replace(/\/+$/, "");
@@ -750,44 +793,64 @@ export async function fetchGatedPaperPart<T>(
   timeoutMs = 25000
 ): Promise<T> {
   const cleanPaperId = normalizeGatedPaperId(paperId);
+  const cacheKey = buildPartCacheKey(cleanPaperId, part, auth);
+
+  if (gatedPartCache.has(cacheKey)) {
+    return gatedPartCache.get(cacheKey) as T;
+  }
+  const existing = gatedPartInflight.get(cacheKey);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+
   const url = `/api/paper?id=${encodeURIComponent(cleanPaperId)}&part=${encodeURIComponent(part)}`;
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      headers: buildAuthHeaders(auth),
-      credentials: "same-origin",
-      cache: "default",
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      const err = await parseErrorResponse(res);
-      console.warn(`[paper] GET ${part} failed (${res.status}):`, err.code);
-      throw err;
-    }
-    const json = await res.json();
-    if (part === "meta") {
-      return normalizeGatedPaperMeta(json, cleanPaperId) as T;
-    }
-    return json as T;
-  } catch (err) {
-    if (err instanceof GatedPaperError) throw err;
-    if (err instanceof Error && err.name === "AbortError") {
+  const req = (async (): Promise<T> => {
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        headers: buildAuthHeaders(auth),
+        credentials: "same-origin",
+        cache: "default",
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const err = await parseErrorResponse(res);
+        if (err.code !== "pass_required") {
+          console.warn(`[paper] GET ${part} failed (${res.status}):`, err.code);
+        }
+        throw err;
+      }
+      const json = await res.json();
+      const value = (
+        part === "meta" ? normalizeGatedPaperMeta(json, cleanPaperId) : json
+      ) as T;
+      gatedPartCache.set(cacheKey, value);
+      return value;
+    } catch (err) {
+      if (err instanceof GatedPaperError) throw err;
+      if (err instanceof Error && err.name === "AbortError") {
+        throw new GatedPaperError(
+          "network_error",
+          "Paper loading timed out. Please check your connection and try again.",
+          504
+        );
+      }
       throw new GatedPaperError(
         "network_error",
-        "Paper loading timed out. Please check your connection and try again.",
-        504
+        "Unable to reach paper server. Please try again.",
+        500
       );
+    } finally {
+      globalThis.clearTimeout(timer);
     }
-    throw new GatedPaperError(
-      "network_error",
-      "Unable to reach paper server. Please try again.",
-      500
-    );
-  } finally {
-    globalThis.clearTimeout(timer);
-  }
+  })().finally(() => {
+    gatedPartInflight.delete(cacheKey);
+  });
+
+  gatedPartInflight.set(cacheKey, req);
+  return req;
 }
 
 /**
