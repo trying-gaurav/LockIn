@@ -13,7 +13,7 @@ interface SorryNoticeModalProps {
 }
 
 const DEFAULT_SORRY_TEXT =
-  "Almost all mocks are active and usable now — a few still have minor issues, and I’m fixing them daily. Thanks for your patience!";
+  "Almost all mocks are usable, though a few still have some question issues. I’m working on fixing them daily — thank you!";
 
 // Silky compositor-only easing curves (60-120fps, zero layout thrash)
 const POCKET_ENTER_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -266,7 +266,7 @@ export const SorryNoticeModal: React.FC<SorryNoticeModalProps> = ({
 
                       <p
                         id="sorry-popup-title"
-                        className="pl-2.5 text-[10.5px] sm:text-[13px] font-medium leading-[1.35] tracking-[-0.015em] text-[#141414] select-text"
+                        className="pl-2.5 text-[11.5px] sm:text-[14.5px] font-medium leading-[1.32] tracking-[-0.015em] text-[#141414] select-text"
                       >
                         {text}
                       </p>
