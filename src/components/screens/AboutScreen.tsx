@@ -320,10 +320,10 @@ export const AboutScreen: React.FC<AboutScreenProps> = ({
             <p>
               Right now, I know some{" "}
               <strong className="text-white">mock tests and PYQ shifts</strong>{" "}
-              are still facing issues — missing parsed papers, formatting
-              glitches, or shifts showing PDF mode instead of full CBT. I&apos;m
-              really sorry for the inconvenience. I&apos;m actively working
-              every day to fix everything properly, one paper at a time.
+              are still facing issues — missing parsed papers or formatting
+              glitches. I&apos;m really sorry for the inconvenience. I&apos;m
+              actively working every day to fix everything properly, one paper
+              at a time.
             </p>
 
             <p>
