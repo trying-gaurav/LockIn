@@ -33,6 +33,7 @@ const inflightImageFetches = new Map<string, Promise<string>>();
 const prefetchQueue: string[] = [];
 const queuedPrefetchSet = new Set<string>();
 let activePrefetchCount = 0;
+let cacheGeneration = 0;
 
 function markMissingUrl(src: string): void {
   if (missingImageUrls.size > MAX_CACHE_ENTRIES) {
@@ -75,9 +76,11 @@ export function getCachedProtectedImageUrl(src: string): string {
 }
 
 export function clearProtectedImageCache(): void {
+  cacheGeneration += 1;
   prefetchQueue.length = 0;
   queuedPrefetchSet.clear();
   missingImageUrls.clear();
+  inflightImageFetches.clear();
   for (const url of imageBlobCache.values()) {
     if (url && url.startsWith("blob:")) {
       try {
@@ -112,6 +115,8 @@ function fetchProtectedImageToCache(
   const existing = inflightImageFetches.get(src);
   if (existing) return existing;
 
+  const startGen = cacheGeneration;
+
   const task = (async (): Promise<string> => {
     const controller = new AbortController();
     const timer = window.setTimeout(
@@ -129,6 +134,10 @@ function fetchProtectedImageToCache(
         if (auth.firebaseIdToken) {
           headers["X-Firebase-Id-Token"] = auth.firebaseIdToken;
         }
+      }
+
+      if (startGen !== cacheGeneration) {
+        throw new ImageLoadHttpError(499, "Image request cancelled");
       }
 
       const fetchInit: RequestInit & { priority?: "high" | "low" } = {
@@ -149,7 +158,7 @@ function fetchProtectedImageToCache(
           );
         }
         if (res.status === 404) {
-          markMissingUrl(src);
+          if (startGen === cacheGeneration) markMissingUrl(src);
           throw new ImageLoadHttpError(404, "Image unavailable");
         }
         throw new ImageLoadHttpError(
@@ -160,6 +169,17 @@ function fetchProtectedImageToCache(
 
       const blob = await res.blob();
       const objectUrl = URL.createObjectURL(blob);
+
+      // Guard against stale fetches resolving after paper switch / cache clear
+      if (startGen !== cacheGeneration) {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          // Ignore revoke errors
+        }
+        throw new ImageLoadHttpError(499, "Image request cancelled");
+      }
+
       touchCacheEntry(src, objectUrl);
 
       // Warm browser decode off the critical render path
@@ -177,7 +197,9 @@ function fetchProtectedImageToCache(
       return objectUrl;
     } finally {
       window.clearTimeout(timer);
-      inflightImageFetches.delete(src);
+      if (startGen === cacheGeneration) {
+        inflightImageFetches.delete(src);
+      }
     }
   })();
 
@@ -372,68 +394,140 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
   getAuthHeaders,
 }) => {
   const safeWatermark = (watermarkText || "").trim();
-  const needsAuthFetch = isProtectedApiImageUrl(src);
+  const trimmedSrc = (src || "").trim();
+  const needsAuthFetch = isProtectedApiImageUrl(trimmedSrc);
+  const requestIdRef = React.useRef(0);
 
-  const [resolvedSrc, setResolvedSrc] = useState<string>(() =>
-    getCachedProtectedImageUrl(src)
-  );
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<{
+    src: string;
+    resolvedUrl: string;
+    error: string | null;
+    autoMaskedPct: number;
+    naturalHeight: number;
+  }>(() => ({
+    src: trimmedSrc,
+    resolvedUrl: trimmedSrc
+      ? needsAuthFetch
+        ? getCachedProtectedImageUrl(trimmedSrc)
+        : trimmedSrc
+      : "",
+    error: trimmedSrc ? null : "Image unavailable",
+    autoMaskedPct: 0,
+    naturalHeight: 0,
+  }));
   const [retryCount, setRetryCount] = useState(0);
-  const [autoMaskedPct, setAutoMaskedPct] = useState(0);
-  const [naturalHeight, setNaturalHeight] = useState(0);
 
   useEffect(() => {
-    setAutoMaskedPct(0);
-    setNaturalHeight(0);
-    const trimmed = (src || "").trim();
-    if (!trimmed) {
-      setResolvedSrc("");
-      setErrorMessage("Image unavailable");
+    const reqId = ++requestIdRef.current;
+
+    if (!trimmedSrc) {
+      setLoadState({
+        src: trimmedSrc,
+        resolvedUrl: "",
+        error: "Image unavailable",
+        autoMaskedPct: 0,
+        naturalHeight: 0,
+      });
       return;
     }
     if (!needsAuthFetch) {
-      setResolvedSrc(trimmed);
-      setErrorMessage(null);
+      setLoadState({
+        src: trimmedSrc,
+        resolvedUrl: trimmedSrc,
+        error: null,
+        autoMaskedPct: 0,
+        naturalHeight: 0,
+      });
       return;
     }
-    if (missingImageUrls.has(trimmed)) {
-      setResolvedSrc("");
-      setErrorMessage("Image unavailable");
+    if (missingImageUrls.has(trimmedSrc)) {
+      setLoadState({
+        src: trimmedSrc,
+        resolvedUrl: "",
+        error: "Image unavailable",
+        autoMaskedPct: 0,
+        naturalHeight: 0,
+      });
       return;
     }
 
-    const immediate = getCachedProtectedImageUrl(trimmed);
+    const immediate = getCachedProtectedImageUrl(trimmedSrc);
     if (immediate) {
-      setResolvedSrc(immediate);
-      setErrorMessage(null);
+      setLoadState({
+        src: trimmedSrc,
+        resolvedUrl: immediate,
+        error: null,
+        autoMaskedPct: 0,
+        naturalHeight: 0,
+      });
       return;
     }
 
     let cancelled = false;
-    setErrorMessage(null);
-    setResolvedSrc("");
+    setLoadState({
+      src: trimmedSrc,
+      resolvedUrl: "",
+      error: null,
+      autoMaskedPct: 0,
+      naturalHeight: 0,
+    });
 
-    fetchProtectedImageToCache(trimmed, getAuthHeaders, "high")
+    fetchProtectedImageToCache(trimmedSrc, getAuthHeaders, "high")
       .then((blobUrl) => {
-        if (!cancelled) {
-          setResolvedSrc(blobUrl);
+        if (!cancelled && requestIdRef.current === reqId) {
+          setLoadState({
+            src: trimmedSrc,
+            resolvedUrl: blobUrl,
+            error: null,
+            autoMaskedPct: 0,
+            naturalHeight: 0,
+          });
         }
       })
       .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof ImageLoadHttpError) {
-          setErrorMessage(err.message);
-        } else if (err instanceof Error && err.name === "AbortError") {
-          setErrorMessage("Image timed out. Tap retry.");
-        } else {
-          setErrorMessage("Image unavailable");
+        if (cancelled || requestIdRef.current !== reqId) return;
+        const msg =
+          err instanceof ImageLoadHttpError
+            ? err.status === 499
+              ? null
+              : err.message
+            : err instanceof Error && err.name === "AbortError"
+            ? "Image timed out. Tap retry."
+            : "Image unavailable";
+        if (msg) {
+          setLoadState({
+            src: trimmedSrc,
+            resolvedUrl: "",
+            error: msg,
+            autoMaskedPct: 0,
+            naturalHeight: 0,
+          });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [src, needsAuthFetch, getAuthHeaders, retryCount]);
+  }, [trimmedSrc, needsAuthFetch, getAuthHeaders, retryCount]);
+
+  // Synchronously refuse to ever render a previous question's image on frame 0 of a src change
+  const isSynced = loadState.src === trimmedSrc;
+  const syncImmediate =
+    !isSynced && trimmedSrc
+      ? needsAuthFetch
+        ? getCachedProtectedImageUrl(trimmedSrc)
+        : trimmedSrc
+      : "";
+  const resolvedSrc = isSynced ? loadState.resolvedUrl : syncImmediate;
+  const errorMessage = !trimmedSrc
+    ? "Image unavailable"
+    : isSynced
+    ? loadState.error
+    : missingImageUrls.has(trimmedSrc)
+    ? "Image unavailable"
+    : null;
+  const autoMaskedPct = isSynced ? loadState.autoMaskedPct : 0;
+  const naturalHeight = isSynced ? loadState.naturalHeight : 0;
 
   return (
     <div
@@ -461,25 +555,30 @@ export const ProtectedQuestionImage: React.FC<ProtectedQuestionImageProps> = ({
         return (
           <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
             <img
+              key={`${trimmedSrc}::${resolvedSrc}`}
               src={resolvedSrc}
               alt={alt}
               decoding="async"
               draggable={false}
               onLoad={(e) => {
                 const el = e.currentTarget;
-                setNaturalHeight(el.naturalHeight || 0);
-                if (!hideAnswerBanner) {
-                  setAutoMaskedPct(0);
-                  return;
-                }
-                setAutoMaskedPct(detectTintedBottomBannerPct(el));
+                const h = el.naturalHeight || 0;
+                const pct = hideAnswerBanner ? detectTintedBottomBannerPct(el) : 0;
+                setLoadState((prev) =>
+                  prev.src === trimmedSrc
+                    ? { ...prev, naturalHeight: h, autoMaskedPct: pct }
+                    : prev
+                );
               }}
               onError={() => {
-                if (src) markMissingUrl(src.trim());
-                setResolvedSrc("");
-                setAutoMaskedPct(0);
-                setNaturalHeight(0);
-                setErrorMessage("Image unavailable");
+                if (trimmedSrc) markMissingUrl(trimmedSrc);
+                setLoadState({
+                  src: trimmedSrc,
+                  resolvedUrl: "",
+                  error: "Image unavailable",
+                  autoMaskedPct: 0,
+                  naturalHeight: 0,
+                });
               }}
               onContextMenu={(e) => e.preventDefault()}
               onDragStart={(e) => e.preventDefault()}

@@ -661,7 +661,15 @@ export function mapSubjectPayloadToQuestions(
     -2
   );
 
-  return (Array.isArray(payload.questions) ? payload.questions : []).map((q) => {
+  const seenIds = new Set<string>();
+  return (Array.isArray(payload.questions) ? payload.questions : []).map((q, idx) => {
+    const normalizedN =
+      typeof q.n === "number" && Number.isFinite(q.n) && q.n > 0
+        ? Math.round(q.n)
+        : idx + 1;
+    const baseId = buildGatedQuestionKey(canonicalSubject, normalizedN);
+    const uniqueId = seenIds.has(baseId) ? `${baseId}-dup-${idx}` : baseId;
+    seenIds.add(uniqueId);
     const rule =
       q.type === "num" ? numRule : q.type === "multi" ? multiRule : mcqRule;
     const rawStemOrImg = (q.stem || q.img || "").trim();
@@ -684,7 +692,7 @@ export function mapSubjectPayloadToQuestions(
     const resolvedStem = resolveGatedImageUrl(paperId, rawStemOrImg);
     const dropped =
       Boolean(q.isDropped) ||
-      isDroppedInGatedMeta(meta, canonicalSubject, q.n, q.paperN);
+      isDroppedInGatedMeta(meta, canonicalSubject, normalizedN, q.paperN);
     const cropBottom =
       typeof q.answerCropBottomPx === "number" && q.answerCropBottomPx > 0
         ? Math.min(400, Math.round(q.answerCropBottomPx))
@@ -692,8 +700,8 @@ export function mapSubjectPayloadToQuestions(
         ? Math.min(400, Math.round(meta.answerCropBottomPx))
         : undefined;
     return {
-      id: buildGatedQuestionKey(canonicalSubject, q.n),
-      n: q.n,
+      id: uniqueId,
+      n: normalizedN,
       ...(q.paperN !== undefined ? { paperN: q.paperN } : {}),
       subject: canonicalSubject,
       section: q.section,

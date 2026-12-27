@@ -87,15 +87,22 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
   const [pageIdx, setPageIdx] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [imgStatus, setImgStatus] = useState<"loading" | "loaded" | "error">(
-    "loading"
-  );
+  const [imgState, setImgState] = useState<{
+    url: string;
+    status: "loading" | "loaded" | "error";
+  }>({ url: "", status: "loading" });
   const [retryToken, setRetryToken] = useState(0);
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   const clampedIdx = Math.min(Math.max(0, pageIdx), Math.max(0, pages.length - 1));
   const currentItem = pages[clampedIdx] ?? null;
   const currentUrl = currentItem ? buildAdvImageUrl(currentItem.r2_key) : "";
+  const displayUrl =
+    currentUrl && retryToken > 0
+      ? `${currentUrl}${currentUrl.includes("?") ? "&" : "?"}retry=${retryToken}`
+      : currentUrl;
+  const imgStatus: "loading" | "loaded" | "error" =
+    imgState.url === displayUrl ? imgState.status : "loading";
 
   const answeredOmrCount = useMemo(
     () =>
@@ -156,8 +163,16 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
   }, [paper.paper]);
 
   useEffect(() => {
-    setImgStatus("loading");
-  }, [currentUrl, retryToken]);
+    setImgState({ url: displayUrl, status: "loading" });
+    if (import.meta.env.DEV && currentItem) {
+      console.debug("[AdvScan] Active page switched:", {
+        paperId: paper.paper,
+        pageIdx: clampedIdx,
+        pageNumber: currentItem.page,
+        assetUrl: displayUrl,
+      });
+    }
+  }, [displayUrl, paper.paper, clampedIdx, currentItem]);
 
   useEffect(() => {
     const id = window.setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
@@ -225,11 +240,6 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
       </div>
     );
   }
-
-  const displayUrl =
-    retryToken > 0
-      ? `${currentUrl}${currentUrl.includes("?") ? "&" : "?"}retry=${retryToken}`
-      : currentUrl;
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex flex-col">
@@ -626,15 +636,15 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
                   <div className="absolute inset-0 min-h-[320px] rounded-xl bg-black/6 animate-pulse" />
                 )}
                 <img
-                  key={displayUrl}
+                  key={`${paper.paper}:${clampedIdx}:${displayUrl}`}
                   src={displayUrl}
                   alt={`${config.exam} ${config.year} ${config.shift} page ${
                     currentItem.page || clampedIdx + 1
                   }`}
                   loading="eager"
                   decoding="async"
-                  onLoad={() => setImgStatus("loaded")}
-                  onError={() => setImgStatus("error")}
+                  onLoad={() => setImgState({ url: displayUrl, status: "loaded" })}
+                  onError={() => setImgState({ url: displayUrl, status: "error" })}
                   style={{
                     width: `${Math.round(zoom * 100)}%`,
                     maxWidth: zoom <= 1 ? "920px" : "none",

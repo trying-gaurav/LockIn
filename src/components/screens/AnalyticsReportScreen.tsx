@@ -462,6 +462,8 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
         shift={config.shift}
         marks={stats.totalScore}
         maxMarks={stats.maxScore}
+        subjectStats={stats.subjectStats}
+        incorrectCount={stats.incorrect}
         reducedMotion={reducedMotion}
       />
 
@@ -706,6 +708,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
               {q.imageUrl &&
                 (isGatedReport ? (
                   <ProtectedQuestionImage
+                    key={`${q.id}:stem:${q.imageUrl}`}
                     src={q.imageUrl}
                     alt={`Question ${questionNumber} (${q.subject})`}
                     watermarkText={userWatermark}
@@ -714,6 +717,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                 ) : (
                   <div className="rounded-2xl border border-black/10 dark:border-white/15 bg-white p-3 w-full">
                     <img
+                      key={`${q.id}:img:${q.imageUrl}`}
                       src={q.imageUrl}
                       alt={`Diagram for ${q.subject} Q${questionNumber}`}
                       loading="lazy"
@@ -784,6 +788,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                           {optIsImage ? (
                             isGatedReport ? (
                               <ProtectedQuestionImage
+                                key={`${q.id}:opt:${idx}:${opt}`}
                                 src={opt}
                                 alt={`Option ${letter}`}
                                 getAuthHeaders={getAuthHeaders}
@@ -792,6 +797,7 @@ export const AnalyticsReportScreen: React.FC<AnalyticsReportScreenProps> = ({
                             ) : (
                               <div className="rounded-xl bg-white p-2 border border-black/10">
                                 <img
+                                  key={`${q.id}:opt-img:${idx}:${opt}`}
                                   src={opt}
                                   alt={`Option ${letter}`}
                                   loading="lazy"

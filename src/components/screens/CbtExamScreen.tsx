@@ -203,6 +203,25 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const isAdvPublicMode = config.paperSource === "r2-adv-public";
   const isPracticeOnly = Boolean(config.practiceOnly);
 
+  const activePaperId = useMemo(() => {
+    if (isGatedMode && config.gatedPaperId) return config.gatedPaperId;
+    if (isAdvPublicMode && config.advPaperKey) return `adv:${config.advPaperKey}`;
+    return `${config.paperSource || "local"}:${config.exam}:${config.year}:${config.shift}:${config.subject}`;
+  }, [
+    isGatedMode,
+    isAdvPublicMode,
+    config.gatedPaperId,
+    config.advPaperKey,
+    config.paperSource,
+    config.exam,
+    config.year,
+    config.shift,
+    config.subject,
+  ]);
+
+  const makeResponseKey = (q: JeeQuestion): string =>
+    `${activePaperId}:${normalizeSectionCode(q.section) || "A"}:${q.id}`;
+
   // Map gated public questions into uniform JeeQuestion view objects in memory only
   const safeQuestions = useMemo<JeeQuestion[]>(() => {
     if (isGatedMode) {
@@ -273,11 +292,17 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       : safeQuestions.length;
 
   const [currentIndex, setCurrentIndex] = useState(0);
+  const safeCurrentIndex =
+    safeQuestions.length === 0
+      ? 0
+      : Math.min(Math.max(0, currentIndex), safeQuestions.length - 1);
+
   const [responses, setResponses] = useState<Record<string, QuestionResponse>>(
     () => {
       if (safeQuestions.length === 0 || !safeQuestions[0]?.id) return {};
+      const initKey = makeResponseKey(safeQuestions[0]);
       return {
-        [safeQuestions[0].id]: {
+        [initKey]: {
           selectedIndices: [],
           numericValue: "",
           markedForReview: false,
@@ -286,6 +311,29 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       };
     }
   );
+
+  // Read isolated response keyed by `${paperId}:${section}:${questionId}`
+  const getRespForQuestion = (
+    map: Record<string, QuestionResponse>,
+    q?: JeeQuestion
+  ): QuestionResponse | undefined => {
+    if (!q?.id) return undefined;
+    const composite = makeResponseKey(q);
+    return map[composite];
+  };
+
+  // Export responses keyed by canonical `q.id` for grading/report compatibility
+  const exportResponsesByQId = (
+    map: Record<string, QuestionResponse>
+  ): Record<string, QuestionResponse> => {
+    const out: Record<string, QuestionResponse> = {};
+    for (const q of safeQuestions) {
+      if (!q?.id) continue;
+      const resp = map[makeResponseKey(q)];
+      if (resp) out[q.id] = resp;
+    }
+    return out;
+  };
 
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [questionSecondsMap, setQuestionSecondsMap] = useState<
@@ -308,38 +356,79 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const hasAutoSubmittedRef = useRef(false);
   const responsesRef = useRef(responses);
   responsesRef.current = responses;
+  const exportResponsesRef = useRef(exportResponsesByQId);
+  exportResponsesRef.current = exportResponsesByQId;
 
-  const currentQuestion = safeQuestions[currentIndex];
+  // Keep currentIndex clamped whenever paper/question list changes
+  useEffect(() => {
+    if (safeCurrentIndex !== currentIndex) {
+      setCurrentIndex(safeCurrentIndex);
+    }
+  }, [safeCurrentIndex, currentIndex]);
+
+  const currentQuestion = safeQuestions[safeCurrentIndex];
+  const currentRespKey = currentQuestion ? makeResponseKey(currentQuestion) : "";
+  const currentSectionCode = currentQuestion
+    ? normalizeSectionCode(currentQuestion.section) || "A"
+    : "A";
+  const questionCompositeKey = currentQuestion
+    ? `${activePaperId}:${config.mode}:${currentSectionCode}:${currentQuestion.id}:${safeCurrentIndex}`
+    : `${activePaperId}:${config.mode}:empty:${safeCurrentIndex}`;
+
+  // Dev-only consistency assertion & switch diagnostic log
+  useEffect(() => {
+    if (!import.meta.env.DEV || !currentQuestion) return;
+    const seen = new Set<string>();
+    const dupes: string[] = [];
+    for (const q of safeQuestions) {
+      if (seen.has(q.id)) dupes.push(q.id);
+      seen.add(q.id);
+    }
+    if (dupes.length > 0) {
+      console.warn(
+        "[CBT] Duplicate question IDs detected in active paper:",
+        activePaperId,
+        dupes
+      );
+    }
+    console.debug("[CBT] Active question switched:", {
+      activePaperId,
+      activeSection: currentSectionCode,
+      questionIndex: safeCurrentIndex,
+      questionId: currentQuestion.id,
+      assetUrl: currentQuestion.imageUrl || "(text-only)",
+    });
+  }, [activePaperId, currentSectionCode, safeCurrentIndex, currentQuestion, safeQuestions]);
 
   // Mark current question visited
   useEffect(() => {
-    if (!currentQuestion) return;
+    if (!currentQuestion || !currentRespKey) return;
     setShowHintCard(false);
     setResponses((prev) => {
-      if (prev[currentQuestion.id]?.visited) return prev;
+      if (prev[currentRespKey]?.visited) return prev;
       return {
         ...prev,
-        [currentQuestion.id]: {
-          selectedIndices: prev[currentQuestion.id]?.selectedIndices ?? [],
-          numericValue: prev[currentQuestion.id]?.numericValue ?? "",
-          markedForReview: prev[currentQuestion.id]?.markedForReview ?? false,
+        [currentRespKey]: {
+          selectedIndices: prev[currentRespKey]?.selectedIndices ?? [],
+          numericValue: prev[currentRespKey]?.numericValue ?? "",
+          markedForReview: prev[currentRespKey]?.markedForReview ?? false,
           visited: true,
         },
       };
     });
-  }, [currentQuestion]);
+  }, [currentQuestion, currentRespKey]);
 
   // Countdown / Elapsed Clock + per-question timer
-  const activeQIdRef = useRef<string | undefined>(undefined);
-  activeQIdRef.current = currentQuestion?.id;
+  const activeQKeyRef = useRef<string | undefined>(undefined);
+  activeQKeyRef.current = currentRespKey || undefined;
   useEffect(() => {
     const id = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
-      const qid = activeQIdRef.current;
-      if (qid) {
+      const qKey = activeQKeyRef.current;
+      if (qKey) {
         setQuestionSecondsMap((prev) => ({
           ...prev,
-          [qid]: (prev[qid] ?? 0) + 1,
+          [qKey]: (prev[qKey] ?? 0) + 1,
         }));
       }
     }, 1000);
@@ -385,7 +474,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
       hasAutoSubmittedRef.current = true;
       setShowPaletteMobile(false);
       setShowSubmitModal(false);
-      onSubmitTest(responsesRef.current, totalAllowedSeconds);
+      onSubmitTest(exportResponsesRef.current(responsesRef.current), totalAllowedSeconds);
     }
   }, [config.timed, remainingSeconds, elapsedSeconds, onSubmitTest, totalAllowedSeconds]);
 
@@ -412,11 +501,12 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         e.preventDefault();
         setCurrentIndex((i) => Math.max(0, i - 1));
       } else if (key === "m") {
-        const activeQ = safeQuestions[currentIndex];
+        const activeQ = safeQuestions[safeCurrentIndex];
         if (!activeQ) return;
+        const rKey = makeResponseKey(activeQ);
         e.preventDefault();
         setResponses((prev) => {
-          const existing = prev[activeQ.id] ?? {
+          const existing = prev[rKey] ?? {
             selectedIndices: [],
             numericValue: "",
             markedForReview: false,
@@ -424,7 +514,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
           };
           return {
             ...prev,
-            [activeQ.id]: {
+            [rKey]: {
               ...existing,
               markedForReview: !existing.markedForReview,
               visited: true,
@@ -441,8 +531,9 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         key === "c" ||
         key === "d"
       ) {
-        const activeQ = safeQuestions[currentIndex];
+        const activeQ = safeQuestions[safeCurrentIndex];
         if (!activeQ || activeQ.kind === "numeric") return;
+        const rKey = makeResponseKey(activeQ);
         const optIdx =
           key >= "1" && key <= "4"
             ? Number(key) - 1
@@ -454,7 +545,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
         if (optIdx < 0 || optIdx >= maxOpts) return;
         e.preventDefault();
         setResponses((prev) => {
-          const existing = prev[activeQ.id] ?? {
+          const existing = prev[rKey] ?? {
             selectedIndices: [],
             numericValue: "",
             markedForReview: false,
@@ -468,7 +559,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               : [...existing.selectedIndices, optIdx];
           return {
             ...prev,
-            [activeQ.id]: {
+            [rKey]: {
               ...existing,
               selectedIndices: nextSelected,
               visited: true,
@@ -479,7 +570,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showSubmitModal, safeQuestions, currentIndex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSubmitModal, safeQuestions, safeCurrentIndex, activePaperId]);
 
   const subjectsPresent = useMemo(() => {
     const set = new Set<SubjectName>();
@@ -540,7 +632,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     };
     list.forEach((q) => {
       if (!q?.id) return;
-      const status = getPaletteStatus(responses[q.id]);
+      const status = getPaletteStatus(getRespForQuestion(responses, q));
       if (status === "answered") counts.answered++;
       else if (status === "not-answered") counts.notAnswered++;
       else if (status === "marked") counts.marked++;
@@ -553,25 +645,26 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
   const overallCounts = useMemo(
     () => computeCounts(safeQuestions),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [safeQuestions, responses]
+    [safeQuestions, responses, activePaperId]
   );
 
   const subjectPaletteCounts = useMemo(
     () => computeCounts(activeSubjectEntries.map((e) => e.question)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeSubjectEntries, responses]
+    [activeSubjectEntries, responses, activePaperId]
   );
 
   const subjectSummaryList = useMemo(() => {
     return subjectsPresent.map((subj) => {
       const qs = safeQuestions.filter((q) => q.subject === subj);
       const answered = qs.filter((q) => {
-        const s = getPaletteStatus(responses[q.id]);
+        const s = getPaletteStatus(getRespForQuestion(responses, q));
         return s === "answered" || s === "answered-marked";
       }).length;
       return { subject: subj, answered, total: qs.length };
     });
-  }, [subjectsPresent, safeQuestions, responses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subjectsPresent, safeQuestions, responses, activePaperId]);
 
   // Clear cached blob URLs when leaving the gated exam screen
   useEffect(() => {
@@ -676,17 +769,18 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     const attemptedOtherCount = subjNumericals.filter(
       (q) =>
         q.id !== currentQuestionId &&
-        (responses[q.id]?.numericValue ?? "").trim().length > 0
+        (getRespForQuestion(responses, q)?.numericValue ?? "").trim().length > 0
     ).length;
     const totalAttemptedInSubj = subjNumericals.filter(
-      (q) => (responses[q.id]?.numericValue ?? "").trim().length > 0
+      (q) => (getRespForQuestion(responses, q)?.numericValue ?? "").trim().length > 0
     ).length;
     return {
       totalOffered: subjNumericals.length,
       attemptedOtherCount,
       totalAttemptedInSubj,
     };
-  }, [safeQuestions, currentSubject, currentQuestionId, responses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeQuestions, currentSubject, currentQuestionId, responses, activePaperId]);
 
   if (isGatedMode && gatedError && safeQuestions.length === 0) {
     return (
@@ -775,7 +869,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     );
   }
 
-  const currentResp: QuestionResponse = responses[currentQuestion.id] ?? {
+  const currentResp: QuestionResponse = responses[currentRespKey] ?? {
     selectedIndices: [],
     numericValue: "",
     markedForReview: false,
@@ -823,8 +917,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
     setSectionBLockNotice(null);
     setResponses((prev) => ({
       ...prev,
-      [currentQuestion.id]: {
-        ...(prev[currentQuestion.id] ?? {
+      [currentRespKey]: {
+        ...(prev[currentRespKey] ?? {
           selectedIndices: [],
           numericValue: "",
           markedForReview: false,
@@ -1021,7 +1115,10 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#141414]/60 dark:text-[#F4F3EF]/60">
                 <span>Section A (MCQ)</span>
                 <span className="font-mono-num">
-                  {currentSectionARule?.count ?? sectionAEntries.length} Qs
+                  {isStillLoadingSubjects
+                    ? currentSectionARule?.count ?? sectionAEntries.length
+                    : sectionAEntries.length}{" "}
+                  Qs
                 </span>
               </div>
               {currentSectionARule &&
@@ -1034,11 +1131,11 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             </div>
             <div className="grid grid-cols-5 gap-2">
               {sectionAEntries.map((entry) => {
-                const status = getPaletteStatus(responses[entry.question.id]);
-                const isCurrent = entry.globalIndex === currentIndex;
+                const status = getPaletteStatus(getRespForQuestion(responses, entry.question));
+                const isCurrent = entry.globalIndex === safeCurrentIndex;
                 return (
                   <button
-                    key={entry.question.id}
+                    key={`${activePaperId}:A:${entry.question.id}:${entry.globalIndex}`}
                     type="button"
                     onClick={() => {
                       setCurrentIndex(entry.globalIndex);
@@ -1072,7 +1169,10 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                     : "Section B"}
                 </span>
                 <span className="font-mono-num">
-                  {currentSectionBRule?.count ?? sectionBEntries.length} Qs
+                  {isStillLoadingSubjects
+                    ? currentSectionBRule?.count ?? sectionBEntries.length
+                    : sectionBEntries.length}{" "}
+                  Qs
                 </span>
               </div>
               {currentSectionBRule &&
@@ -1085,11 +1185,11 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             </div>
             <div className="grid grid-cols-5 gap-2">
               {sectionBEntries.map((entry) => {
-                const status = getPaletteStatus(responses[entry.question.id]);
-                const isCurrent = entry.globalIndex === currentIndex;
+                const status = getPaletteStatus(getRespForQuestion(responses, entry.question));
+                const isCurrent = entry.globalIndex === safeCurrentIndex;
                 return (
                   <button
-                    key={entry.question.id}
+                    key={`${activePaperId}:B:${entry.question.id}:${entry.globalIndex}`}
                     type="button"
                     onClick={() => {
                       setCurrentIndex(entry.globalIndex);
@@ -1320,8 +1420,8 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
               className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
             >
               {activeSubjectEntries.map((entry) => {
-                const status = getPaletteStatus(responses[entry.question.id]);
-                const isCurrent = entry.globalIndex === currentIndex;
+                const status = getPaletteStatus(getRespForQuestion(responses, entry.question));
+                const isCurrent = entry.globalIndex === safeCurrentIndex;
                 const statusLabel = isCurrent
                   ? "Current"
                   : status === "answered"
@@ -1335,7 +1435,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   : "Not Visited";
                 return (
                   <button
-                    key={entry.question.id}
+                    key={`${activePaperId}:strip:${entry.question.id}:${entry.globalIndex}`}
                     type="button"
                     data-strip-qid={entry.question.id}
                     onClick={() => setCurrentIndex(entry.globalIndex)}
@@ -1357,9 +1457,9 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
             </div>
           )}
 
-          {/* Question Card (mounts immediately without exit blocking so cached images switch at 0ms) */}
+          {/* Question Card (strict composite key guarantees React never reuses stale DOM/image state) */}
           <motion.div
-            key={currentQuestion.id}
+            key={questionCompositeKey}
             initial={reducedMotion ? { opacity: 0.92 } : { opacity: 0.88, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.12, ease: "easeOut" }}
@@ -1420,7 +1520,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                       >
                         <Clock className="w-3.5 h-3.5 text-[#2E8BFF]" />
                         <span>
-                          {formatClock(questionSecondsMap[currentQuestion.id] ?? 0)}
+                          {formatClock(questionSecondsMap[currentRespKey] ?? 0)}
                         </span>
                       </span>
                       <span title="Marking scheme" className="inline-flex items-center gap-1">
@@ -1551,6 +1651,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   </div>
                 ) : isGatedMode ? (
                   <ProtectedQuestionImage
+                    key={`${questionCompositeKey}:stem:${currentQuestion.imageUrl}`}
                     src={currentQuestion.imageUrl}
                     alt={`Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     watermarkText={userWatermark}
@@ -1566,6 +1667,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   />
                 ) : (
                   <ProtectedQuestionImage
+                    key={`${questionCompositeKey}:stem:${currentQuestion.imageUrl}`}
                     src={currentQuestion.imageUrl}
                     alt={`Figure for Question ${currentLocalNumber} (${currentQuestion.subject})`}
                     maxHeightClassName="max-h-[420px] sm:max-h-[480px]"
@@ -1595,7 +1697,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
 
               {/* Answer Input Area */}
               {currentQuestion.kind === "numeric" ? (
-                <div className="space-y-3 max-w-sm">
+                <div key={`${questionCompositeKey}:numeric`} className="space-y-3 max-w-sm">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={`num-input-${currentQuestion.id}`}
@@ -1750,7 +1852,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 if (!hasRealOptions) {
                   // Options are inside the cropped image (or empty): render selectable 2x2 A/B/C/D buttons
                   return (
-                    <div className="space-y-2.5">
+                    <div key={`${questionCompositeKey}:options-blank`} className="space-y-2.5">
                       <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
                         {currentQuestion.kind === "multi"
                           ? "Select one or more answers:"
@@ -1761,7 +1863,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                           const selected = currentResp.selectedIndices.includes(idx);
                           return (
                             <motion.button
-                              key={`${currentQuestion.id}-opt-btn-${letter}`}
+                              key={`${questionCompositeKey}-opt-btn-${letter}`}
                               type="button"
                               onClick={() => toggleOption(idx)}
                               aria-pressed={selected}
@@ -1795,7 +1897,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                 }
 
                 return (
-                  <div className="space-y-2.5">
+                  <div key={`${questionCompositeKey}:options`} className="space-y-2.5">
                     <div className="text-xs font-semibold text-[#141414]/60 dark:text-[#F4F3EF]/60">
                       {currentQuestion.kind === "multi"
                         ? "Select one or more options:"
@@ -1813,7 +1915,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                           : sanitizeActiveQuestionText(opt);
                         return (
                           <motion.button
-                            key={`${currentQuestion.id}-opt-${idx}`}
+                            key={`${questionCompositeKey}-opt-${idx}`}
                             type="button"
                             onClick={() => toggleOption(idx)}
                             aria-pressed={selected}
@@ -1839,6 +1941,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                             {optIsImage ? (
                               <div className="flex-1 min-w-0">
                                 <ProtectedQuestionImage
+                                  key={`${questionCompositeKey}:opt-img:${idx}:${opt}`}
                                   src={opt}
                                   alt={`Option ${letter}`}
                                   getAuthHeaders={isGatedMode ? getAuthHeaders : undefined}
@@ -2114,7 +2217,7 @@ export const CbtExamScreen: React.FC<CbtExamScreenProps> = ({
                   disabled={isSubmittingGated}
                   onClick={() => {
                     setShowSubmitModal(false);
-                    onSubmitTest(responses, elapsedSeconds);
+                    onSubmitTest(exportResponsesByQId(responses), elapsedSeconds);
                   }}
                   className={`px-5 py-2.5 rounded-xl text-[#141414] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
                     isPracticeOnly ? "bg-[#FFC21A]" : "bg-[#00C4A7]"

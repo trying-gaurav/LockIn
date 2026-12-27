@@ -3,11 +3,13 @@ import { motion } from "framer-motion";
 import { Info, TrendingUp } from "lucide-react";
 import { ExamType } from "../../data/jeeTypes";
 import {
-  ShiftPercentileEntry,
+  JeeSectionName,
+  PercentileDataset,
+  SectionScoreInput,
   evaluatePchipPoint,
+  formatNtaPercentile,
   loadPercentileData,
-  lookupShiftOrFallbackPercentileData,
-  predictPercentile,
+  predictJeeMainReportPercentiles,
 } from "../../lib/percentilePredictor";
 import { PIECE_MOTION } from "../swiftpieces/motion";
 
@@ -18,6 +20,8 @@ interface EstimatedPercentileCardProps {
   shift: string;
   marks: number;
   maxMarks: number;
+  subjectStats?: Partial<Record<JeeSectionName, SectionScoreInput>>;
+  incorrectCount?: number;
   reducedMotion?: boolean;
 }
 
@@ -34,47 +38,62 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
   shift,
   marks,
   maxMarks,
+  subjectStats,
+  incorrectCount,
   reducedMotion = false,
 }) => {
-  const [lookupResult, setLookupResult] = useState<{
-    entry: ShiftPercentileEntry;
-    isExactShift: boolean;
-  } | null>(null);
+  const [dataset, setDataset] = useState<PercentileDataset | null>(null);
+  const [precision, setPrecision] = useState<2 | 7>(7);
 
   const isEligible = exam === "JEE Main" && mode === "mock";
 
   useEffect(() => {
     if (!isEligible) {
-      setLookupResult(null);
+      setDataset(null);
       return;
     }
 
     let cancelled = false;
-    loadPercentileData().then((dataset) => {
+    loadPercentileData().then((loaded) => {
       if (cancelled) return;
-      const found = lookupShiftOrFallbackPercentileData(dataset, year, shift);
-      setLookupResult(found);
+      setDataset(loaded);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [isEligible, year, shift]);
+  }, [isEligible]);
 
-  const shiftEntry = lookupResult?.entry ?? null;
-  const isExactShift = lookupResult?.isExactShift ?? false;
+  const report = useMemo(() => {
+    if (!isEligible || !dataset || maxMarks <= 0) return null;
+    return predictJeeMainReportPercentiles({
+      dataset,
+      year,
+      shift,
+      marks,
+      maxMarks,
+      subjectStats,
+      precision,
+    });
+  }, [isEligible, dataset, year, shift, marks, maxMarks, subjectStats, precision]);
 
-  // Normalize shorter bank mocks (e.g. 30 Qs / 120 marks) onto the 300-mark anchor scale
-  const isScaled = maxMarks > 0 && maxMarks !== 300;
-  const effectiveMarks = useMemo(() => {
-    if (!isScaled) return marks;
-    return Math.round((marks / maxMarks) * 300);
-  }, [marks, maxMarks, isScaled]);
+  const shiftEntry = report?.lookup.entry ?? null;
+  const isExactShift = report?.lookup.isExactShift ?? false;
+  const isScaled = report?.isTotalScaled ?? false;
+  const effectiveMarks = report ? Math.round(report.effectiveTotalMarks) : marks;
+  const prediction = report?.overall ?? null;
 
-  const prediction = useMemo(() => {
-    if (!shiftEntry) return null;
-    return predictPercentile(effectiveMarks, shiftEntry.points);
-  }, [shiftEntry, effectiveMarks]);
+  const badgeLabel = !report
+    ? ""
+    : report.lookup.calibrationStatus === "shift-calibrated"
+    ? "Shift-Calibrated"
+    : report.lookup.calibrationStatus === "session-estimate"
+    ? "Session Estimate"
+    : isExactShift
+    ? "Sample Data (Estimate)"
+    : "Sample Estimate";
+
+  const isCalibrated = report?.lookup.calibrationStatus === "shift-calibrated";
 
   const chart = useMemo(() => {
     if (!shiftEntry || !prediction) return null;
@@ -156,29 +175,86 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
               <TrendingUp className="w-3.5 h-3.5" />
               <span>Estimated Percentile</span>
             </span>
-            {(shiftEntry._isPlaceholder || !isExactShift) && (
-              <span className="px-2 py-0.5 rounded-full bg-[#FFC21A]/18 text-[#9E7000] dark:text-[#FFC21A] text-[10px] font-bold uppercase tracking-wider">
-                {isExactShift ? "Sample Data" : "Sample Baseline"}
-              </span>
-            )}
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                isCalibrated
+                  ? "bg-[#00C4A7]/18 text-[#008C77] dark:text-[#00C4A7]"
+                  : "bg-[#FFC21A]/18 text-[#9E7000] dark:text-[#FFC21A]"
+              }`}
+            >
+              {badgeLabel}
+            </span>
           </div>
 
           <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-mono-num text-5xl sm:text-[54px] font-extrabold tracking-tight leading-none text-[#141414] dark:text-[#F4F3EF]">
-                {prediction.percentile.toFixed(1)}
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span
+                className={`font-mono-num font-extrabold tracking-tight leading-none text-[#141414] dark:text-[#F4F3EF] ${
+                  precision === 7 ? "text-3xl sm:text-[38px]" : "text-5xl sm:text-[54px]"
+                }`}
+              >
+                {formatNtaPercentile(prediction.percentile, precision)}
               </span>
               <span className="font-display text-base font-bold text-[#00A88F] dark:text-[#00C4A7]">
                 %ile
               </span>
+              <button
+                type="button"
+                onClick={() => setPrecision((p) => (p === 7 ? 2 : 7))}
+                className="ml-auto px-2 py-0.5 rounded-md bg-black/6 dark:bg-white/8 text-[10px] font-mono-num font-bold text-[#141414]/75 dark:text-[#F4F3EF]/75 hover:bg-black/12 dark:hover:bg-white/14 transition-colors cursor-pointer"
+                title="Toggle NTA decimal precision"
+              >
+                {precision} dp
+              </button>
             </div>
-            <div className="mt-2 font-mono-num text-sm font-semibold text-[#141414]/75 dark:text-[#F4F3EF]/75">
-              {prediction.low.toFixed(1)} – {prediction.high.toFixed(1)}
+            <div className="mt-2 font-mono-num text-xs sm:text-sm font-semibold text-[#141414]/75 dark:text-[#F4F3EF]/75">
+              {formatNtaPercentile(prediction.low, Math.min(precision, 2))} –{" "}
+              {formatNtaPercentile(prediction.high, Math.min(precision, 2))}
               <span className="ml-2 font-sans text-xs font-medium opacity-65">
                 (±8 marks range)
               </span>
             </div>
           </div>
+
+          {/* Independent Section-Wise Percentiles */}
+          {report && (
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              {(["Physics", "Chemistry", "Mathematics"] as JeeSectionName[]).map(
+                (subj) => {
+                  const sec = report.sections[subj];
+                  const shortName =
+                    subj === "Physics"
+                      ? "Phy"
+                      : subj === "Chemistry"
+                      ? "Chem"
+                      : "Math";
+                  return (
+                    <div
+                      key={subj}
+                      className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-black/8 dark:border-white/10 px-2.5 py-2"
+                    >
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#141414]/55 dark:text-[#F4F3EF]/55">
+                        {shortName}
+                      </div>
+                      <div className="mt-0.5 font-mono-num text-xs font-bold text-[#141414] dark:text-[#F4F3EF]">
+                        {sec.prediction
+                          ? formatNtaPercentile(
+                              sec.prediction.percentile,
+                              Math.min(precision, 2)
+                            )
+                          : "N/A"}
+                      </div>
+                      <div className="font-mono-num text-[10px] text-[#141414]/55 dark:text-[#F4F3EF]/55">
+                        {sec.score !== null && sec.max !== null
+                          ? `${sec.score}/${sec.max}`
+                          : "Blank"}
+                      </div>
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="px-2.5 py-1 rounded-lg bg-black/6 dark:bg-white/8 font-mono-num font-semibold text-[#141414] dark:text-[#F4F3EF]">
@@ -189,16 +265,20 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
               {isExactShift
                 ? `Based on ${shiftEntry.label}`
                 : shift
-                ? `Based on placeholder baseline · No shift-specific data yet for ${year} (${shift})`
-                : `Based on placeholder baseline · JEE Main ${year}`}
+                ? `Estimated from ${report?.lookup.sourceLabel ?? "baseline"} · ${year} (${shift})`
+                : `Estimated from ${report?.lookup.sourceLabel ?? "baseline"} · JEE Main ${year}`}
             </span>
           </div>
 
           <p className="pt-1 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#141414]/55 dark:text-[#F4F3EF]/55">
             <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-75" />
             <span>
-              Approximate estimate based on past NTA data. Home mock difficulty
-              differs from the real exam, so the actual percentile may vary.
+              Overall uses the total shift curve (never averaged from section %iles).
+              Tie-break: Total → Math → Phy → Chem → fewer negatives
+              {typeof incorrectCount === "number" ? ` (${incorrectCount} wrong)` : ""}.
+              {!isCalibrated
+                ? " Placeholder/estimated curve — actual NTA percentile may vary."
+                : ""}
             </span>
           </p>
         </div>
@@ -218,7 +298,7 @@ export const EstimatedPercentileCard: React.FC<EstimatedPercentileCardProps> = (
               viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
               className="w-full h-auto overflow-visible"
               role="img"
-              aria-label={`Marks versus percentile curve showing ${marks} marks at approximately ${prediction.percentile.toFixed(1)} percentile`}
+              aria-label={`Marks versus percentile curve showing ${marks} marks at approximately ${formatNtaPercentile(prediction.percentile, precision)} percentile`}
             >
               <defs>
                 <linearGradient id="pctCurveFill" x1="0" y1="0" x2="0" y2="1">

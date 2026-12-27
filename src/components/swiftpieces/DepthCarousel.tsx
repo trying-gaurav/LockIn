@@ -52,6 +52,9 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
           safeItems.findIndex((item) => item.id === selectedId)
         );
 
+  const hasSnappedRef = useRef(false);
+  const prevItemCountRef = useRef<number>(0);
+
   // Center the selected card when changed via click, arrows, or dot scrub (not during user swipe)
   useEffect(() => {
     if (scrollFromUserRef.current) {
@@ -69,23 +72,44 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
       cardEl.offsetLeft - container.clientWidth / 2 + cardEl.clientWidth / 2
     );
 
-    if (Math.abs(container.scrollLeft - targetLeft) < 2) return;
+    const shouldSnapInstant =
+      reducedMotion ||
+      !hasSnappedRef.current ||
+      prevItemCountRef.current !== safeItems.length;
+    prevItemCountRef.current = safeItems.length;
+
+    if (Math.abs(container.scrollLeft - targetLeft) < 2) {
+      hasSnappedRef.current = true;
+      return;
+    }
 
     isProgrammaticScrollRef.current = true;
     if (unlockTimerRef.current !== null) {
       window.clearTimeout(unlockTimerRef.current);
     }
 
-    container.scrollTo({
-      left: targetLeft,
-      behavior: reducedMotion ? "auto" : "smooth",
-    });
+    if (shouldSnapInstant) {
+      // Bypass CSS scroll-smooth class on initial mount/hydration restore
+      const prevBehavior = container.style.scrollBehavior;
+      container.style.scrollBehavior = "auto";
+      container.scrollLeft = targetLeft;
+      container.style.scrollBehavior = prevBehavior;
+      hasSnappedRef.current = true;
+    } else {
+      container.scrollTo({
+        left: targetLeft,
+        behavior: "smooth",
+      });
+    }
 
-    unlockTimerRef.current = window.setTimeout(() => {
-      isProgrammaticScrollRef.current = false;
-      unlockTimerRef.current = null;
-    }, 450);
-  }, [selectedIndex, safeItems.length, reducedMotion]);
+    unlockTimerRef.current = window.setTimeout(
+      () => {
+        isProgrammaticScrollRef.current = false;
+        unlockTimerRef.current = null;
+      },
+      shouldSnapInstant ? 60 : 450
+    );
+  }, [selectedIndex, selectedId, safeItems.length, reducedMotion]);
 
   useEffect(() => {
     return () => {

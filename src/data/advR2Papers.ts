@@ -272,11 +272,23 @@ export async function loadAdvIndex(forceRefresh = false): Promise<AdvIndexPaper[
   return req;
 }
 
-function mapSubjectCodeToName(code?: string, block?: number): SubjectName {
+function mapSubjectCodeToName(
+  code?: string,
+  block?: number,
+  pathHint?: string
+): SubjectName {
   const c = String(code ?? "").trim().toLowerCase();
   if (c === "phy" || c === "physics") return "Physics";
   if (c === "chem" || c === "chemistry") return "Chemistry";
   if (c === "math" || c === "maths" || c === "mathematics") return "Mathematics";
+
+  if (pathHint) {
+    const p = pathHint.toLowerCase();
+    if (/(?:^|[/_-])(chem|chemistry)(?:[/_.-]|$)/.test(p)) return "Chemistry";
+    if (/(?:^|[/_-])(math|maths|mathematics)(?:[/_.-]|$)/.test(p)) return "Mathematics";
+    if (/(?:^|[/_-])(phy|physics)(?:[/_.-]|$)/.test(p)) return "Physics";
+  }
+
   if (block === 1) return "Chemistry";
   if (block === 2) return "Mathematics";
   return "Physics";
@@ -321,7 +333,7 @@ export function resolveAdvItemSubject(
     if (item.block === 1) return "Physics";
     if (item.block === 2) return "Chemistry";
   }
-  return mapSubjectCodeToName(item.subject, item.block);
+  return mapSubjectCodeToName(item.subject, item.block, item.r2_key || item.img);
 }
 
 function subjectRank(subject: SubjectName): number {
@@ -599,11 +611,14 @@ export function getSortedAdvAnswerKeys(
   if (!dict) return [];
   return Object.entries(dict)
     .map(([r2Key, entry], idx) => {
-      const subject = mapSubjectCodeToName(entry.subject);
+      const resolvedKey = entry.r2_key || r2Key;
+      const subject = mapSubjectCodeToName(entry.subject, undefined, resolvedKey);
       const q =
-        typeof entry.q === "number" && Number.isFinite(entry.q) ? entry.q : idx + 1;
+        typeof entry.q === "number" && Number.isFinite(entry.q) && entry.q > 0
+          ? entry.q
+          : idx + 1;
       return {
-        r2_key: entry.r2_key || r2Key,
+        r2_key: resolvedKey,
         subject,
         q,
         ans: String(entry.ans ?? "").trim(),
@@ -627,8 +642,9 @@ export function mapAdvScanAnswerKeysToQuestions(
 ): JeeQuestion[] {
   const entries = getSortedAdvAnswerKeys(paper);
   const shiftLabel = `Paper ${paper.paperNumber}`;
+  const seenIds = new Set<string>();
 
-  return entries.map((entry) => {
+  return entries.map((entry, idx) => {
     const parsed = parseAdvAnswerKey(entry.ans);
     const isKeyPending =
       !parsed.isDropped &&
@@ -638,9 +654,12 @@ export function mapAdvScanAnswerKeysToQuestions(
     const section: "A" | "B" = isNumeric ? "B" : "A";
     const marksCorrect = parsed.kind === "multi" ? 4 : isNumeric ? 4 : 3;
     const marksWrong = isNumeric ? 0 : parsed.kind === "multi" ? -2 : -1;
+    const baseId = buildAdvScanQuestionId(paper.paper, entry.r2_key);
+    const id = seenIds.has(baseId) ? `${baseId}-idx-${idx}` : baseId;
+    seenIds.add(id);
 
     return {
-      id: buildAdvScanQuestionId(paper.paper, entry.r2_key),
+      id,
       exam: "JEE Advanced",
       year: paper.year,
       shift: shiftLabel,

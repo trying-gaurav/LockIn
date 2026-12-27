@@ -106,6 +106,11 @@ import {
   upsertMockAttemptByPaper,
   upsertWrongMistakes,
 } from "./data/storageRepo";
+import {
+  buildMockConfigSearch,
+  readMockConfigExamFromUrl,
+  readPersistedMockConfig,
+} from "./lib/mockConfigPersistence";
 
 type ScreenView =
   | "home"
@@ -138,9 +143,14 @@ const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
   "about",
 ]);
 
+function parseScreenFromHash(hash: string): ScreenView {
+  const clean = hash.replace(/^#/, "").split("?")[0] as ScreenView;
+  return clean;
+}
+
 function getInitialScreenFromHash(): ScreenView {
   if (typeof window === "undefined") return "home";
-  const raw = window.location.hash.replace(/^#/, "") as ScreenView;
+  const raw = parseScreenFromHash(window.location.hash);
   if (raw === "cbt" || raw === "adv-scan") return "mock-config";
   return STATELESS_HASH_SCREENS.has(raw) ? raw : "home";
 }
@@ -390,7 +400,12 @@ export default function App() {
   // Flowchart Navigation & Session State (synced with browser history for trackpad swipe back/forward)
   const [screen, setScreen] = useState<ScreenView>(() => getInitialScreenFromHash());
   const [activeBranch, setActiveBranch] = useState<"mock" | "pyq">("mock");
-  const [selectedExam, setSelectedExam] = useState<ExamType>("JEE Main");
+  const [selectedExam, setSelectedExam] = useState<ExamType>(() => {
+    const fromUrl = readMockConfigExamFromUrl();
+    if (fromUrl) return fromUrl;
+    const saved = readPersistedMockConfig();
+    return saved?.exam ?? "JEE Main";
+  });
   const [pyqSubject, setPyqSubject] = useState<SubjectFilter>("All");
   const [pyqChapter, setPyqChapter] = useState<string>("All");
   const [pyqYear, setPyqYear] = useState<number | "All">("All");
@@ -457,11 +472,19 @@ export default function App() {
       };
       setScreen(nextScreen);
       if (typeof window !== "undefined") {
-        const targetHash = `#${nextScreen}`;
+        const targetExam = overrides?.exam ?? selectedExam;
+        const mockSearch =
+          nextScreen === "mock-config"
+            ? (() => {
+                const saved = readPersistedMockConfig(targetExam);
+                return saved ? buildMockConfigSearch(saved) : "";
+              })()
+            : "";
+        const targetUrl = `${window.location.pathname}${mockSearch}#${nextScreen}`;
         if (overrides?.replace || screenRef.current === nextScreen) {
-          window.history.replaceState(nextState, "", targetHash);
+          window.history.replaceState(nextState, "", targetUrl);
         } else {
-          window.history.pushState(nextState, "", targetHash);
+          window.history.pushState(nextState, "", targetUrl);
         }
       }
     },
@@ -471,6 +494,14 @@ export default function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const initial = getInitialScreenFromHash();
+    const initialSearch =
+      initial === "mock-config"
+        ? window.location.search ||
+          (() => {
+            const saved = readPersistedMockConfig(selectedExam);
+            return saved ? buildMockConfigSearch(saved) : "";
+          })()
+        : "";
     window.history.replaceState(
       {
         screen: initial,
@@ -481,7 +512,7 @@ export default function App() {
         pyqYear,
       },
       "",
-      `#${initial}`
+      `${window.location.pathname}${initialSearch}#${initial}`
     );
 
     const handlePopState = (event: PopStateEvent) => {
@@ -496,7 +527,7 @@ export default function App() {
           }
         | null;
 
-      const hashScreen = window.location.hash.replace(/^#/, "") as ScreenView;
+      const hashScreen = parseScreenFromHash(window.location.hash);
       const requestedScreen: ScreenView =
         state?.screen &&
         (STATELESS_HASH_SCREENS.has(state.screen) ||
@@ -509,7 +540,13 @@ export default function App() {
           : "home";
 
       if (state?.activeBranch) setActiveBranch(state.activeBranch);
-      if (state?.selectedExam) setSelectedExam(state.selectedExam);
+      const urlExam =
+        requestedScreen === "mock-config" ? readMockConfigExamFromUrl() : null;
+      if (urlExam) {
+        setSelectedExam(urlExam);
+      } else if (state?.selectedExam) {
+        setSelectedExam(state.selectedExam);
+      }
       if (state?.pyqSubject) setPyqSubject(state.pyqSubject);
       if (state?.pyqChapter) setPyqChapter(state.pyqChapter);
       if (state?.pyqYear !== undefined) setPyqYear(state.pyqYear);
@@ -532,11 +569,21 @@ export default function App() {
             : activeConfigRef.current?.mode === "pyq"
             ? "pyq-subject"
             : "home";
+        const fallbackSearch =
+          fallbackScreen === "mock-config"
+            ? window.location.search ||
+              (() => {
+                const saved = readPersistedMockConfig(
+                  activeConfigRef.current?.exam ?? state?.selectedExam
+                );
+                return saved ? buildMockConfigSearch(saved) : "";
+              })()
+            : "";
         setScreen(fallbackScreen);
         window.history.replaceState(
           { ...state, screen: fallbackScreen },
           "",
-          `#${fallbackScreen}`
+          `${window.location.pathname}${fallbackSearch}#${fallbackScreen}`
         );
         return;
       }
@@ -1070,11 +1117,14 @@ export default function App() {
   ) => {
     // Public Cloudflare R2 JEE Advanced path (2010–2026 via adv_index.json)
     if (config.paperSource === "r2-adv-public" && config.advPaperKey) {
+      const runId = ++gatedLoadIdRef.current;
       let paper: AdvIndexPaper | undefined;
       try {
         const papers = await loadAdvIndex();
+        if (gatedLoadIdRef.current !== runId) return;
         paper = papers.find((p) => p.paper === config.advPaperKey);
       } catch (err) {
+        if (gatedLoadIdRef.current !== runId) return;
         showToast(
           err instanceof Error
             ? err.message
@@ -1411,6 +1461,7 @@ export default function App() {
 
     // Unparsed / missing-key R2 Worker paper: launch honest Reader + OMR logging mode
     if (config.omrMode && config.workerSlug) {
+      const runId = ++gatedLoadIdRef.current;
       const pattern = getExamPatternSpec(config.exam, config.year);
       setGatedMeta(null);
       setGatedQuestions([]);
@@ -1431,15 +1482,19 @@ export default function App() {
       const metaKey = config.workerMetaKey || config.workerSlug;
       fetchPaperMeta(metaKey)
         .then((meta) => {
+          if (gatedLoadIdRef.current !== runId) return;
           setReaderMeta(meta);
         })
         .finally(() => {
-          setReaderLoadingMeta(false);
+          if (gatedLoadIdRef.current === runId) {
+            setReaderLoadingMeta(false);
+          }
         });
       return;
     }
 
     if (!ensureExamAccess()) return;
+    const runId = ++gatedLoadIdRef.current;
     const loaded = await loadShiftPaper(
       config.exam,
       config.year,
@@ -1448,6 +1503,7 @@ export default function App() {
       config.chapter,
       config.yearFilter
     );
+    if (gatedLoadIdRef.current !== runId) return;
     const pattern = getExamPatternSpec(config.exam, config.year);
     setGatedMeta(null);
     setGatedQuestions([]);
@@ -2108,6 +2164,11 @@ export default function App() {
 
             {screen === "cbt" && activeConfig && (
               <CbtExamScreen
+                key={`${activeConfig.paperSource ?? "local"}:${
+                  activeConfig.gatedPaperId ||
+                  activeConfig.advPaperKey ||
+                  `${activeConfig.exam}-${activeConfig.year}-${activeConfig.shift}`
+                }:${activeConfig.subject}:${activeConfig.mode}`}
                 config={activeConfig}
                 questions={sessionQuestions}
                 bookmarkedIds={bookmarkedIds}
@@ -2138,9 +2199,13 @@ export default function App() {
 
             {screen === "adv-scan" && activeConfig && advActivePaper && (
               <AdvScanViewerScreen
+                key={`adv-scan:${activeConfig.advPaperKey ?? advActivePaper.paper}`}
                 config={activeConfig}
                 paper={advActivePaper}
-                onExit={() => navigateTo(reportReturnScreen || "mock-config")}
+                onExit={() => {
+                  gatedLoadIdRef.current += 1;
+                  navigateTo(reportReturnScreen || "mock-config");
+                }}
                 onSubmitScore={handleSubmitAdvScanScore}
                 reducedMotion={reducedMotion}
               />
@@ -2148,10 +2213,14 @@ export default function App() {
 
             {screen === "reader-omr" && activeConfig && (
               <ReaderOmrMockScreen
+                key={`reader-omr:${activeConfig.workerSlug ?? `${activeConfig.exam}-${activeConfig.year}-${activeConfig.shift}`}`}
                 config={activeConfig}
                 meta={readerMeta}
                 loadingMeta={readerLoadingMeta}
-                onExit={() => navigateTo(reportReturnScreen || "mock-config")}
+                onExit={() => {
+                  gatedLoadIdRef.current += 1;
+                  navigateTo(reportReturnScreen || "mock-config");
+                }}
                 onUseSampleBank={() =>
                   handleStartTest(
                     {

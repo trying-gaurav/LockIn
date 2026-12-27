@@ -36,6 +36,13 @@ import { MagneticBackButton } from "../swiftpieces/MagneticBackButton";
 import { ScrubStepper } from "../swiftpieces/ScrubStepper";
 import { ShiftSlotPicker } from "../swiftpieces/ShiftSlotPicker";
 import { PIECE_MOTION } from "../swiftpieces/motion";
+import {
+  MockConfigMode,
+  PersistedMockConfigState,
+  hydrateMockConfigState,
+  syncMockConfigUrl,
+  writePersistedMockConfig,
+} from "../../lib/mockConfigPersistence";
 
 interface MockConfigScreenProps {
   exam: ExamType;
@@ -229,16 +236,64 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   );
   const [advError, setAdvError] = useState<string | null>(null);
 
-  const [year, setYear] = useState<number>(2026);
-  const [shift, setShift] = useState<string>("");
-  const [subject, setSubject] = useState<SubjectFilter>("All");
-  const [timed, setTimed] = useState<boolean>(true);
-  const [durationMinutes, setDurationMinutes] = useState<number>(180);
-  const didAutoFocusRef = useRef(false);
+  const initialHydrated = useMemo(
+    () => hydrateMockConfigState(exam, true),
+    // Run only once on mount for synchronous initial state hydration
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
+  const [year, setYear] = useState<number>(initialHydrated.state.year);
+  const [shift, setShift] = useState<string>(initialHydrated.state.shift);
+  const [subject, setSubject] = useState<SubjectFilter>(
+    initialHydrated.state.subject
+  );
+  const [timed, setTimed] = useState<boolean>(initialHydrated.state.timed);
+  const [durationMinutes, setDurationMinutes] = useState<number>(
+    initialHydrated.state.durationMinutes
+  );
+
+  const didAutoFocusRef = useRef<boolean>(initialHydrated.hasExplicitYear);
+  const hasExplicitShiftRef = useRef<boolean>(initialHydrated.hasExplicitShift);
+  const mountedExamRef = useRef<ExamType>(exam);
+
+  // When exam changes after mount (tab toggle or popstate), restore that exam's saved state
   useEffect(() => {
-    didAutoFocusRef.current = false;
+    if (mountedExamRef.current === exam) return;
+    mountedExamRef.current = exam;
+    const restored = hydrateMockConfigState(exam, true);
+    didAutoFocusRef.current = restored.hasExplicitYear;
+    hasExplicitShiftRef.current = restored.hasExplicitShift;
+    setYear(restored.state.year);
+    setShift(restored.state.shift);
+    setSubject(restored.state.subject);
+    setTimed(restored.state.timed);
+    setDurationMinutes(restored.state.durationMinutes);
   }, [exam]);
+
+  // Re-hydrate on browser Back/Forward (popstate) or bfcache restore (pageshow)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rehydrateFromHistory = () => {
+      const hashBase = (window.location.hash || "").split("?")[0];
+      if (hashBase !== "#mock-config") return;
+      const restored = hydrateMockConfigState(mountedExamRef.current, true);
+      if (restored.source === "default") return;
+      didAutoFocusRef.current = restored.hasExplicitYear;
+      hasExplicitShiftRef.current = restored.hasExplicitShift;
+      setYear(restored.state.year);
+      if (restored.state.shift) setShift(restored.state.shift);
+      setSubject(restored.state.subject);
+      setTimed(restored.state.timed);
+      setDurationMinutes(restored.state.durationMinutes);
+    };
+    window.addEventListener("popstate", rehydrateFromHistory);
+    window.addEventListener("pageshow", rehydrateFromHistory);
+    return () => {
+      window.removeEventListener("popstate", rehydrateFromHistory);
+      window.removeEventListener("pageshow", rehydrateFromHistory);
+    };
+  }, []);
 
   const fetchAdvPapers = useCallback(
     async (forceRefresh = false) => {
@@ -260,6 +315,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           if (firstWithKey) {
             setYear(firstWithKey.year);
             setShift(advPaperToSlot(firstWithKey).code);
+            hasExplicitShiftRef.current = true;
           }
         }
       } catch (err) {
@@ -301,6 +357,7 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
           if (firstAvail) {
             setYear(firstAvail.year);
             setShift(manifestPaperToSlot(firstAvail, exam).code);
+            hasExplicitShiftRef.current = true;
           } else {
             setYear(2026);
             setShift("");
@@ -367,10 +424,12 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   }, [isAdv, advPapers, examManifest]);
 
   useEffect(() => {
+    // Do not clamp hydrated year before manifest/index data finishes loading
+    if (!isDataLoaded) return;
     if (!yearsList.includes(year)) {
       setYear(yearsList.includes(preferredYear) ? preferredYear : yearsList[0]);
     }
-  }, [yearsList, year, preferredYear]);
+  }, [isDataLoaded, yearsList, year, preferredYear]);
 
   const shiftOptions: ShiftOption[] = useMemo(
     () =>
@@ -381,15 +440,25 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   );
 
   useEffect(() => {
+    // Do not overwrite hydrated shift/paper before manifest/index data finishes loading
+    if (!isDataLoaded) return;
     if (shiftOptions.length === 0) {
       if (shift !== "") setShift("");
       return;
     }
-    if (!shiftOptions.some((o) => o.code === shift)) {
-      const firstAvail = shiftOptions.find((o) => o.available);
-      setShift(firstAvail?.code ?? shiftOptions[0].code);
+    const matched = shiftOptions.find(
+      (o) =>
+        o.code === shift ||
+        (shift !== "" &&
+          (o.paperIdOverride === shift || o.advPaperKey === shift))
+    );
+    if (matched) {
+      if (matched.code !== shift) setShift(matched.code);
+      return;
     }
-  }, [shiftOptions, shift]);
+    const firstAvail = shiftOptions.find((o) => o.available);
+    setShift(firstAvail?.code ?? shiftOptions[0].code);
+  }, [isDataLoaded, shiftOptions, shift]);
 
   const selectedShiftOption = useMemo(
     () => shiftOptions.find((o) => o.code === shift) ?? shiftOptions[0] ?? null,
@@ -449,9 +518,53 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
     [exam, year]
   );
 
+  const currentMode: MockConfigMode = isSelectedAdvScan
+    ? "scan"
+    : isSelectedAdvPractice
+    ? "practice"
+    : "cbt";
+
+  const currentCardIndex = useMemo(() => {
+    const idx = yearsList.indexOf(year);
+    return idx >= 0 ? idx : 0;
+  }, [yearsList, year]);
+
+  // Persist selection continuously to sessionStorage + URL query params (never cleared on unmount)
+  useEffect(() => {
+    if (!isDataLoaded && !hasExplicitShiftRef.current && !didAutoFocusRef.current) {
+      return;
+    }
+    const payload: PersistedMockConfigState = {
+      exam,
+      year,
+      shift,
+      paper: shift,
+      mode: currentMode,
+      subject,
+      timed,
+      durationMinutes,
+      cardIndex: currentCardIndex,
+      updatedAt: Date.now(),
+    };
+    writePersistedMockConfig(payload);
+    syncMockConfigUrl(payload);
+  }, [
+    isDataLoaded,
+    exam,
+    year,
+    shift,
+    currentMode,
+    subject,
+    timed,
+    durationMinutes,
+    currentCardIndex,
+  ]);
+
   const handleYearChange = (newYearStr: string) => {
     const y = Number(newYearStr);
     if (!Number.isFinite(y)) return;
+    didAutoFocusRef.current = true;
+    hasExplicitShiftRef.current = true;
     setYear(y);
     const nextSlots = isAdv
       ? buildAdvYearShiftOptions(advPapers, y)
@@ -530,6 +643,27 @@ export const MockConfigScreen: React.FC<MockConfigScreenProps> = ({
   );
 
   const handleLaunch = () => {
+    const snapshot: PersistedMockConfigState = {
+      exam,
+      year,
+      shift:
+        isAdv && selectedAdvPaper
+          ? advPaperToSlot(selectedAdvPaper).code
+          : selectedShiftOption?.code ?? shift,
+      paper:
+        isAdv && selectedAdvPaper
+          ? advPaperToSlot(selectedAdvPaper).code
+          : selectedShiftOption?.code ?? shift,
+      mode: currentMode,
+      subject: isSelectedAdvScan ? "All" : subject,
+      timed: isSelectedAdvScan ? false : timed,
+      durationMinutes: Math.min(180, Math.max(1, durationMinutes)),
+      cardIndex: currentCardIndex,
+      updatedAt: Date.now(),
+    };
+    writePersistedMockConfig(snapshot);
+    syncMockConfigUrl(snapshot);
+
     if (isAdv && selectedAdvPaper) {
       const hasKey = hasAdvAnswerKey(selectedAdvPaper);
       const isScan = selectedAdvPaper.mode === "full_page_scan";
