@@ -92,43 +92,6 @@ export const AdvScanViewerScreen: React.FC<AdvScanViewerScreenProps> = ({
     status: "loading" | "loaded" | "error";
   }>({ url: "", status: "loading" });
   const [retryToken, setRetryToken] = useState(0);
-  const [omrResponses, setOmrResponses] = useState<Record<string, string>>({});
-  const [showOmrPad, setShowOmrPad] = useState(false);
-  const [isSubmittingScore, setIsSubmittingScore] = useState(false);
-
-  const answeredCount = useMemo(
-    () =>
-      answerKeys.filter(
-        (entry) => (omrResponses[entry.r2_key] ?? "").trim().length > 0
-      ).length,
-    [answerKeys, omrResponses]
-  );
-
-  const handleResponseChange = (r2Key: string, value: string) => {
-    setOmrResponses((prev) => {
-      const cleaned = value.trimStart();
-      if (!cleaned) {
-        const next = { ...prev };
-        delete next[r2Key];
-        return next;
-      }
-      return { ...prev, [r2Key]: cleaned };
-    });
-  };
-
-  const handleSubmitScore = async () => {
-    if (!onSubmitScore || isSubmittingScore) return;
-    setIsSubmittingScore(true);
-    try {
-      await onSubmitScore({
-        paper,
-        responses: omrResponses,
-        elapsedSeconds,
-      });
-    } finally {
-      setIsSubmittingScore(false);
-    }
-  };
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   const clampedIdx = Math.min(Math.max(0, pageIdx), Math.max(0, pages.length - 1));
