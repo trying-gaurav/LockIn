@@ -32,7 +32,7 @@
           "subject": "phy",
           "actual_subject": "phy",
           "ans": "",
-          "note": "Baked-in box observed in PNG: 'Ans for Q.1: (A), (B), and (D)' — verify officially before setting ans."
+          "note": "Baked-in box observed in PNG: 'Ans for Q.1: (A), (B), and (D)' \u2014 verify officially before setting ans."
         },
         "adv/2017_1/p02_q02.png": {
           "block": 0,
@@ -2595,7 +2595,7 @@
           "page": 1,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[1]"
         },
         "adv/2021_1/p01_q02.png": {
           "block": 0,
@@ -2603,7 +2603,7 @@
           "page": 1,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "C"
         },
         "adv/2021_1/p02_q03.png": {
           "block": 0,
@@ -2611,7 +2611,7 @@
           "page": 2,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2021_1/p02_q04.png": {
           "block": 0,
@@ -2619,7 +2619,7 @@
           "page": 2,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "D"
         },
         "adv/2021_1/p03_q05.png": {
           "block": 0,
@@ -2627,7 +2627,7 @@
           "page": 3,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[0.50]"
         },
         "adv/2021_1/p03_q06.png": {
           "block": 0,
@@ -2635,7 +2635,7 @@
           "page": 3,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[7.50]"
         },
         "adv/2021_1/p04_q07.png": {
           "block": 0,
@@ -2643,7 +2643,7 @@
           "page": 4,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[1.33]"
         },
         "adv/2021_1/p04_q08.png": {
           "block": 0,
@@ -2651,7 +2651,7 @@
           "page": 4,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[0.67]"
         },
         "adv/2021_1/p04_q09.png": {
           "block": 0,
@@ -2659,7 +2659,7 @@
           "page": 4,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[1.73]"
         },
         "adv/2021_1/p04_q10.png": {
           "block": 0,
@@ -2667,7 +2667,7 @@
           "page": 4,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[3.00]"
         },
         "adv/2021_1/p06_q11.png": {
           "block": 0,
@@ -2675,7 +2675,7 @@
           "page": 6,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "B,D"
         },
         "adv/2021_1/p06_q12.png": {
           "block": 0,
@@ -2683,7 +2683,7 @@
           "page": 6,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "B,C,D"
         },
         "adv/2021_1/p07_q13.png": {
           "block": 0,
@@ -2691,7 +2691,7 @@
           "page": 7,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A,B,C"
         },
         "adv/2021_1/p07_q14.png": {
           "block": 0,
@@ -2699,7 +2699,7 @@
           "page": 7,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A,D"
         },
         "adv/2021_1/p08_q15.png": {
           "block": 0,
@@ -2707,7 +2707,7 @@
           "page": 8,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A,C"
         },
         "adv/2021_1/p09_q16.png": {
           "block": 0,
@@ -2715,7 +2715,7 @@
           "page": 9,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A,C"
         },
         "adv/2021_1/p10_q17.png": {
           "block": 0,
@@ -2723,7 +2723,7 @@
           "page": 10,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[4]"
         },
         "adv/2021_1/p10_q18.png": {
           "block": 0,
@@ -2731,7 +2731,7 @@
           "page": 10,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "DROP"
         },
         "adv/2021_1/p11_q19.png": {
           "block": 0,
@@ -2739,7 +2739,7 @@
           "page": 11,
           "subject": "phy",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[9]"
         },
         "adv/2021_1/p12_q01.png": {
           "block": 1,
@@ -2747,7 +2747,7 @@
           "page": 12,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "C"
         },
         "adv/2021_1/p12_q02.png": {
           "block": 1,
@@ -2755,7 +2755,7 @@
           "page": 12,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2021_1/p13_q03.png": {
           "block": 1,
@@ -2763,7 +2763,7 @@
           "page": 13,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2021_1/p13_q04.png": {
           "block": 1,
@@ -2771,7 +2771,7 @@
           "page": 13,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "A"
         },
         "adv/2021_1/p14_q05.png": {
           "block": 1,
@@ -2779,7 +2779,7 @@
           "page": 14,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[1.62]"
         },
         "adv/2021_1/p14_q06.png": {
           "block": 1,
@@ -2787,7 +2787,7 @@
           "page": 14,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[3.20 to 3.90]"
         },
         "adv/2021_1/p15_q07.png": {
           "block": 1,
@@ -2795,7 +2795,7 @@
           "page": 15,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[166.28]"
         },
         "adv/2021_1/p15_q08.png": {
           "block": 1,
@@ -2803,7 +2803,7 @@
           "page": 15,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[141.34]"
         },
         "adv/2021_1/p16_q09.png": {
           "block": 1,
@@ -2811,7 +2811,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[100.10]"
         },
         "adv/2021_1/p16_q10.png": {
           "block": 1,
@@ -2819,7 +2819,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[2.5]"
         },
         "adv/2021_1/p18_q11.png": {
           "block": 1,
@@ -2827,7 +2827,7 @@
           "page": 18,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "D"
         },
         "adv/2021_1/p18_q12.png": {
           "block": 1,
@@ -2835,7 +2835,7 @@
           "page": 18,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "A"
         },
         "adv/2021_1/p19_q13.png": {
           "block": 1,
@@ -2843,7 +2843,7 @@
           "page": 19,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "B,C"
         },
         "adv/2021_1/p19_q14.png": {
           "block": 1,
@@ -2851,7 +2851,7 @@
           "page": 19,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "A,B,C"
         },
         "adv/2021_1/p20_q15.png": {
           "block": 1,
@@ -2859,7 +2859,7 @@
           "page": 20,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "A,C,D"
         },
         "adv/2021_1/p20_q16.png": {
           "block": 1,
@@ -2867,7 +2867,7 @@
           "page": 20,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "A,C"
         },
         "adv/2021_1/p21_q17.png": {
           "block": 1,
@@ -2875,7 +2875,7 @@
           "page": 21,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[13]"
         },
         "adv/2021_1/p21_q18.png": {
           "block": 1,
@@ -2883,7 +2883,7 @@
           "page": 21,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[12]"
         },
         "adv/2021_1/p21_q19.png": {
           "block": 1,
@@ -2891,7 +2891,7 @@
           "page": 21,
           "subject": "chem",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[6]"
         },
         "adv/2021_1/p22_q01.png": {
           "block": 2,
@@ -2899,7 +2899,7 @@
           "page": 22,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2021_1/p22_q02.png": {
           "block": 2,
@@ -2907,7 +2907,7 @@
           "page": 22,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[9]"
         },
         "adv/2021_1/p22_q03.png": {
           "block": 2,
@@ -2915,7 +2915,7 @@
           "page": 22,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A"
         },
         "adv/2021_1/p23_q04.png": {
           "block": 2,
@@ -2923,7 +2923,7 @@
           "page": 23,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2021_1/p24_q05.png": {
           "block": 2,
@@ -2931,7 +2931,7 @@
           "page": 24,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[76.25]"
         },
         "adv/2021_1/p24_q06.png": {
           "block": 2,
@@ -2939,7 +2939,7 @@
           "page": 24,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[24.5]"
         },
         "adv/2021_1/p25_q07.png": {
           "block": 2,
@@ -2947,7 +2947,7 @@
           "page": 25,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[7 to 8]"
         },
         "adv/2021_1/p25_q08.png": {
           "block": 2,
@@ -2955,7 +2955,7 @@
           "page": 25,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[9]"
         },
         "adv/2021_1/p25_q09.png": {
           "block": 2,
@@ -2963,7 +2963,7 @@
           "page": 25,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[77.14]"
         },
         "adv/2021_1/p25_q10.png": {
           "block": 2,
@@ -2971,7 +2971,7 @@
           "page": 25,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A,B,D"
         },
         "adv/2021_1/p26_q11.png": {
           "block": 2,
@@ -2979,7 +2979,7 @@
           "page": 26,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2021_1/p27_q12.png": {
           "block": 2,
@@ -2987,7 +2987,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A,B,C"
         },
         "adv/2021_1/p27_q13.png": {
           "block": 2,
@@ -2995,7 +2995,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A,B,C"
         },
         "adv/2021_1/p27_q14.png": {
           "block": 2,
@@ -3003,7 +3003,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A,B"
         },
         "adv/2021_1/p28_q15.png": {
           "block": 2,
@@ -3011,7 +3011,7 @@
           "page": 28,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B,D"
         },
         "adv/2021_1/p28_q16.png": {
           "block": 2,
@@ -3019,7 +3019,7 @@
           "page": 28,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[4]"
         },
         "adv/2021_1/p29_q17.png": {
           "block": 2,
@@ -3027,7 +3027,7 @@
           "page": 29,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[2]"
         },
         "adv/2021_1/p29_q18.png": {
           "block": 2,
@@ -3035,7 +3035,7 @@
           "page": 29,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[23]"
         },
         "adv/2021_1/p29_q19.png": {
           "block": 2,
@@ -3043,7 +3043,7 @@
           "page": 29,
           "subject": "math",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[7]"
         }
       }
     },
@@ -3498,7 +3498,7 @@
       "mode": "cropped",
       "count": 46,
       "existing_with_ans": 0,
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2022_1/p01_q01.png": {
           "block": 0,
@@ -3874,7 +3874,7 @@
       "mode": "cropped",
       "count": 48,
       "existing_with_ans": 0,
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2022_2/p01_q01.png": {
           "block": 0,
@@ -4146,7 +4146,7 @@
           "page": 20,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[7]"
         },
         "adv/2022_2/p20_q04.png": {
           "block": 2,
@@ -4266,7 +4266,7 @@
       "mode": "cropped",
       "count": 51,
       "existing_with_ans": 0,
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2023_1/p01_q01.png": {
           "block": 0,
@@ -4330,7 +4330,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[3]"
         },
         "adv/2023_1/p05_q09.png": {
           "block": 0,
@@ -4338,7 +4338,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[8]"
         },
         "adv/2023_1/p05_q10.png": {
           "block": 0,
@@ -4346,7 +4346,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[1219]"
         },
         "adv/2023_1/p06_q11.png": {
           "block": 0,
@@ -4354,7 +4354,7 @@
           "page": 6,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[281]"
         },
         "adv/2023_1/p06_q12.png": {
           "block": 0,
@@ -4362,7 +4362,7 @@
           "page": 6,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[45]"
         },
         "adv/2023_1/p06_q13.png": {
           "block": 0,
@@ -4370,7 +4370,7 @@
           "page": 6,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[3]"
         },
         "adv/2023_1/p07_q14.png": {
           "block": 0,
@@ -4466,7 +4466,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[3]"
         },
         "adv/2023_1/p16_q09.png": {
           "block": 1,
@@ -4474,7 +4474,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[80]"
         },
         "adv/2023_1/p16_q10.png": {
           "block": 1,
@@ -4482,7 +4482,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[1]"
         },
         "adv/2023_1/p17_q11.png": {
           "block": 1,
@@ -4490,7 +4490,7 @@
           "page": 17,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[121]"
         },
         "adv/2023_1/p17_q12.png": {
           "block": 1,
@@ -4498,7 +4498,7 @@
           "page": 17,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[40]"
         },
         "adv/2023_1/p17_q13.png": {
           "block": 1,
@@ -4506,7 +4506,7 @@
           "page": 17,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[10]"
         },
         "adv/2023_1/p18_q14.png": {
           "block": 1,
@@ -4602,7 +4602,7 @@
           "page": 25,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[222]"
         },
         "adv/2023_1/p25_q09.png": {
           "block": 2,
@@ -4610,7 +4610,7 @@
           "page": 25,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[100]"
         },
         "adv/2023_1/p26_q10.png": {
           "block": 2,
@@ -4618,7 +4618,7 @@
           "page": 26,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[5]"
         },
         "adv/2023_1/p26_q11.png": {
           "block": 2,
@@ -4626,7 +4626,7 @@
           "page": 26,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[7]"
         },
         "adv/2023_1/p27_q12.png": {
           "block": 2,
@@ -4634,7 +4634,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[8]"
         },
         "adv/2023_1/p27_q13.png": {
           "block": 2,
@@ -4642,7 +4642,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[28]"
         },
         "adv/2023_1/p28_q14.png": {
           "block": 2,
@@ -4682,7 +4682,7 @@
       "mode": "cropped",
       "count": 51,
       "existing_with_ans": 0,
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2023_2/p01_q01.png": {
           "block": 0,
@@ -4698,7 +4698,7 @@
           "page": 1,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2023_2/p01_q03.png": {
           "block": 0,
@@ -4706,7 +4706,7 @@
           "page": 1,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "C"
         },
         "adv/2023_2/p02_q04.png": {
           "block": 0,
@@ -4714,7 +4714,7 @@
           "page": 2,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2023_2/p03_q05.png": {
           "block": 0,
@@ -4722,7 +4722,7 @@
           "page": 3,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "B,C"
         },
         "adv/2023_2/p04_q06.png": {
           "block": 0,
@@ -4730,7 +4730,7 @@
           "page": 4,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A,B"
         },
         "adv/2023_2/p04_q07.png": {
           "block": 0,
@@ -4738,7 +4738,7 @@
           "page": 4,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "A,B,C"
         },
         "adv/2023_2/p05_q08.png": {
           "block": 0,
@@ -4746,7 +4746,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[0]"
         },
         "adv/2023_2/p05_q09.png": {
           "block": 0,
@@ -4754,7 +4754,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[16]"
         },
         "adv/2023_2/p05_q10.png": {
           "block": 0,
@@ -4762,7 +4762,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[31]"
         },
         "adv/2023_2/p05_q11.png": {
           "block": 0,
@@ -4770,7 +4770,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[512]"
         },
         "adv/2023_2/p05_q12.png": {
           "block": 0,
@@ -4778,7 +4778,7 @@
           "page": 5,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[3780]"
         },
         "adv/2023_2/p06_q13.png": {
           "block": 0,
@@ -4786,7 +4786,7 @@
           "page": 6,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[2]"
         },
         "adv/2023_2/p07_q14.png": {
           "block": 0,
@@ -4794,7 +4794,7 @@
           "page": 7,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[1007.99 to 1008.01]"
         },
         "adv/2023_2/p07_q15.png": {
           "block": 0,
@@ -4802,7 +4802,7 @@
           "page": 7,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[0.24 to 0.26]"
         },
         "adv/2023_2/p08_q16.png": {
           "block": 0,
@@ -4810,7 +4810,7 @@
           "page": 8,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[23.99 to 24.01]"
         },
         "adv/2023_2/p08_q17.png": {
           "block": 0,
@@ -4818,7 +4818,7 @@
           "page": 8,
           "subject": "phy",
           "actual_subject": "math",
-          "ans": ""
+          "ans": "[0.49 to 0.51]"
         },
         "adv/2023_2/p10_q01.png": {
           "block": 1,
@@ -4834,7 +4834,7 @@
           "page": 10,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A"
         },
         "adv/2023_2/p10_q03.png": {
           "block": 1,
@@ -4842,7 +4842,7 @@
           "page": 10,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "B"
         },
         "adv/2023_2/p11_q04.png": {
           "block": 1,
@@ -4850,7 +4850,7 @@
           "page": 11,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A"
         },
         "adv/2023_2/p13_q05.png": {
           "block": 1,
@@ -4858,7 +4858,7 @@
           "page": 13,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "C,D"
         },
         "adv/2023_2/p13_q06.png": {
           "block": 1,
@@ -4866,7 +4866,7 @@
           "page": 13,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "A,B,D"
         },
         "adv/2023_2/p14_q07.png": {
           "block": 1,
@@ -4874,7 +4874,7 @@
           "page": 14,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "C,D"
         },
         "adv/2023_2/p15_q08.png": {
           "block": 1,
@@ -4882,7 +4882,7 @@
           "page": 15,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[30]"
         },
         "adv/2023_2/p15_q09.png": {
           "block": 1,
@@ -4890,7 +4890,7 @@
           "page": 15,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[4]"
         },
         "adv/2023_2/p16_q10.png": {
           "block": 1,
@@ -4898,7 +4898,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[5]"
         },
         "adv/2023_2/p16_q11.png": {
           "block": 1,
@@ -4906,7 +4906,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[25]"
         },
         "adv/2023_2/p16_q12.png": {
           "block": 1,
@@ -4914,7 +4914,7 @@
           "page": 16,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[16]"
         },
         "adv/2023_2/p17_q13.png": {
           "block": 1,
@@ -4922,7 +4922,7 @@
           "page": 17,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[2]"
         },
         "adv/2023_2/p18_q14.png": {
           "block": 1,
@@ -4930,7 +4930,7 @@
           "page": 18,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[648.00 to 648.00]"
         },
         "adv/2023_2/p19_q15.png": {
           "block": 1,
@@ -4938,7 +4938,7 @@
           "page": 19,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[8.00 to 8.40]"
         },
         "adv/2023_2/p20_q16.png": {
           "block": 1,
@@ -4946,7 +4946,7 @@
           "page": 20,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[45.00 to 49.00]"
         },
         "adv/2023_2/p21_q17.png": {
           "block": 1,
@@ -4954,7 +4954,7 @@
           "page": 21,
           "subject": "chem",
           "actual_subject": "phy",
-          "ans": ""
+          "ans": "[17.00 to 19.00]"
         },
         "adv/2023_2/p22_q01.png": {
           "block": 2,
@@ -5018,7 +5018,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[18]"
         },
         "adv/2023_2/p27_q09.png": {
           "block": 2,
@@ -5026,7 +5026,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[5]"
         },
         "adv/2023_2/p27_q10.png": {
           "block": 2,
@@ -5034,7 +5034,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[6]"
         },
         "adv/2023_2/p27_q11.png": {
           "block": 2,
@@ -5042,7 +5042,7 @@
           "page": 27,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[30]"
         },
         "adv/2023_2/p28_q12.png": {
           "block": 2,
@@ -5050,7 +5050,7 @@
           "page": 28,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[682]"
         },
         "adv/2023_2/p28_q13.png": {
           "block": 2,
@@ -5058,7 +5058,7 @@
           "page": 28,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[1791]"
         },
         "adv/2023_2/p29_q14.png": {
           "block": 2,
@@ -5066,7 +5066,7 @@
           "page": 29,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[0.30 to 0.32]"
         },
         "adv/2023_2/p30_q15.png": {
           "block": 2,
@@ -5074,7 +5074,7 @@
           "page": 30,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[300.00 to 300.00]"
         },
         "adv/2023_2/p30_q16.png": {
           "block": 2,
@@ -5082,7 +5082,7 @@
           "page": 30,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[9.00 to 9.00]"
         },
         "adv/2023_2/p31_q17.png": {
           "block": 2,
@@ -5090,7 +5090,7 @@
           "page": 31,
           "subject": "math",
           "actual_subject": "chem",
-          "ans": ""
+          "ans": "[51.00 to 51.00]"
         }
       }
     },
@@ -5098,7 +5098,7 @@
       "mode": "cropped",
       "count": 51,
       "existing_with_ans": 0,
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2024_1/p01_q01.png": {
           "block": 0,
@@ -5514,7 +5514,7 @@
       "mode": "cropped",
       "count": 51,
       "existing_with_ans": 0,
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2024_2/p01_q01.png": {
           "block": 0,
@@ -5931,7 +5931,7 @@
       "count": 48,
       "existing_with_ans": 0,
       "baked_in_answer_note": "Sample PNG (p01_q01.png) contains a baked-in 'Answer: C' box below the options. Re-crop PNGs in R2 to remove answer leaks before enabling timed CBT.",
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2025_1/p01_q01.png": {
           "block": 0,
@@ -5940,7 +5940,7 @@
           "subject": "phy",
           "actual_subject": "math",
           "ans": "",
-          "note": "Baked-in box observed in PNG: 'Answer: C' — verify officially before setting ans."
+          "note": "Baked-in box observed in PNG: 'Answer: C' \u2014 verify officially before setting ans."
         },
         "adv/2025_1/p01_q02.png": {
           "block": 0,
@@ -6325,7 +6325,7 @@
       "count": 48,
       "existing_with_ans": 0,
       "baked_in_answer_note": "Sample PNG (p01_q01.png) contains a baked-in 'Answer: C' box below the options. Re-crop PNGs in R2 to remove answer leaks before enabling timed CBT.",
-      "subject_order_note": "In the official 2022–2025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
+      "subject_order_note": "In the official 2022\u20132025 booklet, block 0=math, block 1=phy, block 2=chem (adv_index.json currently tags them sequentially as phy/chem/math).",
       "items": {
         "adv/2025_2/p01_q01.png": {
           "block": 0,
@@ -6334,7 +6334,7 @@
           "subject": "phy",
           "actual_subject": "math",
           "ans": "",
-          "note": "Baked-in box observed in PNG: 'Answer: C' — verify officially before setting ans."
+          "note": "Baked-in box observed in PNG: 'Answer: C' \u2014 verify officially before setting ans."
         },
         "adv/2025_2/p01_q02.png": {
           "block": 0,
@@ -6711,6 +6711,3795 @@
           "subject": "math",
           "actual_subject": "chem",
           "ans": ""
+        }
+      }
+    },
+    "2013_1": {
+      "mode": "full_page_scan",
+      "count": 40,
+      "existing_with_ans": 0,
+      "items": {
+        "adv/2013_1/p01.png": {
+          "block": null,
+          "q": null,
+          "page": 1,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p02.png": {
+          "block": null,
+          "q": null,
+          "page": 2,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p03.png": {
+          "block": null,
+          "q": null,
+          "page": 3,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p04.png": {
+          "block": null,
+          "q": null,
+          "page": 4,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p05.png": {
+          "block": null,
+          "q": null,
+          "page": 5,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p06.png": {
+          "block": null,
+          "q": null,
+          "page": 6,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p07.png": {
+          "block": null,
+          "q": null,
+          "page": 7,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p08.png": {
+          "block": null,
+          "q": null,
+          "page": 8,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p09.png": {
+          "block": null,
+          "q": null,
+          "page": 9,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p10.png": {
+          "block": null,
+          "q": null,
+          "page": 10,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p11.png": {
+          "block": null,
+          "q": null,
+          "page": 11,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p12.png": {
+          "block": null,
+          "q": null,
+          "page": 12,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p13.png": {
+          "block": null,
+          "q": null,
+          "page": 13,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p14.png": {
+          "block": null,
+          "q": null,
+          "page": 14,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p15.png": {
+          "block": null,
+          "q": null,
+          "page": 15,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p16.png": {
+          "block": null,
+          "q": null,
+          "page": 16,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p17.png": {
+          "block": null,
+          "q": null,
+          "page": 17,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p18.png": {
+          "block": null,
+          "q": null,
+          "page": 18,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p19.png": {
+          "block": null,
+          "q": null,
+          "page": 19,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p20.png": {
+          "block": null,
+          "q": null,
+          "page": 20,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p21.png": {
+          "block": null,
+          "q": null,
+          "page": 21,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p22.png": {
+          "block": null,
+          "q": null,
+          "page": 22,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p23.png": {
+          "block": null,
+          "q": null,
+          "page": 23,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p24.png": {
+          "block": null,
+          "q": null,
+          "page": 24,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p25.png": {
+          "block": null,
+          "q": null,
+          "page": 25,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p26.png": {
+          "block": null,
+          "q": null,
+          "page": 26,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p27.png": {
+          "block": null,
+          "q": null,
+          "page": 27,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p28.png": {
+          "block": null,
+          "q": null,
+          "page": 28,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p29.png": {
+          "block": null,
+          "q": null,
+          "page": 29,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p30.png": {
+          "block": null,
+          "q": null,
+          "page": 30,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p31.png": {
+          "block": null,
+          "q": null,
+          "page": 31,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p32.png": {
+          "block": null,
+          "q": null,
+          "page": 32,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p33.png": {
+          "block": null,
+          "q": null,
+          "page": 33,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p34.png": {
+          "block": null,
+          "q": null,
+          "page": 34,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p35.png": {
+          "block": null,
+          "q": null,
+          "page": 35,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p36.png": {
+          "block": null,
+          "q": null,
+          "page": 36,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p37.png": {
+          "block": null,
+          "q": null,
+          "page": 37,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p38.png": {
+          "block": null,
+          "q": null,
+          "page": 38,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p39.png": {
+          "block": null,
+          "q": null,
+          "page": 39,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_1/p40.png": {
+          "block": null,
+          "q": null,
+          "page": 40,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        }
+      }
+    },
+    "2013_2": {
+      "mode": "full_page_scan",
+      "count": 40,
+      "existing_with_ans": 0,
+      "items": {
+        "adv/2013_2/p01.png": {
+          "block": null,
+          "q": null,
+          "page": 1,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p02.png": {
+          "block": null,
+          "q": null,
+          "page": 2,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p03.png": {
+          "block": null,
+          "q": null,
+          "page": 3,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p04.png": {
+          "block": null,
+          "q": null,
+          "page": 4,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p05.png": {
+          "block": null,
+          "q": null,
+          "page": 5,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p06.png": {
+          "block": null,
+          "q": null,
+          "page": 6,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p07.png": {
+          "block": null,
+          "q": null,
+          "page": 7,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p08.png": {
+          "block": null,
+          "q": null,
+          "page": 8,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p09.png": {
+          "block": null,
+          "q": null,
+          "page": 9,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p10.png": {
+          "block": null,
+          "q": null,
+          "page": 10,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p11.png": {
+          "block": null,
+          "q": null,
+          "page": 11,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p12.png": {
+          "block": null,
+          "q": null,
+          "page": 12,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p13.png": {
+          "block": null,
+          "q": null,
+          "page": 13,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p14.png": {
+          "block": null,
+          "q": null,
+          "page": 14,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p15.png": {
+          "block": null,
+          "q": null,
+          "page": 15,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p16.png": {
+          "block": null,
+          "q": null,
+          "page": 16,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p17.png": {
+          "block": null,
+          "q": null,
+          "page": 17,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p18.png": {
+          "block": null,
+          "q": null,
+          "page": 18,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p19.png": {
+          "block": null,
+          "q": null,
+          "page": 19,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p20.png": {
+          "block": null,
+          "q": null,
+          "page": 20,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p21.png": {
+          "block": null,
+          "q": null,
+          "page": 21,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p22.png": {
+          "block": null,
+          "q": null,
+          "page": 22,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p23.png": {
+          "block": null,
+          "q": null,
+          "page": 23,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p24.png": {
+          "block": null,
+          "q": null,
+          "page": 24,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p25.png": {
+          "block": null,
+          "q": null,
+          "page": 25,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p26.png": {
+          "block": null,
+          "q": null,
+          "page": 26,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p27.png": {
+          "block": null,
+          "q": null,
+          "page": 27,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p28.png": {
+          "block": null,
+          "q": null,
+          "page": 28,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p29.png": {
+          "block": null,
+          "q": null,
+          "page": 29,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p30.png": {
+          "block": null,
+          "q": null,
+          "page": 30,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p31.png": {
+          "block": null,
+          "q": null,
+          "page": 31,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p32.png": {
+          "block": null,
+          "q": null,
+          "page": 32,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p33.png": {
+          "block": null,
+          "q": null,
+          "page": 33,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p34.png": {
+          "block": null,
+          "q": null,
+          "page": 34,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p35.png": {
+          "block": null,
+          "q": null,
+          "page": 35,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p36.png": {
+          "block": null,
+          "q": null,
+          "page": 36,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p37.png": {
+          "block": null,
+          "q": null,
+          "page": 37,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p38.png": {
+          "block": null,
+          "q": null,
+          "page": 38,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p39.png": {
+          "block": null,
+          "q": null,
+          "page": 39,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        },
+        "adv/2013_2/p40.png": {
+          "block": null,
+          "q": null,
+          "page": 40,
+          "subject": null,
+          "actual_subject": null,
+          "ans": ""
+        }
+      }
+    },
+    "2010_1": {
+      "year": 2010,
+      "paper": 1,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2010_1/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "3"
+        },
+        "adv/2010_1/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2010_1/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2010_1/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "B"
+        },
+        "adv/2010_1/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "A"
+        },
+        "adv/2010_1/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "D"
+        },
+        "adv/2010_1/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "2"
+        },
+        "adv/2010_1/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "3"
+        },
+        "adv/2010_1/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "C"
+        },
+        "adv/2010_1/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "C"
+        },
+        "adv/2010_1/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "C"
+        },
+        "adv/2010_1/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2010_1/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "B"
+        },
+        "adv/2010_1/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "A"
+        },
+        "adv/2010_1/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": "6"
+        },
+        "adv/2010_1/chem_q08.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 8,
+          "ans": "4"
+        },
+        "adv/2010_1/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "C"
+        },
+        "adv/2010_1/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "A"
+        },
+        "adv/2010_1/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2010_1/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "B"
+        },
+        "adv/2010_1/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "A"
+        },
+        "adv/2010_1/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "C"
+        },
+        "adv/2010_1/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": "2"
+        }
+      }
+    },
+    "2010_2": {
+      "year": 2010,
+      "paper": 2,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2010_2/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2010_2/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2010_2/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "B"
+        },
+        "adv/2010_2/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "3"
+        },
+        "adv/2010_2/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "4"
+        },
+        "adv/2010_2/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "B"
+        },
+        "adv/2010_2/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "A"
+        },
+        "adv/2010_2/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2010_2/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "C"
+        },
+        "adv/2010_2/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2010_2/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "6"
+        },
+        "adv/2010_2/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "A"
+        },
+        "adv/2010_2/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": "B"
+        },
+        "adv/2010_2/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2010_2/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "C"
+        },
+        "adv/2010_2/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2010_2/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "2"
+        },
+        "adv/2010_2/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "B"
+        },
+        "adv/2010_2/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "A"
+        }
+      }
+    },
+    "2011_1": {
+      "year": 2011,
+      "paper": 1,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2011_1/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": ""
+        },
+        "adv/2011_1/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": ""
+        },
+        "adv/2011_1/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "D"
+        },
+        "adv/2011_1/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "A,B,C,D"
+        },
+        "adv/2011_1/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "A,C,D"
+        },
+        "adv/2011_1/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": ""
+        },
+        "adv/2011_1/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2011_1/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "C"
+        },
+        "adv/2011_1/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": ""
+        },
+        "adv/2011_1/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": "5"
+        },
+        "adv/2011_1/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": "3"
+        },
+        "adv/2011_1/phy_q12.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 12,
+          "ans": "6"
+        },
+        "adv/2011_1/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "D"
+        },
+        "adv/2011_1/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2011_1/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2011_1/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A,D"
+        },
+        "adv/2011_1/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "B,C"
+        },
+        "adv/2011_1/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "C"
+        },
+        "adv/2011_1/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": "D"
+        },
+        "adv/2011_1/chem_q08.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 8,
+          "ans": "5"
+        },
+        "adv/2011_1/chem_q09.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 9,
+          "ans": "4"
+        },
+        "adv/2011_1/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "A"
+        },
+        "adv/2011_1/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "B"
+        },
+        "adv/2011_1/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": ""
+        },
+        "adv/2011_1/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "B,D"
+        },
+        "adv/2011_1/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": ""
+        },
+        "adv/2011_1/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "B"
+        },
+        "adv/2011_1/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": "D"
+        },
+        "adv/2011_1/math_q08.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 8,
+          "ans": "2"
+        },
+        "adv/2011_1/math_q09.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 9,
+          "ans": "8"
+        }
+      }
+    },
+    "2011_2": {
+      "year": 2011,
+      "paper": 2,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2011_2/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "C"
+        },
+        "adv/2011_2/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "B"
+        },
+        "adv/2011_2/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "C"
+        },
+        "adv/2011_2/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "C"
+        },
+        "adv/2011_2/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "A"
+        },
+        "adv/2011_2/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "A,B,D"
+        },
+        "adv/2011_2/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "C,D"
+        },
+        "adv/2011_2/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "5"
+        },
+        "adv/2011_2/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": "2"
+        },
+        "adv/2011_2/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": ""
+        },
+        "adv/2011_2/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": ""
+        },
+        "adv/2011_2/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "D"
+        },
+        "adv/2011_2/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "C"
+        },
+        "adv/2011_2/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "B,C,D"
+        },
+        "adv/2011_2/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A,B,D"
+        },
+        "adv/2011_2/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "6"
+        },
+        "adv/2011_2/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": ""
+        },
+        "adv/2011_2/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2011_2/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2011_2/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2011_2/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "A,B,C,D"
+        },
+        "adv/2011_2/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "A,B,D"
+        },
+        "adv/2011_2/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "2"
+        },
+        "adv/2011_2/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "9"
+        },
+        "adv/2011_2/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2011_2/math_q08.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 8,
+          "ans": ""
+        }
+      }
+    },
+    "2012_1": {
+      "year": 2012,
+      "paper": 1,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2012_1/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2012_1/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2012_1/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2012_1/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2012_1/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "C"
+        },
+        "adv/2012_1/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "D"
+        },
+        "adv/2012_1/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "A,C,D"
+        },
+        "adv/2012_1/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "A,B,C,D"
+        },
+        "adv/2012_1/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": "C,D"
+        },
+        "adv/2012_1/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": "6"
+        },
+        "adv/2012_1/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": "3"
+        },
+        "adv/2012_1/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2012_1/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "A"
+        },
+        "adv/2012_1/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2012_1/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "B,D"
+        },
+        "adv/2012_1/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "A,C,D"
+        },
+        "adv/2012_1/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "4"
+        },
+        "adv/2012_1/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": "8"
+        },
+        "adv/2012_1/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2012_1/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2012_1/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "C"
+        },
+        "adv/2012_1/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "A,C,D"
+        },
+        "adv/2012_1/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "B,D"
+        },
+        "adv/2012_1/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "4"
+        }
+      }
+    },
+    "2012_2": {
+      "year": 2012,
+      "paper": 2,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2012_2/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2012_2/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "A"
+        },
+        "adv/2012_2/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "B"
+        },
+        "adv/2012_2/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2012_2/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "C"
+        },
+        "adv/2012_2/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "B"
+        },
+        "adv/2012_2/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "C"
+        },
+        "adv/2012_2/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "A"
+        },
+        "adv/2012_2/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": "D"
+        },
+        "adv/2012_2/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": "A,C"
+        },
+        "adv/2012_2/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": "A,B,C"
+        },
+        "adv/2012_2/phy_q12.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 12,
+          "ans": "A,B"
+        },
+        "adv/2012_2/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "C"
+        },
+        "adv/2012_2/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2012_2/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "D"
+        },
+        "adv/2012_2/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2012_2/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "B"
+        },
+        "adv/2012_2/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "A"
+        },
+        "adv/2012_2/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2012_2/chem_q08.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 8,
+          "ans": "A,C"
+        },
+        "adv/2012_2/chem_q09.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 9,
+          "ans": "A,C,D"
+        },
+        "adv/2012_2/chem_q10.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 10,
+          "ans": "B,D"
+        },
+        "adv/2012_2/chem_q11.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 11,
+          "ans": "A,B,C"
+        },
+        "adv/2012_2/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "C"
+        },
+        "adv/2012_2/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2012_2/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "B"
+        },
+        "adv/2012_2/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "B"
+        },
+        "adv/2012_2/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "A"
+        },
+        "adv/2012_2/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "B,D"
+        },
+        "adv/2012_2/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": "B,C"
+        },
+        "adv/2012_2/math_q08.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 8,
+          "ans": ""
+        }
+      }
+    },
+    "2014_1": {
+      "year": 2014,
+      "paper": 1,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2014_1/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": ""
+        },
+        "adv/2014_1/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": ""
+        },
+        "adv/2014_1/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "C"
+        },
+        "adv/2014_1/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "D"
+        },
+        "adv/2014_1/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": ""
+        },
+        "adv/2014_1/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": ""
+        },
+        "adv/2014_1/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "5"
+        },
+        "adv/2014_1/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "2"
+        },
+        "adv/2014_1/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": "5"
+        },
+        "adv/2014_1/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": "4"
+        },
+        "adv/2014_1/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": ""
+        },
+        "adv/2014_1/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "A"
+        },
+        "adv/2014_1/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": ""
+        },
+        "adv/2014_1/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": ""
+        },
+        "adv/2014_1/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": ""
+        },
+        "adv/2014_1/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "5"
+        },
+        "adv/2014_1/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": "7"
+        },
+        "adv/2014_1/chem_q08.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 8,
+          "ans": "4"
+        },
+        "adv/2014_1/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": ""
+        },
+        "adv/2014_1/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": ""
+        },
+        "adv/2014_1/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": ""
+        },
+        "adv/2014_1/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "C"
+        },
+        "adv/2014_1/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "4"
+        },
+        "adv/2014_1/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "3"
+        },
+        "adv/2014_1/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": "3"
+        }
+      }
+    },
+    "2014_2": {
+      "year": 2014,
+      "paper": 2,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2014_2/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2014_2/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "D"
+        },
+        "adv/2014_2/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "C"
+        },
+        "adv/2014_2/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2014_2/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "B"
+        },
+        "adv/2014_2/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "D"
+        },
+        "adv/2014_2/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "C"
+        },
+        "adv/2014_2/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "C"
+        },
+        "adv/2014_2/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": "A"
+        },
+        "adv/2014_2/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": "B"
+        },
+        "adv/2014_2/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": "D"
+        },
+        "adv/2014_2/phy_q12.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 12,
+          "ans": "C"
+        },
+        "adv/2014_2/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "C"
+        },
+        "adv/2014_2/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "B"
+        },
+        "adv/2014_2/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "D"
+        },
+        "adv/2014_2/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2014_2/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "D"
+        },
+        "adv/2014_2/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "C"
+        },
+        "adv/2014_2/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2014_2/chem_q08.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 8,
+          "ans": "A"
+        },
+        "adv/2014_2/chem_q09.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 9,
+          "ans": "B"
+        },
+        "adv/2014_2/chem_q10.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 10,
+          "ans": "D"
+        },
+        "adv/2014_2/chem_q11.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 11,
+          "ans": "C"
+        },
+        "adv/2014_2/chem_q12.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 12,
+          "ans": "D"
+        },
+        "adv/2014_2/chem_q13.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 13,
+          "ans": "A"
+        },
+        "adv/2014_2/chem_q14.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 14,
+          "ans": "C"
+        },
+        "adv/2014_2/chem_q15.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 15,
+          "ans": "B"
+        },
+        "adv/2014_2/chem_q16.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 16,
+          "ans": "C"
+        },
+        "adv/2014_2/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "B"
+        },
+        "adv/2014_2/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "C"
+        },
+        "adv/2014_2/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "D"
+        },
+        "adv/2014_2/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2014_2/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "D"
+        },
+        "adv/2014_2/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "A"
+        },
+        "adv/2014_2/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": "B"
+        },
+        "adv/2014_2/math_q08.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 8,
+          "ans": "C"
+        },
+        "adv/2014_2/math_q09.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 9,
+          "ans": "A"
+        },
+        "adv/2014_2/math_q10.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 10,
+          "ans": "D"
+        }
+      }
+    },
+    "2015_1": {
+      "year": 2015,
+      "paper": 1,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2015_1/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "7"
+        },
+        "adv/2015_1/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "3"
+        },
+        "adv/2015_1/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": ""
+        },
+        "adv/2015_1/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": ""
+        },
+        "adv/2015_1/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": ""
+        },
+        "adv/2015_1/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": "C"
+        },
+        "adv/2015_1/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "A"
+        },
+        "adv/2015_1/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": "B"
+        },
+        "adv/2015_1/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": ""
+        },
+        "adv/2015_1/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": "A"
+        },
+        "adv/2015_1/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": ""
+        },
+        "adv/2015_1/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "6"
+        },
+        "adv/2015_1/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "4"
+        },
+        "adv/2015_1/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2015_1/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "D"
+        },
+        "adv/2015_1/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "C"
+        },
+        "adv/2015_1/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "B"
+        },
+        "adv/2015_1/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2015_1/chem_q08.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 8,
+          "ans": "A"
+        },
+        "adv/2015_1/chem_q09.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 9,
+          "ans": "5"
+        },
+        "adv/2015_1/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "0"
+        },
+        "adv/2015_1/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": ""
+        },
+        "adv/2015_1/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2015_1/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": ""
+        },
+        "adv/2015_1/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "A"
+        },
+        "adv/2015_1/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": ""
+        },
+        "adv/2015_1/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": "A"
+        },
+        "adv/2015_1/math_q08.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 8,
+          "ans": "A"
+        }
+      }
+    },
+    "2015_2": {
+      "year": 2015,
+      "paper": 2,
+      "source": "cbt_ready_ocr",
+      "items": {
+        "adv/2015_2/phy_q01.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 1,
+          "ans": "7"
+        },
+        "adv/2015_2/phy_q02.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 2,
+          "ans": "3"
+        },
+        "adv/2015_2/phy_q03.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 3,
+          "ans": "2"
+        },
+        "adv/2015_2/phy_q04.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 4,
+          "ans": ""
+        },
+        "adv/2015_2/phy_q05.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 5,
+          "ans": "D"
+        },
+        "adv/2015_2/phy_q06.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 6,
+          "ans": ""
+        },
+        "adv/2015_2/phy_q07.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 7,
+          "ans": "D"
+        },
+        "adv/2015_2/phy_q08.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 8,
+          "ans": ""
+        },
+        "adv/2015_2/phy_q09.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 9,
+          "ans": "A"
+        },
+        "adv/2015_2/phy_q10.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 10,
+          "ans": ""
+        },
+        "adv/2015_2/phy_q11.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 11,
+          "ans": ""
+        },
+        "adv/2015_2/phy_q12.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 12,
+          "ans": "D"
+        },
+        "adv/2015_2/phy_q13.webp": {
+          "subject": "phy",
+          "actual_subject": "phy",
+          "q": 13,
+          "ans": ""
+        },
+        "adv/2015_2/chem_q01.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 1,
+          "ans": "9"
+        },
+        "adv/2015_2/chem_q02.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 2,
+          "ans": "A"
+        },
+        "adv/2015_2/chem_q03.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 3,
+          "ans": "A"
+        },
+        "adv/2015_2/chem_q04.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2015_2/chem_q05.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 5,
+          "ans": "C"
+        },
+        "adv/2015_2/chem_q06.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 6,
+          "ans": "A"
+        },
+        "adv/2015_2/chem_q07.webp": {
+          "subject": "chem",
+          "actual_subject": "chem",
+          "q": 7,
+          "ans": "4"
+        },
+        "adv/2015_2/math_q01.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 1,
+          "ans": "9"
+        },
+        "adv/2015_2/math_q02.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 2,
+          "ans": "9"
+        },
+        "adv/2015_2/math_q03.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 3,
+          "ans": ""
+        },
+        "adv/2015_2/math_q04.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 4,
+          "ans": "A"
+        },
+        "adv/2015_2/math_q05.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 5,
+          "ans": "A"
+        },
+        "adv/2015_2/math_q06.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 6,
+          "ans": "D"
+        },
+        "adv/2015_2/math_q07.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 7,
+          "ans": ""
+        },
+        "adv/2015_2/math_q08.webp": {
+          "subject": "math",
+          "actual_subject": "math",
+          "q": 8,
+          "ans": "A"
+        }
+      }
+    },
+    "2019_1": {
+      "grid": {
+        "1": {
+          "phy": {
+            "raw": "A",
+            "ans": "A"
+          },
+          "chem": {
+            "raw": "A",
+            "ans": "A"
+          },
+          "math": {
+            "raw": "A",
+            "ans": "A"
+          }
+        },
+        "2": {
+          "phy": {
+            "raw": "C",
+            "ans": "C"
+          },
+          "chem": {
+            "raw": "C",
+            "ans": "C"
+          },
+          "math": {
+            "raw": "C",
+            "ans": "C"
+          }
+        },
+        "3": {
+          "phy": {
+            "raw": "A",
+            "ans": "A"
+          },
+          "chem": {
+            "raw": "C",
+            "ans": "C"
+          },
+          "math": {
+            "raw": "B",
+            "ans": "B"
+          }
+        },
+        "4": {
+          "phy": {
+            "raw": "B",
+            "ans": "B"
+          },
+          "chem": {
+            "raw": "B",
+            "ans": "B"
+          },
+          "math": {
+            "raw": "A",
+            "ans": "A"
+          }
+        },
+        "5": {
+          "phy": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          },
+          "chem": {
+            "raw": "A, B",
+            "ans": "A,B"
+          },
+          "math": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          }
+        },
+        "6": {
+          "phy": {
+            "raw": "B, C, D",
+            "ans": "B,C,D"
+          },
+          "chem": {
+            "raw": "A, B, D",
+            "ans": "A,B,D"
+          },
+          "math": {
+            "raw": "A, B, D",
+            "ans": "A,B,D"
+          }
+        },
+        "7": {
+          "phy": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          },
+          "chem": {
+            "raw": "C, D",
+            "ans": "C,D"
+          },
+          "math": {
+            "raw": "A, B",
+            "ans": "A,B"
+          }
+        },
+        "8": {
+          "phy": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          },
+          "chem": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          },
+          "math": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          }
+        },
+        "9": {
+          "phy": {
+            "raw": "A, C",
+            "ans": "A,C"
+          },
+          "chem": {
+            "raw": "B, D",
+            "ans": "B,D"
+          },
+          "math": {
+            "raw": "B, C",
+            "ans": "B,C"
+          }
+        },
+        "10": {
+          "phy": {
+            "raw": "B, C, D",
+            "ans": "B,C,D"
+          },
+          "chem": {
+            "raw": "A, B, D",
+            "ans": "A,B,D"
+          },
+          "math": {
+            "raw": "B, C, D",
+            "ans": "B,C,D"
+          }
+        },
+        "11": {
+          "phy": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          },
+          "chem": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          },
+          "math": {
+            "raw": "A, B",
+            "ans": "A,B"
+          }
+        },
+        "12": {
+          "phy": {
+            "raw": "B, C",
+            "ans": "B,C"
+          },
+          "chem": {
+            "raw": "C, D",
+            "ans": "C,D"
+          },
+          "math": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          }
+        },
+        "13": {
+          "phy": {
+            "raw": "0.75",
+            "ans": "[0.75]"
+          },
+          "chem": {
+            "raw": "4",
+            "ans": "[4]"
+          },
+          "math": {
+            "raw": "3",
+            "ans": "[3]"
+          }
+        },
+        "14": {
+          "phy": {
+            "raw": "2",
+            "ans": "[2]"
+          },
+          "chem": {
+            "raw": "19",
+            "ans": "[19]"
+          },
+          "math": {
+            "raw": "157",
+            "ans": "[157]"
+          }
+        },
+        "15": {
+          "phy": {
+            "raw": "8.00 (7.00 \u2013 10.00)*",
+            "ans": "[7.00 to 10.00]"
+          },
+          "chem": {
+            "raw": "8.93 (8.70 \u2013 9.10)*",
+            "ans": "[8.70 to 9.10]"
+          },
+          "math": {
+            "raw": "0.5",
+            "ans": "[0.5]"
+          }
+        },
+        "16": {
+          "phy": {
+            "raw": "1.00 (0.99 \u2013 1.01)*",
+            "ans": "[0.99 to 1.01]"
+          },
+          "chem": {
+            "raw": "1.03 (0.97 \u2013 1.06)*",
+            "ans": "[0.97 to 1.06]"
+          },
+          "math": {
+            "raw": "10",
+            "ans": "[10]"
+          }
+        },
+        "17": {
+          "phy": {
+            "raw": "270",
+            "ans": "[270]"
+          },
+          "chem": {
+            "raw": "6.75 (6.70 \u2013 6.80)*",
+            "ans": "[6.70 to 6.80]"
+          },
+          "math": {
+            "raw": "4",
+            "ans": "[4]"
+          }
+        },
+        "18": {
+          "phy": {
+            "raw": "50 (49 \u2013 51)*",
+            "ans": "[49 to 51]"
+          },
+          "chem": {
+            "raw": "4",
+            "ans": "[4]"
+          },
+          "math": {
+            "raw": "0.75",
+            "ans": "[0.75]"
+          }
+        }
+      },
+      "page_map_draft": {
+        "adv/2019_1/p01.png": {
+          "page": 1,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 1,
+              "ans": "A",
+              "raw": "A"
+            },
+            {
+              "q": 2,
+              "ans": "C",
+              "raw": "C"
+            }
+          ]
+        },
+        "adv/2019_1/p02.png": {
+          "page": 2,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 3,
+              "ans": "A",
+              "raw": "A"
+            },
+            {
+              "q": 4,
+              "ans": "B",
+              "raw": "B"
+            }
+          ]
+        },
+        "adv/2019_1/p03.png": {
+          "page": 3,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 5,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p04.png": {
+          "page": 4,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 5,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p05.png": {
+          "page": 5,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 6,
+              "ans": "B,C,D",
+              "raw": "B, C, D"
+            }
+          ]
+        },
+        "adv/2019_1/p06.png": {
+          "page": 6,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 7,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            },
+            {
+              "q": 8,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p07.png": {
+          "page": 7,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 9,
+              "ans": "A,C",
+              "raw": "A, C"
+            }
+          ]
+        },
+        "adv/2019_1/p08.png": {
+          "page": 8,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 10,
+              "ans": "B,C,D",
+              "raw": "B, C, D"
+            },
+            {
+              "q": 11,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            },
+            {
+              "q": 12,
+              "ans": "B,C",
+              "raw": "B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p09.png": {
+          "page": 9,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 13,
+              "ans": "[0.75]",
+              "raw": "0.75"
+            },
+            {
+              "q": 14,
+              "ans": "[2]",
+              "raw": "2"
+            }
+          ]
+        },
+        "adv/2019_1/p10.png": {
+          "page": 10,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 15,
+              "ans": "[7.00 to 10.00]",
+              "raw": "8.00 (7.00 \u2013 10.00)*"
+            },
+            {
+              "q": 16,
+              "ans": "[0.99 to 1.01]",
+              "raw": "1.00 (0.99 \u2013 1.01)*"
+            },
+            {
+              "q": 17,
+              "ans": "[270]",
+              "raw": "270"
+            }
+          ]
+        },
+        "adv/2019_1/p11.png": {
+          "page": 11,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 18,
+              "ans": "[49 to 51]",
+              "raw": "50 (49 \u2013 51)*"
+            }
+          ]
+        },
+        "adv/2019_1/p12.png": {
+          "page": 12,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 1,
+              "ans": "A",
+              "raw": "A"
+            },
+            {
+              "q": 2,
+              "ans": "C",
+              "raw": "C"
+            },
+            {
+              "q": 3,
+              "ans": "C",
+              "raw": "C"
+            }
+          ]
+        },
+        "adv/2019_1/p13.png": {
+          "page": 13,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 4,
+              "ans": "B",
+              "raw": "B"
+            }
+          ]
+        },
+        "adv/2019_1/p14.png": {
+          "page": 14,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 5,
+              "ans": "A,B",
+              "raw": "A, B"
+            }
+          ]
+        },
+        "adv/2019_1/p15.png": {
+          "page": 15,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 6,
+              "ans": "A,B,D",
+              "raw": "A, B, D"
+            },
+            {
+              "q": 7,
+              "ans": "C,D",
+              "raw": "C, D"
+            },
+            {
+              "q": 8,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            },
+            {
+              "q": 9,
+              "ans": "B,D",
+              "raw": "B, D"
+            }
+          ]
+        },
+        "adv/2019_1/p16.png": {
+          "page": 16,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 10,
+              "ans": "A,B,D",
+              "raw": "A, B, D"
+            },
+            {
+              "q": 11,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            }
+          ]
+        },
+        "adv/2019_1/p17.png": {
+          "page": 17,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 12,
+              "ans": "C,D",
+              "raw": "C, D"
+            }
+          ]
+        },
+        "adv/2019_1/p18.png": {
+          "page": 18,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 13,
+              "ans": "[4]",
+              "raw": "4"
+            },
+            {
+              "q": 14,
+              "ans": "[19]",
+              "raw": "19"
+            },
+            {
+              "q": 15,
+              "ans": "[8.70 to 9.10]",
+              "raw": "8.93 (8.70 \u2013 9.10)*"
+            },
+            {
+              "q": 16,
+              "ans": "[0.97 to 1.06]",
+              "raw": "1.03 (0.97 \u2013 1.06)*"
+            },
+            {
+              "q": 17,
+              "ans": "[6.70 to 6.80]",
+              "raw": "6.75 (6.70 \u2013 6.80)*"
+            }
+          ]
+        },
+        "adv/2019_1/p19.png": {
+          "page": 19,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 18,
+              "ans": "[4]",
+              "raw": "4"
+            }
+          ]
+        },
+        "adv/2019_1/p20.png": {
+          "page": 20,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 1,
+              "ans": "A",
+              "raw": "A"
+            },
+            {
+              "q": 2,
+              "ans": "C",
+              "raw": "C"
+            }
+          ]
+        },
+        "adv/2019_1/p21.png": {
+          "page": 21,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 3,
+              "ans": "B",
+              "raw": "B"
+            },
+            {
+              "q": 4,
+              "ans": "A",
+              "raw": "A"
+            }
+          ]
+        },
+        "adv/2019_1/p22.png": {
+          "page": 22,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 5,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p23.png": {
+          "page": 23,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 6,
+              "ans": "A,B,D",
+              "raw": "A, B, D"
+            },
+            {
+              "q": 7,
+              "ans": "A,B",
+              "raw": "A, B"
+            }
+          ]
+        },
+        "adv/2019_1/p24.png": {
+          "page": 24,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 8,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            },
+            {
+              "q": 9,
+              "ans": "B,C",
+              "raw": "B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p25.png": {
+          "page": 25,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 10,
+              "ans": "B,C,D",
+              "raw": "B, C, D"
+            },
+            {
+              "q": 11,
+              "ans": "A,B",
+              "raw": "A, B"
+            }
+          ]
+        },
+        "adv/2019_1/p26.png": {
+          "page": 26,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 12,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            }
+          ]
+        },
+        "adv/2019_1/p27.png": {
+          "page": 27,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 13,
+              "ans": "[3]",
+              "raw": "3"
+            },
+            {
+              "q": 14,
+              "ans": "[157]",
+              "raw": "157"
+            },
+            {
+              "q": 15,
+              "ans": "[0.5]",
+              "raw": "0.5"
+            },
+            {
+              "q": 16,
+              "ans": "[10]",
+              "raw": "10"
+            }
+          ]
+        },
+        "adv/2019_1/p28.png": {
+          "page": 28,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 17,
+              "ans": "[4]",
+              "raw": "4"
+            },
+            {
+              "q": 18,
+              "ans": "[0.75]",
+              "raw": "0.75"
+            }
+          ]
+        }
+      }
+    },
+    "2019_2": {
+      "grid": {
+        "1": {
+          "phy": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          },
+          "chem": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          },
+          "math": {
+            "raw": "A, B, C",
+            "ans": "A,B,C"
+          }
+        },
+        "2": {
+          "phy": {
+            "raw": "D",
+            "ans": "D"
+          },
+          "chem": {
+            "raw": "A, B, D",
+            "ans": "A,B,D"
+          },
+          "math": {
+            "raw": "B, C",
+            "ans": "B,C"
+          }
+        },
+        "3": {
+          "phy": {
+            "raw": "B, D",
+            "ans": "B,D"
+          },
+          "chem": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          },
+          "math": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          }
+        },
+        "4": {
+          "phy": {
+            "raw": "A, C",
+            "ans": "A,C"
+          },
+          "chem": {
+            "raw": "A, B",
+            "ans": "A,B"
+          },
+          "math": {
+            "raw": "A, B",
+            "ans": "A,B"
+          }
+        },
+        "5": {
+          "phy": {
+            "raw": "A, C, D",
+            "ans": "A,C,D"
+          },
+          "chem": {
+            "raw": "A, C",
+            "ans": "A,C"
+          },
+          "math": {
+            "raw": "B, C, D",
+            "ans": "B,C,D"
+          }
+        },
+        "6": {
+          "phy": {
+            "raw": "A, C",
+            "ans": "A,C"
+          },
+          "chem": {
+            "raw": "A, B",
+            "ans": "A,B"
+          },
+          "math": {
+            "raw": "A, D",
+            "ans": "A,D"
+          }
+        },
+        "7": {
+          "phy": {
+            "raw": "C",
+            "ans": "C"
+          },
+          "chem": {
+            "raw": "C, D",
+            "ans": "C,D"
+          },
+          "math": {
+            "raw": "A, B, D",
+            "ans": "A,B,D"
+          }
+        },
+        "8": {
+          "phy": {
+            "raw": "A, D",
+            "ans": "A,D"
+          },
+          "chem": {
+            "raw": "B, C",
+            "ans": "B,C"
+          },
+          "math": {
+            "raw": "A, C",
+            "ans": "A,C"
+          }
+        },
+        "9": {
+          "phy": {
+            "raw": "4",
+            "ans": "[4]"
+          },
+          "chem": {
+            "raw": "288 (288.00 \u2013 288.30)*",
+            "ans": "[288.00 to 288.30]"
+          },
+          "math": {
+            "raw": "6.2",
+            "ans": "[6.2]"
+          }
+        },
+        "10": {
+          "phy": {
+            "raw": "0.63 (0.62 \u2013 0.64)*",
+            "ans": "[0.62 to 0.64]"
+          },
+          "chem": {
+            "raw": "6",
+            "ans": "[6]"
+          },
+          "math": {
+            "raw": "30",
+            "ans": "[30]"
+          }
+        },
+        "11": {
+          "phy": {
+            "raw": "1.50",
+            "ans": "[1.50]"
+          },
+          "chem": {
+            "raw": "2.3",
+            "ans": "[2.3]"
+          },
+          "math": {
+            "raw": "422",
+            "ans": "[422]"
+          }
+        },
+        "12": {
+          "phy": {
+            "raw": "1",
+            "ans": "[1]"
+          },
+          "chem": {
+            "raw": "2.98 (2.80 \u2013 3.05)*",
+            "ans": "[2.80 to 3.05]"
+          },
+          "math": {
+            "raw": "0",
+            "ans": "[0]"
+          }
+        },
+        "13": {
+          "phy": {
+            "raw": "135 (130 \u2013 140)*",
+            "ans": "[130 to 140]"
+          },
+          "chem": {
+            "raw": "6",
+            "ans": "[6]"
+          },
+          "math": {
+            "raw": "0.5",
+            "ans": "[0.5]"
+          }
+        },
+        "14": {
+          "phy": {
+            "raw": "1.39 (1.35 \u2013 1.45)*",
+            "ans": "[1.35 to 1.45]"
+          },
+          "chem": {
+            "raw": "10",
+            "ans": "[10]"
+          },
+          "math": {
+            "raw": "18",
+            "ans": "[18]"
+          }
+        },
+        "15": {
+          "phy": {
+            "raw": "B",
+            "ans": "B"
+          },
+          "chem": {
+            "raw": "B",
+            "ans": "B"
+          },
+          "math": {
+            "raw": "B",
+            "ans": "B"
+          }
+        },
+        "16": {
+          "phy": {
+            "raw": "B",
+            "ans": "B"
+          },
+          "chem": {
+            "raw": "A",
+            "ans": "A"
+          },
+          "math": {
+            "raw": "B",
+            "ans": "B"
+          }
+        },
+        "17": {
+          "phy": {
+            "raw": "B",
+            "ans": "B"
+          },
+          "chem": {
+            "raw": "C",
+            "ans": "C"
+          },
+          "math": {
+            "raw": "C",
+            "ans": "C"
+          }
+        },
+        "18": {
+          "phy": {
+            "raw": "C",
+            "ans": "C"
+          },
+          "chem": {
+            "raw": "D",
+            "ans": "D"
+          },
+          "math": {
+            "raw": "D",
+            "ans": "D"
+          }
+        }
+      },
+      "page_map_draft": {
+        "adv/2019_2/p01.png": {
+          "page": 1,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 1,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            }
+          ]
+        },
+        "adv/2019_2/p02.png": {
+          "page": 2,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 2,
+              "ans": "D",
+              "raw": "D"
+            }
+          ]
+        },
+        "adv/2019_2/p03.png": {
+          "page": 3,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 3,
+              "ans": "B,D",
+              "raw": "B, D"
+            }
+          ]
+        },
+        "adv/2019_2/p04.png": {
+          "page": 4,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 4,
+              "ans": "A,C",
+              "raw": "A, C"
+            },
+            {
+              "q": 5,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            }
+          ]
+        },
+        "adv/2019_2/p05.png": {
+          "page": 5,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 6,
+              "ans": "A,C",
+              "raw": "A, C"
+            }
+          ]
+        },
+        "adv/2019_2/p06.png": {
+          "page": 6,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 7,
+              "ans": "C",
+              "raw": "C"
+            },
+            {
+              "q": 8,
+              "ans": "A,D",
+              "raw": "A, D"
+            }
+          ]
+        },
+        "adv/2019_2/p07.png": {
+          "page": 7,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 9,
+              "ans": "[4]",
+              "raw": "4"
+            }
+          ]
+        },
+        "adv/2019_2/p08.png": {
+          "page": 8,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 10,
+              "ans": "[0.62 to 0.64]",
+              "raw": "0.63 (0.62 \u2013 0.64)*"
+            },
+            {
+              "q": 11,
+              "ans": "[1.50]",
+              "raw": "1.50"
+            }
+          ]
+        },
+        "adv/2019_2/p09.png": {
+          "page": 9,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 12,
+              "ans": "[1]",
+              "raw": "1"
+            },
+            {
+              "q": 13,
+              "ans": "[130 to 140]",
+              "raw": "135 (130 \u2013 140)*"
+            },
+            {
+              "q": 14,
+              "ans": "[1.35 to 1.45]",
+              "raw": "1.39 (1.35 \u2013 1.45)*"
+            }
+          ]
+        },
+        "adv/2019_2/p10.png": {
+          "page": 10,
+          "subj": "phy",
+          "questions": []
+        },
+        "adv/2019_2/p11.png": {
+          "page": 11,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 15,
+              "ans": "B",
+              "raw": "B"
+            },
+            {
+              "q": 16,
+              "ans": "B",
+              "raw": "B"
+            }
+          ]
+        },
+        "adv/2019_2/p12.png": {
+          "page": 12,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 17,
+              "ans": "B",
+              "raw": "B"
+            },
+            {
+              "q": 18,
+              "ans": "C",
+              "raw": "C"
+            }
+          ]
+        },
+        "adv/2019_2/p13.png": {
+          "page": 13,
+          "subj": "phy",
+          "questions": [
+            {
+              "q": 17,
+              "ans": "B",
+              "raw": "B"
+            },
+            {
+              "q": 18,
+              "ans": "C",
+              "raw": "C"
+            }
+          ]
+        },
+        "adv/2019_2/p14.png": {
+          "page": 14,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 1,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            },
+            {
+              "q": 2,
+              "ans": "A,B,D",
+              "raw": "A, B, D"
+            }
+          ]
+        },
+        "adv/2019_2/p15.png": {
+          "page": 15,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 3,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            },
+            {
+              "q": 4,
+              "ans": "A,B",
+              "raw": "A, B"
+            },
+            {
+              "q": 5,
+              "ans": "A,C",
+              "raw": "A, C"
+            }
+          ]
+        },
+        "adv/2019_2/p16.png": {
+          "page": 16,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 6,
+              "ans": "A,B",
+              "raw": "A, B"
+            }
+          ]
+        },
+        "adv/2019_2/p17.png": {
+          "page": 17,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 7,
+              "ans": "C,D",
+              "raw": "C, D"
+            },
+            {
+              "q": 8,
+              "ans": "B,C",
+              "raw": "B, C"
+            },
+            {
+              "q": 9,
+              "ans": "[288.00 to 288.30]",
+              "raw": "288 (288.00 \u2013 288.30)*"
+            }
+          ]
+        },
+        "adv/2019_2/p18.png": {
+          "page": 18,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 10,
+              "ans": "[6]",
+              "raw": "6"
+            },
+            {
+              "q": 11,
+              "ans": "[2.3]",
+              "raw": "2.3"
+            },
+            {
+              "q": 12,
+              "ans": "[2.80 to 3.05]",
+              "raw": "2.98 (2.80 \u2013 3.05)*"
+            }
+          ]
+        },
+        "adv/2019_2/p19.png": {
+          "page": 19,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 13,
+              "ans": "[6]",
+              "raw": "6"
+            },
+            {
+              "q": 14,
+              "ans": "[10]",
+              "raw": "10"
+            }
+          ]
+        },
+        "adv/2019_2/p20.png": {
+          "page": 20,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 15,
+              "ans": "B",
+              "raw": "B"
+            },
+            {
+              "q": 16,
+              "ans": "A",
+              "raw": "A"
+            }
+          ]
+        },
+        "adv/2019_2/p21.png": {
+          "page": 21,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 17,
+              "ans": "C",
+              "raw": "C"
+            },
+            {
+              "q": 18,
+              "ans": "D",
+              "raw": "D"
+            }
+          ]
+        },
+        "adv/2019_2/p22.png": {
+          "page": 22,
+          "subj": "chem",
+          "questions": [
+            {
+              "q": 17,
+              "ans": "C",
+              "raw": "C"
+            },
+            {
+              "q": 18,
+              "ans": "D",
+              "raw": "D"
+            }
+          ]
+        },
+        "adv/2019_2/p23.png": {
+          "page": 23,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 1,
+              "ans": "A,B,C",
+              "raw": "A, B, C"
+            }
+          ]
+        },
+        "adv/2019_2/p24.png": {
+          "page": 24,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 2,
+              "ans": "B,C",
+              "raw": "B, C"
+            },
+            {
+              "q": 3,
+              "ans": "A,C,D",
+              "raw": "A, C, D"
+            }
+          ]
+        },
+        "adv/2019_2/p25.png": {
+          "page": 25,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 4,
+              "ans": "A,B",
+              "raw": "A, B"
+            },
+            {
+              "q": 5,
+              "ans": "B,C,D",
+              "raw": "B, C, D"
+            },
+            {
+              "q": 6,
+              "ans": "A,D",
+              "raw": "A, D"
+            }
+          ]
+        },
+        "adv/2019_2/p26.png": {
+          "page": 26,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 7,
+              "ans": "A,B,D",
+              "raw": "A, B, D"
+            },
+            {
+              "q": 8,
+              "ans": "A,C",
+              "raw": "A, C"
+            },
+            {
+              "q": 9,
+              "ans": "[6.2]",
+              "raw": "6.2"
+            }
+          ]
+        },
+        "adv/2019_2/p27.png": {
+          "page": 27,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 10,
+              "ans": "[30]",
+              "raw": "30"
+            },
+            {
+              "q": 11,
+              "ans": "[422]",
+              "raw": "422"
+            }
+          ]
+        },
+        "adv/2019_2/p28.png": {
+          "page": 28,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 12,
+              "ans": "[0]",
+              "raw": "0"
+            },
+            {
+              "q": 13,
+              "ans": "[0.5]",
+              "raw": "0.5"
+            },
+            {
+              "q": 14,
+              "ans": "[18]",
+              "raw": "18"
+            }
+          ]
+        },
+        "adv/2019_2/p29.png": {
+          "page": 29,
+          "subj": "math",
+          "questions": []
+        },
+        "adv/2019_2/p30.png": {
+          "page": 30,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 15,
+              "ans": "B",
+              "raw": "B"
+            },
+            {
+              "q": 16,
+              "ans": "B",
+              "raw": "B"
+            }
+          ]
+        },
+        "adv/2019_2/p31.png": {
+          "page": 31,
+          "subj": "math",
+          "questions": [
+            {
+              "q": 17,
+              "ans": "C",
+              "raw": "C"
+            },
+            {
+              "q": 18,
+              "ans": "D",
+              "raw": "D"
+            }
+          ]
         }
       }
     }
