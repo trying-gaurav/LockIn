@@ -10,10 +10,7 @@ import { IntroOverlay } from "./components/IntroOverlay";
 import LiquidGrid from "./components/LiquidGrid";
 import { AnalyticsReportScreen } from "./components/screens/AnalyticsReportScreen";
 import { AboutScreen } from "./components/screens/AboutScreen";
-import {
-  AdvScanViewerScreen,
-  AdvScanViewerSubmission,
-} from "./components/screens/AdvScanViewerScreen";
+import { AdvScanViewerScreen, type AdvScanViewerSubmission } from "./components/screens/AdvScanViewerScreen";
 import { AuthModal, AuthOverrides } from "./components/screens/AuthModal";
 import { CbtExamScreen } from "./components/screens/CbtExamScreen";
 import { ExamSelectorScreen } from "./components/screens/ExamSelectorScreen";
