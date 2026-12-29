@@ -6,3 +6,19 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local Wrangler, backups, and paper-sync scratch artifacts
+.wrangler/
+backups/
+out-cbt/
+out_adv/
+out_adv_step2/
+staging/adv_index.*.json
+staging/adv_keys.*.json
+staging/keys_2019_parsed.json
+staging/keys_fill_2016.*
+staging/missing_keys_*.csv
+staging/crops_*_candidates/
+staging/crops_*_preview/
+staging/scans_*
+staging/r2_audit/
