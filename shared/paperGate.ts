@@ -1325,25 +1325,17 @@ function evaluateRawQuestionAnswer(
     };
   }
 
-  // Numerical: supports single value, pipe-separated alternatives ("41|42"), or range ("7.00 to 10.00")
+  // Numerical: supports single value or pipe-separated alternatives ("41|42"), tolerance 0.01
   if (q.type === "num") {
     const userNum = Number(userAnswerText.trim());
     const tol = typeof q.numericTolerance === "number" ? q.numericTolerance : 0.01;
-    const parts = officialAns.split("|").map((part) => part.trim()).filter(Boolean);
+    const candidates = officialAns
+      .split("|")
+      .map((part) => Number(part.trim()))
+      .filter((num) => Number.isFinite(num));
     const matched =
       Number.isFinite(userNum) &&
-      parts.some((part) => {
-        const rangeMatch = part.match(/^([+-]?\d+(?:\.\d+)?)\s+to\s+([+-]?\d+(?:\.\d+)?)$/i);
-        if (rangeMatch) {
-          const a = Number(rangeMatch[1]);
-          const b = Number(rangeMatch[2]);
-          if (Number.isFinite(a) && Number.isFinite(b)) {
-            return userNum >= Math.min(a, b) && userNum <= Math.max(a, b);
-          }
-        }
-        const targetNum = Number(part);
-        return Number.isFinite(targetNum) && Math.abs(userNum - targetNum) <= tol;
-      });
+      candidates.some((targetNum) => Math.abs(userNum - targetNum) <= tol);
     return {
       status: matched ? "correct" : "incorrect",
       marks: matched ? rule.correct : rule.wrong,

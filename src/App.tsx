@@ -10,7 +10,10 @@ import { IntroOverlay } from "./components/IntroOverlay";
 import LiquidGrid from "./components/LiquidGrid";
 import { AnalyticsReportScreen } from "./components/screens/AnalyticsReportScreen";
 import { AboutScreen } from "./components/screens/AboutScreen";
-import { AdvScanViewerScreen, type AdvScanViewerSubmission } from "./components/screens/AdvScanViewerScreen";
+import {
+  AdvScanViewerScreen,
+  AdvScanViewerSubmission,
+} from "./components/screens/AdvScanViewerScreen";
 import { AuthModal, AuthOverrides } from "./components/screens/AuthModal";
 import { CbtExamScreen } from "./components/screens/CbtExamScreen";
 import { ExamSelectorScreen } from "./components/screens/ExamSelectorScreen";
@@ -20,6 +23,7 @@ import { MockConfigScreen } from "./components/screens/MockConfigScreen";
 import { ModeHubScreen } from "./components/screens/ModeHubScreen";
 import { PrepTrackingScreen } from "./components/screens/PrepTrackingScreen";
 import { PaperVerifierModal } from "./components/screens/PaperVerifierModal";
+import { PyqPilotReviewScreen } from "./components/screens/PyqPilotReviewScreen";
 import { PyqPracticeScreen } from "./components/screens/PyqPracticeScreen";
 import { PyqSubjectScreen } from "./components/screens/PyqSubjectScreen";
 import { ReaderOmrMockScreen } from "./components/screens/ReaderOmrMockScreen";
@@ -124,7 +128,8 @@ type ScreenView =
   | "report"
   | "syllabus"
   | "notebook"
-  | "about";
+  | "about"
+  | "pyq-review";
 
 const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
   "home",
@@ -138,6 +143,7 @@ const STATELESS_HASH_SCREENS: ReadonlySet<ScreenView> = new Set([
   "syllabus",
   "notebook",
   "about",
+  "pyq-review",
 ]);
 
 function parseScreenFromHash(hash: string): ScreenView {
@@ -2314,6 +2320,10 @@ export default function App() {
                 onOpenNotebook={() => navigateTo("notebook")}
                 reducedMotion={reducedMotion}
               />
+            )}
+
+            {screen === "pyq-review" && (
+              <PyqPilotReviewScreen onBack={() => navigateTo("home")} />
             )}
           </div>
         </main>

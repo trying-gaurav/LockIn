@@ -179,7 +179,7 @@ for (const spec of ALLOWED_SUBJECT_FILES) {
       errors.push(`${label}: MCQ answer "${q.ans}" must be A, B, C, or D.`);
     } else if (typeof q.ans === "string" && q.ans.trim() && q.type === "multi" && !/^[A-D](\s*,\s*[A-D])*$/i.test(q.ans.trim())) {
       errors.push(`${label}: Multi-correct answer "${q.ans}" must be comma-separated letters like "A,C".`);
-    } else if (typeof q.ans === "string" && q.ans.trim() && q.type === "num" && !Number.isFinite(Number(q.ans.trim())) && !/^[+-]?\d+(?:\.\d+)?\s+to\s+[+-]?\d+(?:\.\d+)?$/i.test(q.ans.trim())) {
+    } else if (typeof q.ans === "string" && q.ans.trim() && q.type === "num" && !Number.isFinite(Number(q.ans.trim()))) {
       errors.push(`${label}: Numerical answer "${q.ans}" must parse as a finite number.`);
     }
 

@@ -1,0 +1,168 @@
+{
+  "generatedAt": "2026-12-27T08:42:53.523Z",
+  "count": 16,
+  "totalPages": 475,
+  "note": "Full-page scan papers are intentionally excluded from Phase 1 classification and must not be processed until approved.",
+  "papers": [
+    {
+      "paperId": "adv/2010_1",
+      "paper": "2010_1",
+      "year": 2010,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 24,
+      "answerKeyCount": 3,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2010_2",
+      "paper": "2010_2",
+      "year": 2010,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 22,
+      "answerKeyCount": 51,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2011_1",
+      "paper": "2011_1",
+      "year": 2011,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 30,
+      "answerKeyCount": 69,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2011_2",
+      "paper": "2011_2",
+      "year": 2011,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 26,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2012_1",
+      "paper": "2012_1",
+      "year": 2012,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 24,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2012_2",
+      "paper": "2012_2",
+      "year": 2012,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 31,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2013_1",
+      "paper": "2013_1",
+      "year": 2013,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 40,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2013_2",
+      "paper": "2013_2",
+      "year": 2013,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 40,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2014_1",
+      "paper": "2014_1",
+      "year": 2014,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 25,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2014_2",
+      "paper": "2014_2",
+      "year": 2014,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 38,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2015_1",
+      "paper": "2015_1",
+      "year": 2015,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 29,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2015_2",
+      "paper": "2015_2",
+      "year": 2015,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 29,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2016_1",
+      "paper": "2016_1",
+      "year": 2016,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 29,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2016_2",
+      "paper": "2016_2",
+      "year": 2016,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 29,
+      "answerKeyCount": 0,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2019_1",
+      "paper": "2019_1",
+      "year": 2019,
+      "paperNumber": 1,
+      "mode": "full_page_scan",
+      "pageCount": 28,
+      "answerKeyCount": 54,
+      "status": "skipped_full_page_scan"
+    },
+    {
+      "paperId": "adv/2019_2",
+      "paper": "2019_2",
+      "year": 2019,
+      "paperNumber": 2,
+      "mode": "full_page_scan",
+      "pageCount": 31,
+      "answerKeyCount": 54,
+      "status": "skipped_full_page_scan"
+    }
+  ]
+}
