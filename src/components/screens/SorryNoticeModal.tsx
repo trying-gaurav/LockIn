@@ -258,7 +258,10 @@ export const SorryNoticeModal: React.FC<SorryNoticeModalProps> = ({
                           <span className="text-[10.5px] sm:text-[12px] font-semibold text-[#141414] group-hover:underline">
                             Singh
                           </span>
-                          <span className="mt-0.5 text-[8.5px] sm:text-[9.5px] text-[#141414]/70">
+                          <span className="mt-1 text-[8.5px] sm:text-[9.5px] font-bold tracking-[0.06em] uppercase text-[#141414]/85">
+                            IITian
+                          </span>
+                          <span className="text-[8px] sm:text-[9px] text-[#141414]/70">
                             Creator
                           </span>
                         </button>
