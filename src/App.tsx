@@ -2048,21 +2048,23 @@ export default function App() {
         style={{ color: "var(--surface-ink)" }}
         className="relative min-h-screen flex flex-col overflow-x-clip transition-colors duration-300"
       >
-        {/* Interactive Canvas LiquidGrid Background */}
-        <div className="fixed inset-0 -z-10 transform-gpu pointer-events-none">
-          <LiquidGrid
-            mode="dots"
-            background={gridPalette.background}
-            lineColor={gridPalette.lineColor}
-            glowColor={gridPalette.glowColor}
-            cellSize={20}
-            lineWidth={1.25}
-            radius={58}
-            intensity={gridPalette.intensity}
-            sensitivity={44}
-            reducedMotion={reducedMotion}
-          />
-        </div>
+        {/* Interactive Canvas LiquidGrid Background (paused during intro & video for smooth 60fps) */}
+        {!showIntro && !showNewYearIntro && (
+          <div className="fixed inset-0 -z-10 transform-gpu pointer-events-none">
+            <LiquidGrid
+              mode="dots"
+              background={gridPalette.background}
+              lineColor={gridPalette.lineColor}
+              glowColor={gridPalette.glowColor}
+              cellSize={20}
+              lineWidth={1.25}
+              radius={58}
+              intensity={gridPalette.intensity}
+              sensitivity={44}
+              reducedMotion={reducedMotion}
+            />
+          </div>
+        )}
 
         {/* Gentle warm optical glaze when Eye Care is active */}
         {eyeCare && (
