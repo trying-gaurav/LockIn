@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Volume2, VolumeX } from "lucide-react";
 
 interface NewYearVideoIntroProps {
   onDone: () => void;
@@ -27,8 +26,6 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
   const safetyTimerRef = useRef<number | null>(null);
 
   const [phase, setPhase] = useState<"pre" | "play" | "post">("pre");
-  const [isMuted, setIsMuted] = useState(false);
-  const [needsSoundPrompt, setNeedsSoundPrompt] = useState(false);
 
   const finishImmediately = useCallback(() => {
     if (completedRef.current) return;
@@ -66,20 +63,38 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
     });
 
     const video = videoRef.current;
+    let removeUnlockListeners: (() => void) | null = null;
+
+    const unlockSound = () => {
+      if (!video || exitingRef.current) return;
+      video.muted = false;
+      if (video.paused) {
+        void video.play().catch(() => {
+          // ignore
+        });
+      }
+      removeUnlockListeners?.();
+    };
+
     const startPlayback = async () => {
       if (!video || exitingRef.current) return;
       try {
         video.muted = false;
         await video.play();
-        setIsMuted(false);
-        setNeedsSoundPrompt(false);
       } catch {
-        // Autoplay with sound blocked before user gesture: fall back cleanly to muted
+        // If browser blocks unmuted autoplay before gesture, keep video rolling
+        // and silently restore sound on the user's very first interaction.
         if (!video || exitingRef.current) return;
+        const onInteract = () => unlockSound();
+        window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+        window.addEventListener("keydown", onInteract, { once: true });
+        removeUnlockListeners = () => {
+          window.removeEventListener("pointerdown", onInteract);
+          window.removeEventListener("keydown", onInteract);
+          removeUnlockListeners = null;
+        };
         try {
           video.muted = true;
-          setIsMuted(true);
-          setNeedsSoundPrompt(true);
           await video.play();
         } catch {
           triggerExit();
@@ -102,27 +117,12 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
 
     return () => {
       cancelAnimationFrame(enterRaf);
+      removeUnlockListeners?.();
       window.removeEventListener("keydown", onKeyDown);
       if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
       if (safetyTimerRef.current !== null) window.clearTimeout(safetyTimerRef.current);
     };
   }, [triggerExit]);
-
-  const handleToggleSound = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    const nextMuted = !isMuted;
-    video.muted = nextMuted;
-    setIsMuted(nextMuted);
-    setNeedsSoundPrompt(false);
-    if (!nextMuted && video.paused) {
-      try {
-        await video.play();
-      } catch {
-        // ignore play errors
-      }
-    }
-  }, [isMuted]);
 
   const isEntering = phase === "pre";
   const isExiting = phase === "post";
@@ -166,7 +166,6 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
           src={VIDEO_SRC}
           playsInline
           preload="auto"
-          muted={isMuted}
           onEnded={triggerExit}
           onError={triggerExit}
           className="w-full h-full object-contain max-w-full max-h-full pointer-events-none bg-[#000000] mix-blend-screen"
@@ -174,30 +173,14 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
         />
       </motion.div>
 
-      {/* Top-right minimal controls (Sound + Skip) */}
+      {/* Top-right Skip control only (sound permanently on) */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: isExiting ? 0 : 1 }}
         transition={{ duration: 0.25, ease: ENTER_EASE }}
-        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 flex items-center gap-2"
+        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-20"
         style={{ willChange: "opacity" }}
       >
-        <button
-          type="button"
-          onClick={() => void handleToggleSound()}
-          aria-label={isMuted ? "Turn sound on" : "Mute sound"}
-          className="min-h-[44px] px-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-        >
-          {isMuted ? (
-            <>
-              <VolumeX className="w-4 h-4 shrink-0" />
-              {needsSoundPrompt && <span className="whitespace-nowrap">Sound</span>}
-            </>
-          ) : (
-            <Volume2 className="w-4 h-4 shrink-0" />
-          )}
-        </button>
-
         <button
           type="button"
           onClick={triggerExit}
