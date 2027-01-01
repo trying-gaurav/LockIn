@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 interface NewYearVideoIntroProps {
@@ -6,18 +6,20 @@ interface NewYearVideoIntroProps {
   reducedMotion?: boolean;
 }
 
-const VIDEO_SRC = "/assets/new_year_2027_synced.mp4";
+const MOBILE_VIDEO_SRC = "/assets/new_year_2027_mobile.mp4";
+const DESKTOP_VIDEO_SRC = "/assets/new_year_2027_desktop.mp4";
 const ENTER_EASE = [0.16, 1, 0.3, 1] as const;
 const EXIT_EASE = [0.4, 0, 0.2, 1] as const;
 
 /**
- * Pure OLED #000000 New Year 2027 60fps video opener.
- * - Uses hardware-friendly 1080x1920@60fps zero-B-frame MP4 with RGB(0,0,0) floor
- *   (no mix-blend-screen software compositing overhead).
- * - Waits until buffered (`canplay`) before starting playback so video & audio
- *   stay locked in sync from frame 0 with zero opening stutter.
- * - Sound stays permanently ON (silently unlocks on first gesture if blocked).
- * - Only Skip button shown in the top-right corner.
+ * Pure OLED #000000 New Year 2027 60fps video opener with full firework +
+ * synced digital wooden text audio.
+ * - Automatically serves lightweight 540x960@60fps (~800 KB) on mobile and
+ *   crisp 720x1280@60fps (~1.2 MB) on desktop (zero B-frames, faststart).
+ * - Starts only after buffered (`canplay`) so audio & video never drift.
+ * - Sound stays permanently ON (silently unlocks on first tap/click/key if
+ *   a browser blocks unmuted autoplay before interaction).
+ * - Only the Skip button is shown in the top-right corner.
  */
 export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
   onDone,
@@ -31,6 +33,11 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
   const safetyTimerRef = useRef<number | null>(null);
 
   const [phase, setPhase] = useState<"pre" | "play" | "post">("pre");
+
+  const videoSrc = useMemo(() => {
+    if (typeof window === "undefined") return DESKTOP_VIDEO_SRC;
+    return window.innerWidth < 768 ? MOBILE_VIDEO_SRC : DESKTOP_VIDEO_SRC;
+  }, []);
 
   const finishImmediately = useCallback(() => {
     if (completedRef.current) return;
@@ -57,7 +64,7 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
     setPhase("post");
     exitTimerRef.current = window.setTimeout(
       finishImmediately,
-      reducedMotion ? 160 : 520
+      reducedMotion ? 160 : 480
     );
   }, [finishImmediately, reducedMotion]);
 
@@ -71,6 +78,7 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
     const unlockSound = () => {
       if (exitingRef.current) return;
       video.muted = false;
+      video.volume = 1;
       if (video.paused && startedRef.current) {
         void video.play().catch(() => {
           // ignore
@@ -87,27 +95,25 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
         bufferFallbackTimer = null;
       }
 
-      // Reset to exact frame 0 before starting so audio & video clock match
-      try {
-        video.currentTime = 0;
-      } catch {
-        // ignore seek errors before metadata
-      }
-
       requestAnimationFrame(() => {
         if (!exitingRef.current) setPhase("play");
       });
 
       try {
         video.muted = false;
+        video.volume = 1;
         await video.play();
       } catch {
         if (exitingRef.current) return;
         const onInteract = () => unlockSound();
         window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+        window.addEventListener("touchstart", onInteract, { once: true, passive: true });
+        window.addEventListener("click", onInteract, { once: true });
         window.addEventListener("keydown", onInteract, { once: true });
         removeUnlockListeners = () => {
           window.removeEventListener("pointerdown", onInteract);
+          window.removeEventListener("touchstart", onInteract);
+          window.removeEventListener("click", onInteract);
           window.removeEventListener("keydown", onInteract);
           removeUnlockListeners = null;
         };
@@ -129,18 +135,12 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
     } else {
       video.addEventListener("canplaythrough", onReady, { once: true });
       video.addEventListener("canplay", onReady, { once: true });
-      // Never wait forever on a slow connection
-      bufferFallbackTimer = window.setTimeout(onReady, 1200);
-      try {
-        video.load();
-      } catch {
-        // ignore
-      }
+      bufferFallbackTimer = window.setTimeout(onReady, 1400);
     }
 
     safetyTimerRef.current = window.setTimeout(() => {
       triggerExit();
-    }, 8500);
+    }, 8000);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -169,26 +169,26 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
       role="presentation"
       aria-label="New Year 2027 intro"
     >
-      {/* Hardware-accelerated pure OLED #000000 video stage (no blend-mode overhead) */}
+      {/* Pure OLED #000000 hardware-plane video stage (transform & opacity only) */}
       <motion.div
         initial={
           reducedMotion
             ? { opacity: 0 }
-            : { opacity: 0, scale: 0.95, y: 14 }
+            : { opacity: 0, scale: 0.96, y: 12 }
         }
         animate={
           isEntering
             ? reducedMotion
               ? { opacity: 0 }
-              : { opacity: 0, scale: 0.95, y: 14 }
+              : { opacity: 0, scale: 0.96, y: 12 }
             : isExiting
             ? reducedMotion
               ? { opacity: 0 }
-              : { opacity: 0, scale: 1.045, y: -6 }
+              : { opacity: 0, scale: 1.04, y: -6 }
             : { opacity: 1, scale: 1, y: 0 }
         }
         transition={{
-          duration: reducedMotion ? 0.16 : isExiting ? 0.48 : 0.44,
+          duration: reducedMotion ? 0.16 : isExiting ? 0.44 : 0.4,
           ease: isExiting ? EXIT_EASE : ENTER_EASE,
         }}
         className="relative w-full h-full flex items-center justify-center bg-[#000000]"
@@ -199,7 +199,7 @@ export const NewYearVideoIntro: React.FC<NewYearVideoIntroProps> = ({
       >
         <video
           ref={videoRef}
-          src={VIDEO_SRC}
+          src={videoSrc}
           playsInline
           preload="auto"
           onEnded={triggerExit}
