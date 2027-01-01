@@ -7,6 +7,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { auth } from "./firebase";
 import { IntroOverlay } from "./components/IntroOverlay";
+import { NewYearVideoIntro } from "./components/NewYearVideoIntro";
 import LiquidGrid from "./components/LiquidGrid";
 import { AnalyticsReportScreen } from "./components/screens/AnalyticsReportScreen";
 import { AboutScreen } from "./components/screens/AboutScreen";
@@ -206,6 +207,12 @@ export default function App() {
     }
   });
 
+  // New Year 2027 video opener plays right AFTER LockkIn(x) intro and BEFORE popup note
+  const [showNewYearIntro, setShowNewYearIntro] = useState<boolean>(
+    () => !showIntro
+  );
+  const hasPlayedNewYearRef = useRef<boolean>(false);
+
   // Theme state (defaults to Elevated Dark Obsidian #0B0D12)
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.theme);
@@ -255,9 +262,29 @@ export default function App() {
   });
   const [authToken, setAuthToken] = useState<string | null>(null);
 
-  // Show the notice popup on every single refresh/page load
-  const [showSorryPopup, setShowSorryPopup] = useState<boolean>(() => !showIntro);
-  const hasShownSorryPopupRef = useRef<boolean>(!showIntro);
+  // Show the notice popup on every single refresh/page load, right after video + intro finish
+  const [showSorryPopup, setShowSorryPopup] = useState<boolean>(false);
+  const hasShownSorryPopupRef = useRef<boolean>(false);
+  const popupDelayTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (popupDelayTimerRef.current !== null) {
+        window.clearTimeout(popupDelayTimerRef.current);
+      }
+    };
+  }, []);
+
+  const revealSorryPopupSmoothly = useCallback((delayMs = 140) => {
+    if (hasShownSorryPopupRef.current) return;
+    hasShownSorryPopupRef.current = true;
+    if (popupDelayTimerRef.current !== null) {
+      window.clearTimeout(popupDelayTimerRef.current);
+    }
+    popupDelayTimerRef.current = window.setTimeout(() => {
+      setShowSorryPopup(true);
+    }, delayMs);
+  }, []);
 
   const handleIntroDone = useCallback(() => {
     setShowIntro(false);
@@ -266,11 +293,19 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-    if (!hasShownSorryPopupRef.current) {
-      hasShownSorryPopupRef.current = true;
-      setShowSorryPopup(true);
+    if (!hasPlayedNewYearRef.current) {
+      hasPlayedNewYearRef.current = true;
+      setShowNewYearIntro(true);
+      return;
     }
-  }, []);
+    revealSorryPopupSmoothly(120);
+  }, [revealSorryPopupSmoothly]);
+
+  const handleNewYearDone = useCallback(() => {
+    hasPlayedNewYearRef.current = true;
+    setShowNewYearIntro(false);
+    revealSorryPopupSmoothly(140);
+  }, [revealSorryPopupSmoothly]);
 
   const issueBackendSession = useCallback(
     async (profile: StudentProfile): Promise<string | null> => {
@@ -2002,6 +2037,13 @@ export default function App() {
         />
       )}
 
+      {!showIntro && showNewYearIntro && (
+        <NewYearVideoIntro
+          onDone={handleNewYearDone}
+          reducedMotion={reducedMotion}
+        />
+      )}
+
       <div
         style={{ color: "var(--surface-ink)" }}
         className="relative min-h-screen flex flex-col overflow-x-clip transition-colors duration-300"
@@ -2530,7 +2572,13 @@ export default function App() {
         </AnimatePresence>
         {/* Startup Sorry Notice Popup from Gaurav (Close/Cut or Read More) */}
         <SorryNoticeModal
-          isOpen={showSorryPopup && screen !== "cbt" && screen !== "reader-omr"}
+          isOpen={
+            showSorryPopup &&
+            !showNewYearIntro &&
+            !showIntro &&
+            screen !== "cbt" &&
+            screen !== "reader-omr"
+          }
           onClose={() => setShowSorryPopup(false)}
           onReadMore={() => {
             setShowSorryPopup(false);
